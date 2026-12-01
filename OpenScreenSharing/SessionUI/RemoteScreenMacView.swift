@@ -47,7 +47,6 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
     private var presenter: ScreenPresenter!
     private(set) var isOccluded = false
     private var fillsScreen = AppSettings.shared.pictureFillsScreen
-    private var toolbarWindowObservation: NSKeyValueObservation?
     private weak var fullScreenToolbarWindow: NSWindow?
     private var hidWindowToolbar = false
     private var locksMenuBar = false
@@ -138,6 +137,8 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
             for monitor in [keyMonitor, cameraHousingLocalMonitor, cameraHousingGlobalMonitor].compactMap(\.self) {
                 NSEvent.removeMonitor(monitor)
             }
+            fullScreenToolbarWindow?.contentView?.isHidden = false
+            fullScreenToolbarWindow?.ignoresMouseEvents = false
             if isPointerLocked {
                 CGAssociateMouseAndMouseCursorPosition(1)
                 NSCursor.unhide()
@@ -487,10 +488,28 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
         coverCameraHousing(false)
     }
 
+    static func fullScreenToolbarDidChange(_ window: NSWindow) {
+        for view in views.allObjects where view.window === window && view.controller.isFullScreen {
+            if let state = FullScreenCameraHousing.toolbarState(for: window), state.window === view.fullScreenToolbarWindow {
+                guard state.isRevealed != view.menuBarIsRevealed else { continue }
+                view.menuBarIsRevealed = state.isRevealed
+                if !state.isRevealed {
+                    view.pointerAtCameraHousingTop = view.isPointerAtCameraHousingTop
+                }
+                view.updateMenuBar()
+                if view.cameraHousing != nil {
+                    view.setNeedsRender()
+                }
+            } else {
+                view.coverCameraHousing(true)
+            }
+        }
+    }
+
     private func coverCameraHousing(_ fullScreen: Bool) {
         guard let window else { return }
-        let toolbarWindow = window.childWindows?.first { $0.className == "NSToolbarFullScreenWindow" }
-        guard fullScreen, let housing = FullScreenCameraHousing.housing(coveredBy: window), let toolbarWindow else {
+        let childToolbarWindow = window.childWindows?.first { $0.className == "NSToolbarFullScreenWindow" }
+        guard fullScreen else {
             let hadLoupe = !loupeLayer.isHidden
             loupeLayer.isHidden = true
             for monitor in [cameraHousingLocalMonitor, cameraHousingGlobalMonitor].compactMap(\.self) {
@@ -498,18 +517,18 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
             }
             cameraHousingLocalMonitor = nil
             cameraHousingGlobalMonitor = nil
-            toolbarWindowObservation = nil
             pointerAtCameraHousingTop = false
             menuBarIsRevealed = false
             cameraHousing = nil
             setMenuBarLocked(false)
-            for barWindow in [fullScreenToolbarWindow, toolbarWindow] {
+            for barWindow in [fullScreenToolbarWindow, childToolbarWindow] {
                 barWindow?.contentView?.isHidden = false
                 barWindow?.ignoresMouseEvents = false
             }
             fullScreenToolbarWindow = nil
             window.level = .normal
             if hidWindowToolbar, let toolbar = window.toolbar {
+                hidWindowToolbar = false
                 toolbar.isVisible = true
                 hidWindowToolbar = !toolbar.isVisible
             }
@@ -518,54 +537,76 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
             }
             return
         }
-        if let toolbar = window.toolbar, toolbar.isVisible {
-            toolbar.isVisible = false
-            if !toolbar.isVisible {
-                hidWindowToolbar = true
-            }
-        }
-        let pointerEvents: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged]
-        if cameraHousingLocalMonitor == nil {
-            cameraHousingLocalMonitor = NSEvent.addLocalMonitorForEvents(matching: pointerEvents) { [weak self] event in
-                self?.updatePointerAtCameraHousingTop()
-                return event
-            }
-        }
-        if cameraHousingGlobalMonitor == nil {
-            cameraHousingGlobalMonitor = NSEvent.addGlobalMonitorForEvents(matching: pointerEvents) { [weak self] _ in
-                MainActor.assumeIsolated {
-                    self?.updatePointerAtCameraHousingTop()
+        let housing = FullScreenCameraHousing.housing(coveredBy: window)
+        var hadLoupe = false
+        if housing != nil {
+            if let toolbar = window.toolbar, toolbar.isVisible {
+                toolbar.isVisible = false
+                if !toolbar.isVisible {
+                    hidWindowToolbar = true
                 }
             }
+            let pointerEvents: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged]
+            if cameraHousingLocalMonitor == nil {
+                cameraHousingLocalMonitor = NSEvent.addLocalMonitorForEvents(matching: pointerEvents) { [weak self] event in
+                    self?.updatePointerAtCameraHousingTop()
+                    return event
+                }
+            }
+            if cameraHousingGlobalMonitor == nil {
+                cameraHousingGlobalMonitor = NSEvent.addGlobalMonitorForEvents(matching: pointerEvents) { [weak self] _ in
+                    MainActor.assumeIsolated {
+                        self?.updatePointerAtCameraHousingTop()
+                    }
+                }
+            }
+        } else {
+            hadLoupe = !loupeLayer.isHidden
+            loupeLayer.isHidden = true
+            for monitor in [cameraHousingLocalMonitor, cameraHousingGlobalMonitor].compactMap(\.self) {
+                NSEvent.removeMonitor(monitor)
+            }
+            cameraHousingLocalMonitor = nil
+            cameraHousingGlobalMonitor = nil
+            pointerAtCameraHousingTop = false
+            cameraHousing = nil
+            setMenuBarLocked(false)
+            window.level = .normal
+            if hidWindowToolbar, let toolbar = window.toolbar {
+                hidWindowToolbar = false
+                toolbar.isVisible = true
+                hidWindowToolbar = !toolbar.isVisible
+            }
         }
-        guard housing != cameraHousing || toolbarWindow !== fullScreenToolbarWindow else {
-            updatePointerAtCameraHousingTop()
-            updateMenuBar()
+        guard let state = FullScreenCameraHousing.toolbarState(for: window) else {
+            for barWindow in [fullScreenToolbarWindow, childToolbarWindow] {
+                barWindow?.contentView?.isHidden = false
+                barWindow?.ignoresMouseEvents = false
+            }
+            fullScreenToolbarWindow = nil
+            menuBarIsRevealed = false
+            cameraHousing = nil
+            setMenuBarLocked(false)
+            window.level = .normal
+            if hadLoupe {
+                setNeedsRender()
+            }
             return
         }
-        toolbarWindowObservation = nil
-        menuBarIsRevealed = false
-        if fullScreenToolbarWindow !== toolbarWindow {
+        if fullScreenToolbarWindow !== state.window {
             fullScreenToolbarWindow?.contentView?.isHidden = false
             fullScreenToolbarWindow?.ignoresMouseEvents = false
+            fullScreenToolbarWindow = state.window
         }
+        let needsRender = hadLoupe || (housing != nil && (housing != cameraHousing || state.isRevealed != menuBarIsRevealed))
         cameraHousing = housing
-        pointerAtCameraHousingTop = isPointerAtCameraHousingTop
-        fullScreenToolbarWindow = toolbarWindow
-        toolbarWindowObservation = toolbarWindow.observe(\.alphaValue, options: .initial) { [weak self] toolbarWindow, _ in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                let revealed = toolbarWindow.alphaValue > 0
-                let changed = revealed != self.menuBarIsRevealed
-                self.menuBarIsRevealed = revealed
-                if !revealed {
-                    self.pointerAtCameraHousingTop = self.isPointerAtCameraHousingTop
-                }
-                self.updateMenuBar()
-                if changed {
-                    self.setNeedsRender()
-                }
-            }
+        menuBarIsRevealed = state.isRevealed
+        if housing != nil {
+            pointerAtCameraHousingTop = isPointerAtCameraHousingTop
+        }
+        updateMenuBar()
+        if needsRender {
+            setNeedsRender()
         }
     }
 
@@ -583,13 +624,18 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
     }
 
     private func updateMenuBar() {
+        guard let toolbarWindow = fullScreenToolbarWindow else {
+            setMenuBarLocked(false)
+            return
+        }
+        toolbarWindow.ignoresMouseEvents = !menuBarIsRevealed
         guard cameraHousing != nil else {
+            toolbarWindow.contentView?.isHidden = false
             setMenuBarLocked(false)
             return
         }
         window?.level = menuBarIsRevealed ? .normal : FullScreenCameraHousing.windowLevel
-        fullScreenToolbarWindow?.contentView?.isHidden = !menuBarIsRevealed
-        fullScreenToolbarWindow?.ignoresMouseEvents = !menuBarIsRevealed
+        toolbarWindow.contentView?.isHidden = !menuBarIsRevealed
         setMenuBarLocked(!isOccluded && !menuBarIsRevealed && !pointerAtCameraHousingTop)
     }
 
@@ -915,12 +961,23 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
 
     override func mouseExited(with event: NSEvent) {
         guard !isPointerLocked else { return }
+        var movedPointer = false
+        if let window, window.isKeyWindow, let previous = systemPointerLocation, controller.isControlling,
+            clickedButtons.isEmpty, panStart == nil, !controller.isZoomModeOn
+        {
+            let activeRect = imageRect.insetBy(dx: -Self.pointerMargin, dy: -Self.pointerMargin)
+            let location = convert(window.mouseLocationOutsideOfEventStream, from: nil)
+            if !bounds.contains(location), activeRect.contains(previous) || activeRect.contains(location) {
+                controller.movePointer(to: imagePoint(for: location))
+                movedPointer = true
+            }
+        }
         systemPointerLocation = nil
         updatePointerAtCameraHousingTop()
         if clickedButtons.isEmpty {
             controller.pointerLeftScreen()
         }
-        if drawsCursorLocally || !loupeLayer.isHidden {
+        if movedPointer || drawsCursorLocally || !loupeLayer.isHidden {
             setNeedsRender()
         }
     }

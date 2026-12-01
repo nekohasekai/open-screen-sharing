@@ -23,7 +23,22 @@ enum FullScreenCameraHousing {
     // +[_NSFullScreenSpace _fullscreenMenuBarVisibilityChanged] 0x18b06be28..0x18b06bf3c,
     // -[_NSFullScreenContentController displayChanged] 0x18af8072c..0x18af807b8,
     // -[_NSFullScreenMenuBarCompanionController updateContentViewForReveal] 0x18aadeb5c..0x18aaded9c).
+    //
+    // While retracted, -[_NSFullScreenMenuBarCompanionController correctWindowTopTarget] (0x18aadf208..0x18aadf2ac) lifts
+    // NSToolbarFullScreenWindow by _visibleWindowHeight (0x18aadee94..0x18aadeefc), whereas
+    // +[NSToolbarFullScreenContentView heightForToolbarViewHeight:hasSolariumAppearance:] (0x18ae9846c..0x18ae98480) adds
+    // 16 pt when hasSolariumAppearance is NO, leaving the bottom of the window over the top of the tile, and
+    // -[_NSFullScreenMenuBarCompanionController updateWindowAlpha] (0x18aadf3ec..0x18aadf4f8) keeps alphaValue at 1
+    // whenever the toolbar layout intersects contentView.bounds or _lastSetAutohideHeight < frame.height. Reveal and
+    // force-visible updates (-setMenuBarReveal:toolbarReveal: 0x18aade88c..0x18aade944,
+    // -_disableFullScreenAutohidingForToolbar: 0x18aae098c..0x18aae0a48,
+    // -_disableFullScreenForceVisibleForToolbar: 0x18aae0a4c..0x18aae0af4,
+    // -_enableFullScreenForceVisibleForToolbar: 0x18aae0af8..0x18aae0ba4) all end in -updateWindowAlpha, with
+    // -effectiveAutohideHeight (0x18aadee38..0x18aadee54), -menuBarReveal (0x18aade884..0x18aade888) and
+    // -toolbarWindowReveal (0x18aade950..0x18aade954) giving whether the companion bar is revealed.
+    private static let contentControllerSelector = NSSelectorFromString("_fullScreenContentController")
     private static var isInstalled = false
+    private static var isCompanionInstalled = false
 
     static var isAvailable: Bool {
         isInstalled
@@ -33,27 +48,68 @@ enum FullScreenCameraHousing {
     }
 
     static func install() {
-        guard !isInstalled else { return }
-        let selector = NSSelectorFromString("reservesSpaceForMenuBarInFullScreen")
-        guard let type = NSClassFromString("_NSFullScreenContentController"),
-            let method = class_getInstanceMethod(type, selector),
-            let keepsMenuBar = class_getInstanceVariable(type, "_hasAlwaysVisibleMenuBar"),
-            class_getInstanceMethod(type, NSSelectorFromString("window")) != nil
-        else { return }
-        typealias Getter = @convention(c) (NSObject, Selector) -> Bool
-        let original = unsafeBitCast(method_getImplementation(method), to: Getter.self)
-        let offset = ivar_getOffset(keepsMenuBar)
-        let getter: @convention(block) (NSObject) -> Bool = { controller in
-            guard original(controller, selector) else { return false }
-            if Unmanaged.passUnretained(controller).toOpaque().load(fromByteOffset: offset, as: Bool.self) { return true }
-            return !RemoteScreenNSView.fillsCameraHousing(controller.value(forKey: "window") as? NSWindow)
+        let reservesSpaceSelector = NSSelectorFromString("reservesSpaceForMenuBarInFullScreen")
+        let contentType: AnyClass? = NSClassFromString("_NSFullScreenContentController")
+        if !isInstalled, let contentType,
+            let method = class_getInstanceMethod(contentType, reservesSpaceSelector),
+            let keepsMenuBar = class_getInstanceVariable(contentType, "_hasAlwaysVisibleMenuBar"),
+            class_getInstanceMethod(contentType, NSSelectorFromString("window")) != nil
+        {
+            typealias Getter = @convention(c) (NSObject, Selector) -> Bool
+            let original = unsafeBitCast(method_getImplementation(method), to: Getter.self)
+            let offset = ivar_getOffset(keepsMenuBar)
+            let getter: @convention(block) (NSObject) -> Bool = { controller in
+                guard original(controller, reservesSpaceSelector) else { return false }
+                if Unmanaged.passUnretained(controller).toOpaque().load(fromByteOffset: offset, as: Bool.self) { return true }
+                return !RemoteScreenNSView.fillsCameraHousing(controller.value(forKey: "window") as? NSWindow)
+            }
+            method_setImplementation(method, imp_implementationWithBlock(getter))
+            isInstalled = true
         }
-        method_setImplementation(method, imp_implementationWithBlock(getter))
-        isInstalled = true
+        let updateAlphaSelector = NSSelectorFromString("updateWindowAlpha")
+        if !isCompanionInstalled, let contentType,
+            let companionType = NSClassFromString("_NSFullScreenMenuBarCompanionController"),
+            let method = class_getInstanceMethod(companionType, updateAlphaSelector),
+            ["window", "reservesSpaceForMenuBarInFullScreen", "menuBarCompanionController"].allSatisfy({
+                class_getInstanceMethod(contentType, NSSelectorFromString($0)) != nil
+            }),
+            ["contentController", "toolbarWindow", "effectiveAutohideHeight", "menuBarReveal", "toolbarWindowReveal"].allSatisfy({
+                class_getInstanceMethod(companionType, NSSelectorFromString($0)) != nil
+            })
+        {
+            typealias Updater = @convention(c) (NSObject, Selector) -> Void
+            let original = unsafeBitCast(method_getImplementation(method), to: Updater.self)
+            let updater: @convention(block) (NSObject) -> Void = { companion in
+                original(companion, updateAlphaSelector)
+                guard let controller = companion.value(forKey: "contentController") as? NSObject,
+                    let window = controller.value(forKey: "window") as? NSWindow
+                else { return }
+                RemoteScreenNSView.fullScreenToolbarDidChange(window)
+            }
+            method_setImplementation(method, imp_implementationWithBlock(updater))
+            isCompanionInstalled = true
+        }
+    }
+
+    static func toolbarState(for window: NSWindow) -> (window: NSWindow, isRevealed: Bool)? {
+        guard isCompanionInstalled, window.styleMask.contains(.fullScreen),
+            window.responds(to: contentControllerSelector),
+            let controller = window.perform(contentControllerSelector)?.takeUnretainedValue() as? NSObject,
+            let companion = controller.value(forKey: "menuBarCompanionController") as? NSObject,
+            let toolbarWindow = companion.value(forKey: "toolbarWindow") as? NSWindow,
+            let autohideHeight = companion.value(forKey: "effectiveAutohideHeight") as? Double,
+            let reservesSpace = controller.value(forKey: "reservesSpaceForMenuBarInFullScreen") as? Bool,
+            let menuBarReveal = companion.value(forKey: "menuBarReveal") as? Double,
+            let toolbarReveal = companion.value(forKey: "toolbarWindowReveal") as? Double
+        else { return nil }
+        let isRevealed =
+            reservesSpace
+            ? (autohideHeight <= 0 || toolbarReveal > 0)
+            : (menuBarReveal > 0 || toolbarReveal > 0 || window.attachedSheet != nil)
+        return (toolbarWindow, isRevealed)
     }
 
     static func update(_ window: NSWindow) {
-        let contentControllerSelector = NSSelectorFromString("_fullScreenContentController")
         let spaceSelector = NSSelectorFromString("space")
         guard isInstalled, window.styleMask.contains(.fullScreen), window.responds(to: contentControllerSelector),
             let controller = window.perform(contentControllerSelector)?.takeUnretainedValue() as? NSObject,
