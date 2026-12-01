@@ -64,6 +64,7 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
     private var reportedArea: CGSize?
     private var reportedScale: CGFloat?
     private var keyMonitor: Any?
+    private var windowDelegate: DockHidingWindowDelegate?
     private var suspendsSymbolicHotKeys = false
     private var composedText = ""
     private var composedMarkedRange: NSRange?
@@ -172,6 +173,10 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
         guard let window, newWindow !== window else { return }
         setPointerLocked(false)
         coverCameraHousing(false)
+        if window.delegate === windowDelegate {
+            window.delegate = windowDelegate?.base
+        }
+        windowDelegate = nil
         NotificationCenter.default.removeObserver(self, name: nil, object: window)
         NotificationCenter.default.removeObserver(self, name: NSApplication.didChangeScreenParametersNotification, object: nil)
         DistributedNotificationCenter.default().removeObserver(self)
@@ -192,6 +197,10 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
             controller.releaseAllKeys()
             updateSymbolicHotKeys()
             return
+        }
+        if window.delegate !== windowDelegate {
+            windowDelegate = DockHidingWindowDelegate(base: window.delegate)
+            window.delegate = windowDelegate
         }
         if !hasSizedWindow, !window.isVisible {
             window.alphaValue = 0
@@ -1562,6 +1571,29 @@ private final class DirectTouchRecognizer: NSGestureRecognizer {
             contacts[index].location = screen.imagePoint(for: touch.location(in: screen))
             return RemoteTouch(id: contacts[index].id, phase: remotePhase, location: contacts[index].location)
         }
+    }
+}
+
+private final class DockHidingWindowDelegate: NSObject, NSWindowDelegate {
+    nonisolated(unsafe) weak var base: (any NSWindowDelegate)?
+
+    init(base: (any NSWindowDelegate)?) {
+        self.base = base
+    }
+
+    nonisolated override func responds(to selector: Selector!) -> Bool {
+        super.responds(to: selector) || base?.responds(to: selector) == true
+    }
+
+    nonisolated override func forwardingTarget(for selector: Selector!) -> Any? {
+        base
+    }
+
+    func window(_ window: NSWindow, willUseFullScreenPresentationOptions proposedOptions: NSApplication.PresentationOptions)
+        -> NSApplication.PresentationOptions
+    {
+        let options = base?.window?(window, willUseFullScreenPresentationOptions: proposedOptions) ?? proposedOptions
+        return options.subtracting(.autoHideDock).union(.hideDock)
     }
 }
 
