@@ -113,6 +113,14 @@ final class AvailabilityMonitor {
         if pingedServers.contains(address.serverKey) {
             return await PingProbe.check(address.host)
         }
+        await AvailabilityProbe.waitAfterVNCSessionClose()
+        guard !Task.isCancelled else { return nil }
+        if nearby.hasCurrentService(matching: address, remoteProtocol: .vnc) {
+            return .available
+        }
+        if address.isLocal, nearby.lacksHost(matching: address) {
+            return .unavailable
+        }
         switch await AvailabilityProbe.check(address, remoteProtocol: .vnc) {
         case .mac:
             return .available
@@ -153,6 +161,30 @@ nonisolated enum AvailabilityProbe {
 
     private static let queue = DispatchQueue(label: "io.nekohasekai.screensharing.availability", qos: .utility)
     private static let connectionTimeout = 15
+    /// screensharingd removes an active viewer about 500 to 600 ms after its connection closes. On macOS 27
+    /// ScreenSharingLiveActivityAgent then ends its Live Activity, takes that end for a request to disconnect
+    /// every viewer and passes it on; screensharingd closes all connections open at that moment and, if there
+    /// was any, closes new ones without a greeting for 480 ticks of 1/60 s (ScreenSharingLiveActivityAgent,
+    /// macOS 27.3 26C5047e, "Handling disconnect all request from Live Activity"; screensharingd 756.36.5.2,
+    /// macOS 27.0.1 26A434, UUID 44908B06-F788-3822-ABC4-2285001F6A8D, sub_100007ab8 0x100007bdc..0x100007bf4,
+    /// sub_10002fcb4 0x10002fd14..0x10002fdb0).
+    private static let vncSessionCloseDelay: TimeInterval = 1.5
+    private static let vncSessionProbeReady = LockedState<TimeInterval>(initialState: 0)
+
+    static func noteVNCSessionClosed() {
+        let ready = ProcessInfo.processInfo.systemUptime + vncSessionCloseDelay
+        vncSessionProbeReady.withLock { state in
+            if ready > state { state = ready }
+        }
+    }
+
+    static func waitAfterVNCSessionClose() async {
+        while !Task.isCancelled {
+            let remaining = vncSessionProbeReady.withLock { $0 } - ProcessInfo.processInfo.systemUptime
+            guard remaining > 0 else { return }
+            try? await Task.sleep(seconds: remaining)
+        }
+    }
 
     static func check(_ address: ComputerAddress, remoteProtocol: RemoteProtocol) async -> Answer {
         let attempt = Attempt(address: address, remoteProtocol: remoteProtocol)

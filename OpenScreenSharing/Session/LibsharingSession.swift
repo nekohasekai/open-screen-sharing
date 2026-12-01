@@ -86,10 +86,16 @@ nonisolated final class LibsharingRemoteSession: RemoteSession, @unchecked Senda
     }
 
     func stop() {
+        if configuration.remoteProtocol == .vnc {
+            AvailabilityProbe.noteVNCSessionClosed()
+        }
         session?.disconnect()
     }
 
     func abort() {
+        if configuration.remoteProtocol == .vnc {
+            AvailabilityProbe.noteVNCSessionClosed()
+        }
         session?.abort()
     }
 
@@ -474,6 +480,7 @@ nonisolated private final class LibsharingHandler: NSObject, LibsharingSessionHa
     weak var session: LibsharingSession?
     private var framebuffer: Framebuffer?
     private var framebufferFailure: String?
+    private let remoteProtocol: RemoteProtocol
     private var info: SessionInfo
     private var capabilities: SessionCapabilities = []
     private var clipboardForwarded = true
@@ -488,6 +495,7 @@ nonisolated private final class LibsharingHandler: NSObject, LibsharingSessionHa
 
     init(delegate: SessionEventSink, remoteProtocol: RemoteProtocol, platform: RemotePlatform?) {
         self.delegate = delegate
+        self.remoteProtocol = remoteProtocol
         info = SessionInfo(remoteProtocol: remoteProtocol, platform: platform)
     }
 
@@ -519,6 +527,9 @@ nonisolated private final class LibsharingHandler: NSObject, LibsharingSessionHa
     }
 
     func onStateChanged(_ state: Int32, errorCode: Int32, message: String?) {
+        if state == LibsharingStateDisconnected, remoteProtocol == .vnc {
+            AvailabilityProbe.noteVNCSessionClosed()
+        }
         guard let delegate else { return }
         switch state {
         case LibsharingStateConnecting:

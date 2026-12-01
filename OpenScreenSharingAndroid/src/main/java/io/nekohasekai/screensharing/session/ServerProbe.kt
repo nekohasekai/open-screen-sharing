@@ -4,6 +4,7 @@ import android.os.Parcelable
 import io.nekohasekai.libsharing.Libsharing
 import io.nekohasekai.libsharing.ProbeRequest
 import io.nekohasekai.libsharing.SessionOptions
+import io.nekohasekai.screensharing.discovery.AvailabilityProbe
 import io.nekohasekai.screensharing.model.ComputerAddress
 import io.nekohasekai.screensharing.model.ComputerEndpoint
 import io.nekohasekai.screensharing.model.RemoteProtocol
@@ -83,6 +84,9 @@ object ServerProber {
         options.allowUnverifiedLogin = allowsUnverifiedLogin
         credentials.applyTo(options, observes = false)
         val check = checkLogin(options)
+        if (server.remoteProtocol == RemoteProtocol.Vnc) {
+            AvailabilityProbe.noteVncSessionClosed()
+        }
         if (check.errorCode != Libsharing.ErrorNone) {
             return@perform ProbeResult.Failure(failure(check.errorCode, check.errorMessage.orEmpty(), check.fingerprint.orEmpty()))
         }

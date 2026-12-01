@@ -81,6 +81,9 @@ nonisolated enum ServerProber {
                 options.allowUnverifiedLogin = allowsUnverifiedLogin
                 credentials.apply(to: options, observes: false)
                 let check = request.value.checkLogin(options)!
+                if server.remoteProtocol == .vnc {
+                    AvailabilityProbe.noteVNCSessionClosed()
+                }
                 guard check.errorCode == LibsharingErrorNone else {
                     return .failure(failure(code: check.errorCode, message: check.errorMessage, fingerprint: check.fingerprint))
                 }

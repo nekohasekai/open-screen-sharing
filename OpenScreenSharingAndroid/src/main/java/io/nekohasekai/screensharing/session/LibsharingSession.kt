@@ -20,6 +20,7 @@ import io.nekohasekai.libsharing.TouchFrame
 import io.nekohasekai.screensharing.App
 import io.nekohasekai.screensharing.R
 import io.nekohasekai.screensharing.app.MessageError
+import io.nekohasekai.screensharing.discovery.AvailabilityProbe
 import io.nekohasekai.screensharing.model.AppDirectory
 import io.nekohasekai.screensharing.model.ChromaSampling
 import io.nekohasekai.screensharing.model.RemoteProtocol
@@ -110,10 +111,16 @@ class LibsharingRemoteSession(private val configuration: SessionConfiguration, d
     }
 
     override fun stop() {
+        if (configuration.remoteProtocol == RemoteProtocol.Vnc) {
+            AvailabilityProbe.noteVncSessionClosed()
+        }
         session?.disconnect()
     }
 
     override fun abort() {
+        if (configuration.remoteProtocol == RemoteProtocol.Vnc) {
+            AvailabilityProbe.noteVncSessionClosed()
+        }
         session?.abort()
     }
 
@@ -465,7 +472,7 @@ class LibsharingRemoteSession(private val configuration: SessionConfiguration, d
 
 private class LibsharingHandler(
     delegate: SessionEventSink,
-    remoteProtocol: RemoteProtocol,
+    private val remoteProtocol: RemoteProtocol,
     platform: RemotePlatform?,
 ) : SessionHandler {
     private val lock = Any()
@@ -514,6 +521,9 @@ private class LibsharingHandler(
     }
 
     override fun onStateChanged(state: Int, errorCode: Int, message: String?) {
+        if (state == Libsharing.StateDisconnected && remoteProtocol == RemoteProtocol.Vnc) {
+            AvailabilityProbe.noteVncSessionClosed()
+        }
         val delegate = sink ?: return
         when (state) {
             Libsharing.StateConnecting -> delegate.sessionPhaseChanged(SessionPhase.Connecting)

@@ -36,6 +36,7 @@ import java.net.Socket
 import java.net.SocketException
 import java.net.UnknownHostException
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.resume
 
 enum class ComputerAvailability {
@@ -186,6 +187,13 @@ class AvailabilityMonitor(private val nearby: NearbyBrowser) {
         if (address.serverKey in pingedServers) {
             return PingProbe.check(address.host)
         }
+        AvailabilityProbe.waitAfterVncSessionClose()
+        if (nearby.hasCurrentService(address, RemoteProtocol.Vnc)) {
+            return ComputerAvailability.Available
+        }
+        if (address.isLocal && nearby.lacksHost(address)) {
+            return ComputerAvailability.Unavailable
+        }
         return when (AvailabilityProbe.check(address, RemoteProtocol.Vnc)) {
             AvailabilityProbe.Answer.Mac -> ComputerAvailability.Available
             AvailabilityProbe.Answer.OtherServer -> {
@@ -231,6 +239,32 @@ object AvailabilityProbe {
 
     private const val CONNECTION_TIMEOUT_MILLIS = 15_000
     private const val BANNER_LENGTH = 12
+
+    // screensharingd removes an active viewer about 500 to 600 ms after its connection closes. On macOS 27
+    // ScreenSharingLiveActivityAgent then ends its Live Activity, takes that end for a request to disconnect
+    // every viewer and passes it on; screensharingd closes all connections open at that moment and, if there
+    // was any, closes new ones without a greeting for 480 ticks of 1/60 s (ScreenSharingLiveActivityAgent,
+    // macOS 27.3 26C5047e, "Handling disconnect all request from Live Activity"; screensharingd 756.36.5.2,
+    // macOS 27.0.1 26A434, UUID 44908B06-F788-3822-ABC4-2285001F6A8D, sub_100007ab8 0x100007bdc..0x100007bf4,
+    // sub_10002fcb4 0x10002fd14..0x10002fdb0).
+    private const val VNC_SESSION_CLOSE_DELAY_MILLIS = 1500L
+    private val vncSessionProbeReady = AtomicLong()
+
+    fun noteVncSessionClosed() {
+        val ready = SystemClock.elapsedRealtime() + VNC_SESSION_CLOSE_DELAY_MILLIS
+        while (true) {
+            val current = vncSessionProbeReady.get()
+            if (ready <= current || vncSessionProbeReady.compareAndSet(current, ready)) return
+        }
+    }
+
+    suspend fun waitAfterVncSessionClose() {
+        while (true) {
+            val remaining = vncSessionProbeReady.get() - SystemClock.elapsedRealtime()
+            if (remaining <= 0L) return
+            delay(remaining)
+        }
+    }
 
     suspend fun check(address: ComputerAddress, remoteProtocol: RemoteProtocol): Answer = suspendCancellableCoroutine { continuation ->
         val socket = Socket()
