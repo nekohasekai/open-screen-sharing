@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
@@ -44,6 +45,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -228,8 +230,9 @@ fun InputStepsEditor(
             ReorderableItem {
                 val elevation by animateDpAsState(if (isDragging) 6.dp else 0.dp, label = "InputStepElevation")
                 Surface(
+                    shape = MaterialTheme.shapes.medium,
                     shadowElevation = elevation,
-                    color = if (isDragging) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Transparent,
+                    color = if (isDragging || elevation > 0.dp) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Transparent,
                 ) {
                     Row(
                         Modifier
@@ -303,11 +306,16 @@ fun InputStepsEditor(
     }
     Box {
         var isAdding by remember { mutableStateOf(false) }
+        val addShape = MaterialTheme.shapes.medium.let {
+            if (steps.isEmpty()) it else it.copy(topStart = ZeroCornerSize, topEnd = ZeroCornerSize)
+        }
         ListItem(
             headlineContent = { Text(stringResource(R.string.add), color = MaterialTheme.colorScheme.primary) },
             leadingContent = { Icon(Icons.Filled.Add, contentDescription = null) },
             colors = groupItemColors(),
-            modifier = Modifier.clickable { isAdding = true },
+            modifier = Modifier
+                .clip(addShape)
+                .clickable { isAdding = true },
         )
         DropdownMenu(expanded = isAdding, onDismissRequest = { isAdding = false }) {
             for (kind in keyKinds) {

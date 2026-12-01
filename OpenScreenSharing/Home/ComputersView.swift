@@ -147,20 +147,21 @@ struct ComputersView: View {
                 LazyVGrid(columns: gridColumns, alignment: .leading, spacing: Self.rowSpacing) { cards }
                     .padding(.horizontal, margin)
                     .padding(.vertical, Self.gridPadding)
+                    .frame(maxWidth: .infinity, minHeight: max(0, visibleSize.height), alignment: .topLeading)
+                    .background {
+                        Color.clear
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                selection = []
+                                focusedLayout = .grid
+                            }
+                    }
             }
             .onChangeCompat(of: selection) { selection in
                 if let id = selection.first {
                     proxy.scrollTo(id)
                 }
             }
-        }
-        .background {
-            Color.clear
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    selection = []
-                    focusedLayout = .grid
-                }
         }
         .focusable(interactions: .edit)
         .focused($focusedLayout, equals: .grid)

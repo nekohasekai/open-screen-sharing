@@ -65,6 +65,7 @@ struct KeyboardAccessoryBar: View {
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
         }
+        .contentShape(.hoverEffect, Circle())
         .hoverEffect()
         .accessibilityShowsLargeContentViewer()
     }
@@ -79,6 +80,7 @@ struct KeyboardAccessoryBar: View {
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(Text(String(localized: title)))
+        .contentShape(.hoverEffect, Circle())
         .hoverEffect()
         .accessibilityShowsLargeContentViewer()
     }
@@ -91,6 +93,7 @@ struct KeyboardAccessoryBar: View {
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
         }
+        .contentShape(.hoverEffect, Circle())
         .hoverEffect()
         .accessibilityShowsLargeContentViewer()
     }
@@ -165,6 +168,7 @@ struct ModifierKeyButton: View {
                 }
                 .allowsHitTesting(controller.isControlling)
                 .selectionFeedbackCompat(trigger: isActive)
+                .contentShape(.hoverEffect, Circle())
                 .hoverEffect()
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(Text(String(localized: pcLabel?.title ?? modifier.title)))

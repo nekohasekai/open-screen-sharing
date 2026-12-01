@@ -498,6 +498,7 @@ struct SessionCommandBar: View {
             #if os(iOS)
             .font(.body.weight(.medium))
             #else
+            .menuStyle(.button)
             .menuIndicator(.hidden)
             .font(.title2.weight(.medium))
             #endif

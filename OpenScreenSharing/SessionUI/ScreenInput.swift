@@ -785,9 +785,8 @@ final class ScreenInput: NSObject, UIGestureRecognizerDelegate, UIPointerInterac
     }
 
     func pointerInteraction(_ interaction: UIPointerInteraction, regionFor request: UIPointerRegionRequest, defaultRegion: UIPointerRegion) -> UIPointerRegion? {
-        let inside = view.imageRect.contains(request.location)
-        let identifier = !inside ? "letterbox" : controller.isZoomModeOn ? "zoom" : "screen"
-        return UIPointerRegion(rect: inside ? view.imageRect : view.bounds, identifier: identifier as NSString)
+        guard view.imageRect.contains(request.location) else { return nil }
+        return UIPointerRegion(rect: view.imageRect, identifier: (controller.isZoomModeOn ? "zoom" : "screen") as NSString)
     }
 
     func pointerInteraction(_ interaction: UIPointerInteraction, styleFor region: UIPointerRegion) -> UIPointerStyle? {

@@ -304,6 +304,7 @@ private struct BarItemSelection: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .foregroundStyle(isSelected ? Color.white : Color.primary)
             .background {
                 if isSelected {
                     switch style {

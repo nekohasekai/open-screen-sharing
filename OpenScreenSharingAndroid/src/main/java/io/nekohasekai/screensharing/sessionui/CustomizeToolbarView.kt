@@ -108,8 +108,9 @@ fun CustomizeToolbarView(
                             val elevation by animateDpAsState(if (isDragging) 6.dp else 0.dp, label = "ToolbarItemElevation")
                             val offered = command.isOffered(controller)
                             Surface(
+                                shape = MaterialTheme.shapes.medium,
                                 shadowElevation = elevation,
-                                color = if (isDragging) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Transparent,
+                                color = if (isDragging || elevation > 0.dp) MaterialTheme.colorScheme.surfaceContainerHighest else Color.Transparent,
                             ) {
                                 Row(
                                     Modifier

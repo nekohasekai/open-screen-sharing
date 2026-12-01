@@ -654,15 +654,18 @@ private fun AssistiveBall(
 ) {
     val density = LocalDensity.current
     Surface(
-        modifier
-            .graphicsLayer { this.alpha = alpha }
-            .indication(interactionSource, ripple()),
+        modifier.graphicsLayer { this.alpha = alpha },
         shape = RoundedCornerShape(with(density) { cornerRadiusPx.toDp() }),
         color = MaterialTheme.colorScheme.surfaceContainer,
         shadowElevation = 3.dp,
     ) {
         val contentColor = LocalContentColor.current
-        Canvas(Modifier.fillMaxSize(), contentDescription = label) {
+        Canvas(
+            Modifier
+                .fillMaxSize()
+                .indication(interactionSource, ripple()),
+            contentDescription = label,
+        ) {
             val unit = ballSizePx / 44f
             val ballVisibility = 1f - stashProgress
             if (ballVisibility > 0f) {

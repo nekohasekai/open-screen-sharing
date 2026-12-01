@@ -122,8 +122,8 @@ class ScreenDrag(
     }
 
     private inner class Preview : View.DragShadowBuilder() {
-        private val image = if (isOverMac) null else offer?.image
-        private val icon = if (isOverMac || image != null) {
+        private val image = offer?.image
+        private val icon = if (image != null) {
             null
         } else {
             ContextCompat.getDrawable(
@@ -158,6 +158,7 @@ class ScreenDrag(
         }
 
         override fun onDrawShadow(canvas: Canvas) {
+            if (isOverMac) return
             if (image != null) {
                 canvas.drawBitmap(image, null, android.graphics.Rect(0, 0, width, height), Paint(Paint.FILTER_BITMAP_FLAG))
             } else if (icon != null) {

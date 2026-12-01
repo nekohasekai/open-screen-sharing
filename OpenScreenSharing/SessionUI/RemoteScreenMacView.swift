@@ -837,7 +837,7 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
         }
         let border = aligned.frame.insetBy(dx: -LoupeSpot.borderWidth, dy: -LoupeSpot.borderWidth)
         loupeLayer.frame =
-            metalLayer.isGeometryFlipped
+            metalLayer.contentsAreFlipped()
             ? border
             : CGRect(x: border.minX, y: metalLayer.bounds.height - border.maxY, width: border.width, height: border.height)
         loupeLayer.isHidden = false

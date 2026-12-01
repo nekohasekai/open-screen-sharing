@@ -259,10 +259,12 @@ fun ComputersView(
                     ) {
                         itemsIndexed(shown, key = { _, computer -> computer.id }) { index, computer ->
                             ReorderableItem(reorderState, key = computer.id) { isDragging ->
+                                val itemMenu = menu?.takeIf { it.id == computer.id }
+                                val lifted = isDragging && itemMenu == null
                                 ComputerListRow(
                                     computer,
                                     shape = MaterialTheme.shapes.medium.run {
-                                        if (isDragging) {
+                                        if (lifted) {
                                             this
                                         } else {
                                             val top = if (index == 0) topStart else ZeroCornerSize
@@ -270,8 +272,8 @@ fun ComputersView(
                                             copy(topStart = top, topEnd = top, bottomEnd = bottom, bottomStart = bottom)
                                         }
                                     },
-                                    isDragging = isDragging,
-                                    menu = menu?.takeIf { it.id == computer.id },
+                                    isDragging = lifted,
+                                    menu = itemMenu,
                                     setMenu = { position -> menu = position?.let { ItemMenu(computer.id, it) } },
                                     actions = actions,
                                     onDragStopped = onDragStopped,
@@ -304,10 +306,11 @@ fun ComputersView(
                 ) {
                     items(shown, key = { it.id }) { computer ->
                         ReorderableItem(reorderState, key = computer.id) { isDragging ->
-                            val scale by animateFloatAsState(if (isDragging) 1.04f else 1f, label = "drag")
+                            val itemMenu = menu?.takeIf { it.id == computer.id }
+                            val scale by animateFloatAsState(if (isDragging && itemMenu == null) 1.04f else 1f, label = "drag")
                             ComputerItem(
                                 computer,
-                                menu = menu?.takeIf { it.id == computer.id },
+                                menu = itemMenu,
                                 setMenu = { position -> menu = position?.let { ItemMenu(computer.id, it) } },
                                 actions = actions,
                                 onDragStopped = onDragStopped,
