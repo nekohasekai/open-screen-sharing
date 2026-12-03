@@ -432,6 +432,17 @@ private struct AddressEditorView: View {
                         .foregroundStyle(.red)
                 }
             }
+            #if os(macOS)
+            // On macOS this editor is pushed as a navigationDestination inside a sheet,
+            // where the destination's own toolbar items never replace the presenting
+            // view's items — leaving no way to commit. Keep the commit action in the
+            // form content instead. (https://github.com/nekohasekai/open-screen-sharing/issues/31)
+            Section {
+                Button(isNew ? "Add Address" : "Done", action: commit)
+                    .formRowButtonStyleCompat()
+                    .disabled(trimmedAddress.isEmpty)
+            }
+            #endif
             if !isNew, let onDelete {
                 Section {
                     Button("Delete Address", role: .destructive) {
@@ -456,14 +467,6 @@ private struct AddressEditorView: View {
             if isNew {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel", role: .cancel) { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Add", role: .confirmCompat, action: commit)
-                        .disabled(trimmedAddress.isEmpty)
-                }
-            } else {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done", action: commit)
                 }
             }
         }
