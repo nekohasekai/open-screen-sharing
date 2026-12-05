@@ -267,6 +267,8 @@
     <string name="settings_clearing_cache_failed">Čišćenje međuspremnika nije uspjelo</string>
     <string name="settings_behavior">Ponašanje</string>
     <string name="settings_full_screen">Cijeli zaslon</string>
+    <string name="settings_dont_force_landscape">Ne nameći vodoravno usmjerenje</string>
+    <string name="settings_dont_force_landscape_footer">Omogućuje da usmjerenje zaslona prati uređaj umjesto nametanja vodoravnog usmjerenja.</string>
     <string name="settings_full_screen_footer">Proširuje sliku do rubova zaslona, gdje dijelove slike mogu skrivati zaobljeni kutovi ili kamera. Kada se pokazivač pomakne u skriveni dio, taj se dio prikazuje i u blizini.</string>
     <string name="settings_customization">Prilagodba</string>
     <string name="settings_pinch_to_zoom">Zumiranje štipanjem</string>

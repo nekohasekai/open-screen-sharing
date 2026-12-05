@@ -267,6 +267,8 @@
     <string name="settings_clearing_cache_failed">キャッシュの消去に失敗しました</string>
     <string name="settings_behavior">動作</string>
     <string name="settings_full_screen">フルスクリーン</string>
+    <string name="settings_dont_force_landscape">横向きを強制しない</string>
+    <string name="settings_dont_force_landscape_footer">横向きを強制せず、画面の向きをデバイスの向きに合わせます。</string>
     <string name="settings_full_screen_footer">映像を画面の端まで広げます。角の丸みやカメラで一部が隠れることがあり、ポインタが隠れた部分に移動すると、その部分を近くにも表示します。</string>
     <string name="settings_customization">カスタマイズ</string>
     <string name="settings_pinch_to_zoom">ピンチでズーム</string>

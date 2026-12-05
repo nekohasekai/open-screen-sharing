@@ -267,6 +267,8 @@
     <string name="settings_clearing_cache_failed">Önbellek Temizleme Başarısız</string>
     <string name="settings_behavior">Davranış</string>
     <string name="settings_full_screen">Tam Ekran</string>
+    <string name="settings_dont_force_landscape">Yatay Yönü Zorlama</string>
+    <string name="settings_dont_force_landscape_footer">Yatay yönü zorlamak yerine ekran yönünün aygıtı izlemesini sağlar.</string>
     <string name="settings_full_screen_footer">Görüntüyü ekranın kenarlarına kadar genişletir; burada yuvarlatılmış köşeler veya kamera görüntünün bazı kısımlarını gizleyebilir. İmleç gizli bir kısma gittiğinde o kısım yakınında da gösterilir.</string>
     <string name="settings_customization">Özelleştirme</string>
     <string name="settings_pinch_to_zoom">Kıstırarak Büyütme</string>

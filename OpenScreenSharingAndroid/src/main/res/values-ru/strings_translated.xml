@@ -267,6 +267,8 @@
     <string name="settings_clearing_cache_failed">Не удалось очистить кэш</string>
     <string name="settings_behavior">Поведение</string>
     <string name="settings_full_screen">Во весь экран</string>
+    <string name="settings_dont_force_landscape">Не фиксировать альбомную ориентацию</string>
+    <string name="settings_dont_force_landscape_footer">Позволяет ориентации экрана следовать за устройством вместо фиксированной альбомной ориентации.</string>
     <string name="settings_full_screen_footer">Расширяет изображение до краёв экрана, где скруглённые углы или камера могут скрывать его части. Когда указатель попадает в скрытую часть, она также показывается рядом.</string>
     <string name="settings_customization">Настройка</string>
     <string name="settings_pinch_to_zoom">Масштабирование щипком</string>

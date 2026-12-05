@@ -267,6 +267,8 @@
     <string name="settings_clearing_cache_failed">การล้างแคชล้มเหลว</string>
     <string name="settings_behavior">การทำงาน</string>
     <string name="settings_full_screen">เต็มจอ</string>
+    <string name="settings_dont_force_landscape">ไม่บังคับแนวนอน</string>
+    <string name="settings_dont_force_landscape_footer">ให้การวางแนวหน้าจอเปลี่ยนตามอุปกรณ์แทนการบังคับเป็นแนวนอน</string>
     <string name="settings_full_screen_footer">ขยายภาพไปจนถึงขอบหน้าจอ ซึ่งมุมโค้งหรือกล้องอาจบังบางส่วนของภาพ เมื่อตัวชี้เลื่อนไปยังส่วนที่ถูกบัง ส่วนนั้นจะแสดงในบริเวณใกล้เคียงด้วย</string>
     <string name="settings_customization">การกำหนดเอง</string>
     <string name="settings_pinch_to_zoom">จีบนิ้วเพื่อซูม</string>

@@ -267,6 +267,8 @@
     <string name="settings_clearing_cache_failed">Échec du vidage du cache</string>
     <string name="settings_behavior">Comportement</string>
     <string name="settings_full_screen">Plein écran</string>
+    <string name="settings_dont_force_landscape">Ne pas forcer le mode paysage</string>
+    <string name="settings_dont_force_landscape_footer">Permet à l’orientation de l’écran de suivre l’appareil au lieu de forcer le mode paysage.</string>
     <string name="settings_full_screen_footer">Étend l’image jusqu’aux bords de l’écran, où les coins arrondis ou la caméra peuvent en masquer certaines parties. Lorsque le pointeur se déplace dans une partie masquée, celle-ci est également affichée à proximité.</string>
     <string name="settings_customization">Personnalisation</string>
     <string name="settings_pinch_to_zoom">Pincer pour zoomer</string>

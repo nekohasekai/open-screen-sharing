@@ -267,6 +267,8 @@
     <string name="settings_clearing_cache_failed">캐시 지우기 실패</string>
     <string name="settings_behavior">동작</string>
     <string name="settings_full_screen">전체 화면</string>
+    <string name="settings_dont_force_landscape">가로 모드 강제 안 함</string>
+    <string name="settings_dont_force_landscape_footer">가로 모드를 강제하지 않고 화면 방향이 기기를 따르도록 합니다.</string>
     <string name="settings_full_screen_footer">화면을 디스플레이 가장자리까지 확장합니다. 둥근 모서리나 카메라에 일부가 가려질 수 있으며, 포인터가 가려진 부분으로 이동하면 해당 부분을 근처에도 표시합니다.</string>
     <string name="settings_customization">사용자화</string>
     <string name="settings_pinch_to_zoom">핀치하여 확대/축소</string>

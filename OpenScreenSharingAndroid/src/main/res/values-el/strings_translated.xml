@@ -267,6 +267,8 @@
     <string name="settings_clearing_cache_failed">Η εκκαθάριση της κρυφής μνήμης απέτυχε</string>
     <string name="settings_behavior">Συμπεριφορά</string>
     <string name="settings_full_screen">Πλήρης οθόνη</string>
+    <string name="settings_dont_force_landscape">Χωρίς υποχρεωτικό οριζόντιο προσανατολισμό</string>
+    <string name="settings_dont_force_landscape_footer">Επιτρέπει στον προσανατολισμό της οθόνης να ακολουθεί τη συσκευή αντί να επιβάλλεται ο οριζόντιος προσανατολισμός.</string>
     <string name="settings_full_screen_footer">Επεκτείνει την εικόνα έως τις άκρες της οθόνης, όπου τμήματά της μπορεί να κρύβονται από τις στρογγυλεμένες γωνίες ή την κάμερα. Όταν ο δείκτης μετακινείται σε κρυφό τμήμα, το τμήμα αυτό εμφανίζεται και κοντά.</string>
     <string name="settings_customization">Προσαρμογή</string>
     <string name="settings_pinch_to_zoom">Τσίμπημα για ζουμ</string>

@@ -267,6 +267,8 @@
     <string name="settings_clearing_cache_failed">清除快取失敗</string>
     <string name="settings_behavior">行為</string>
     <string name="settings_full_screen">全螢幕顯示</string>
+    <string name="settings_dont_force_landscape">不要強制橫向顯示</string>
+    <string name="settings_dont_force_landscape_footer">螢幕方向會跟隨裝置旋轉，而非強制橫向顯示。</string>
     <string name="settings_full_screen_footer">畫面延伸到螢幕邊緣，部分區域可能被圓角或相機遮擋。指標移入被遮擋的區域時，該區域會同時顯示在附近。</string>
     <string name="settings_customization">自訂</string>
     <string name="settings_pinch_to_zoom">捏合縮放</string>

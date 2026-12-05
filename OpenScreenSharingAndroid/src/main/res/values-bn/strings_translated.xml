@@ -267,6 +267,8 @@
     <string name="settings_clearing_cache_failed">ক্যাশ সাফ করা ব্যর্থ হয়েছে</string>
     <string name="settings_behavior">আচরণ</string>
     <string name="settings_full_screen">পূর্ণ স্ক্রিন</string>
+    <string name="settings_dont_force_landscape">ল্যান্ডস্কেপ বাধ্যতামূলক করবেন না</string>
+    <string name="settings_dont_force_landscape_footer">ল্যান্ডস্কেপ বাধ্যতামূলক করার বদলে স্ক্রিনের ওরিয়েন্টেশনকে ডিভাইস অনুসরণ করতে দেয়।</string>
     <string name="settings_full_screen_footer">ছবিকে স্ক্রিনের কিনারা পর্যন্ত বিস্তৃত করে, যেখানে গোলাকার কোণ বা ক্যামেরার কারণে এর কিছু অংশ লুকিয়ে থাকতে পারে। পয়েন্টার কোনো লুকানো অংশে গেলে সেই অংশটি কাছাকাছিও দেখানো হয়।</string>
     <string name="settings_customization">কাস্টমাইজেশন</string>
     <string name="settings_pinch_to_zoom">পিঞ্চ করে জুম</string>

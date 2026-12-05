@@ -5,6 +5,7 @@ import UIKit
 struct RemoteScreenView: UIViewRepresentable {
     let controller: SessionController
     let matchesWindow: Bool
+    let followsDeviceOrientation: Bool
     let preferredOrientation: UIInterfaceOrientationMask?
     let fillsScreen: Bool
     let mode: SessionMode
@@ -12,6 +13,7 @@ struct RemoteScreenView: UIViewRepresentable {
     init(controller: SessionController) {
         self.controller = controller
         matchesWindow = controller.wantsVirtualDisplay
+        followsDeviceOrientation = AppSettings.shared.followsDeviceOrientation
         preferredOrientation = controller.preferredOrientation
         fillsScreen = AppSettings.shared.pictureFillsScreen
         mode = controller.mode
@@ -23,6 +25,7 @@ struct RemoteScreenView: UIViewRepresentable {
 
     func updateUIView(_ view: RemoteScreenUIView, context: Context) {
         view.windowTracker.setMatchesWindow(matchesWindow)
+        view.windowTracker.setFollowsDeviceOrientation(followsDeviceOrientation)
         view.windowTracker.setPreferredOrientation(preferredOrientation)
         view.windowTracker.setFillsScreen(fillsScreen)
         view.accessibilityValue = String(localized: mode == .control ? "Controlling" : "Observing")

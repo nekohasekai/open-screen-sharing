@@ -267,6 +267,8 @@
     <string name="settings_clearing_cache_failed">Golirea memoriei cache nu a reușit</string>
     <string name="settings_behavior">Comportament</string>
     <string name="settings_full_screen">Ecran complet</string>
+    <string name="settings_dont_force_landscape">Nu forța orientarea orizontală</string>
+    <string name="settings_dont_force_landscape_footer">Permite orientării ecranului să urmeze dispozitivul în loc să forțeze orientarea orizontală.</string>
     <string name="settings_full_screen_footer">Extinde imaginea până la marginile ecranului, unde colțurile rotunjite sau camera pot ascunde părți din ea. Când cursorul se mută într-o parte ascunsă, acea parte este afișată și în apropiere.</string>
     <string name="settings_customization">Personalizare</string>
     <string name="settings_pinch_to_zoom">Ciupire pentru zoom</string>

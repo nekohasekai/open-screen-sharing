@@ -267,6 +267,8 @@
     <string name="settings_clearing_cache_failed">Nie udało się wyczyścić pamięci podręcznej</string>
     <string name="settings_behavior">Zachowanie</string>
     <string name="settings_full_screen">Pełny ekran</string>
+    <string name="settings_dont_force_landscape">Nie wymuszaj orientacji poziomej</string>
+    <string name="settings_dont_force_landscape_footer">Pozwala, aby orientacja ekranu podążała za urządzeniem zamiast wymuszania orientacji poziomej.</string>
     <string name="settings_full_screen_footer">Rozszerza obraz do krawędzi ekranu, gdzie zaokrąglone narożniki lub aparat mogą zasłaniać jego części. Gdy wskaźnik przesunie się do zasłoniętej części, jest ona pokazywana również obok.</string>
     <string name="settings_customization">Dostosowywanie</string>
     <string name="settings_pinch_to_zoom">Powiększanie szczypnięciem</string>

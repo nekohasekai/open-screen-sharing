@@ -267,6 +267,8 @@
     <string name="settings_clearing_cache_failed">Кэшті тазалау сәтсіз аяқталды</string>
     <string name="settings_behavior">Әрекет</string>
     <string name="settings_full_screen">Толық экран</string>
+    <string name="settings_dont_force_landscape">Альбомдық бағдарды мәжбүрлемеу</string>
+    <string name="settings_dont_force_landscape_footer">Альбомдық бағдарды мәжбүрлеудің орнына экран бағдарының құрылғыға ілесуіне мүмкіндік береді.</string>
     <string name="settings_full_screen_footer">Кескінді экранның шеттеріне дейін кеңейтеді, онда дөңгеленген бұрыштар немесе камера оның кейбір бөліктерін жасыруы мүмкін. Меңзер жасырын бөлікке жылжығанда, сол бөлік жақын жерде де көрсетіледі.</string>
     <string name="settings_customization">Реттеу</string>
     <string name="settings_pinch_to_zoom">Шымшып үлкейту</string>

@@ -267,6 +267,8 @@
     <string name="settings_clearing_cache_failed">Sikertelen gyorsítótár-ürítés</string>
     <string name="settings_behavior">Viselkedés</string>
     <string name="settings_full_screen">Teljes képernyő</string>
+    <string name="settings_dont_force_landscape">Ne kényszerítse a fekvő tájolást</string>
+    <string name="settings_dont_force_landscape_footer">Lehetővé teszi, hogy a képernyő tájolása kövesse az eszközt a fekvő tájolás kényszerítése helyett.</string>
     <string name="settings_full_screen_footer">A képet a képernyő széléig kiterjeszti, ahol a lekerekített sarkok vagy a kamera eltakarhatják egyes részeit. Ha a mutató egy takart részre kerül, az a rész a közelben is megjelenik.</string>
     <string name="settings_customization">Testreszabás</string>
     <string name="settings_pinch_to_zoom">Nagyítás csippentéssel</string>

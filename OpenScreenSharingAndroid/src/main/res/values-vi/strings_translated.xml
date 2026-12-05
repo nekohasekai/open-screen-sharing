@@ -267,6 +267,8 @@
     <string name="settings_clearing_cache_failed">Xóa bộ nhớ đệm không thành công</string>
     <string name="settings_behavior">Hành vi</string>
     <string name="settings_full_screen">Toàn màn hình</string>
+    <string name="settings_dont_force_landscape">Không bắt buộc hướng ngang</string>
+    <string name="settings_dont_force_landscape_footer">Cho phép hướng màn hình thay đổi theo thiết bị thay vì bắt buộc hướng ngang.</string>
     <string name="settings_full_screen_footer">Mở rộng hình ảnh đến các cạnh màn hình, nơi các góc bo tròn hoặc camera có thể che một số phần. Khi con trỏ di chuyển vào phần bị che, phần đó cũng được hiển thị ở gần đó.</string>
     <string name="settings_customization">Tùy chỉnh</string>
     <string name="settings_pinch_to_zoom">Chụm để thu phóng</string>

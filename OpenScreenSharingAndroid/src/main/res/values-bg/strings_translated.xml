@@ -267,6 +267,8 @@
     <string name="settings_clearing_cache_failed">Неуспешно изчистване на кеша</string>
     <string name="settings_behavior">Поведение</string>
     <string name="settings_full_screen">Цял екран</string>
+    <string name="settings_dont_force_landscape">Без принудителна хоризонтална ориентация</string>
+    <string name="settings_dont_force_landscape_footer">Позволява ориентацията на екрана да следва устройството вместо принудителна хоризонтална ориентация.</string>
     <string name="settings_full_screen_footer">Разширява картината до краищата на екрана, където части от нея може да са скрити от заоблените ъгли или камерата. Когато показалецът отиде в скрита част, тя се показва и наблизо.</string>
     <string name="settings_customization">Персонализиране</string>
     <string name="settings_pinch_to_zoom">Мащабиране с щипване</string>

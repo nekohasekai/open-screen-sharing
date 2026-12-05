@@ -6,6 +6,8 @@ import android.os.Build
 import android.text.format.Formatter
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Input
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
@@ -18,6 +20,7 @@ import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.Mouse
+import androidx.compose.material.icons.outlined.ScreenRotation
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.ZoomIn
@@ -33,9 +36,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
@@ -268,6 +273,18 @@ private fun PictureSettingsView(navigationIcon: @Composable () -> Unit) {
             )
         }
         SectionFooter(stringResource(R.string.settings_full_screen_footer))
+        if (LocalConfiguration.current.smallestScreenWidthDp < 600) {
+            Spacer(Modifier.height(8.dp))
+            ListGroup {
+                SwitchRow(
+                    stringResource(R.string.settings_dont_force_landscape),
+                    AppSettings.followsDeviceOrientation,
+                    onCheckedChange = { AppSettings.followsDeviceOrientation = it },
+                    icon = Icons.Outlined.ScreenRotation,
+                )
+            }
+            SectionFooter(stringResource(R.string.settings_dont_force_landscape_footer))
+        }
     }
 }
 

@@ -267,6 +267,8 @@
     <string name="settings_clearing_cache_failed">Svuotamento della cache non riuscito</string>
     <string name="settings_behavior">Comportamento</string>
     <string name="settings_full_screen">Schermo intero</string>
+    <string name="settings_dont_force_landscape">Non forzare l’orientamento orizzontale</string>
+    <string name="settings_dont_force_landscape_footer">Consente all’orientamento dello schermo di seguire il dispositivo invece di forzare quello orizzontale.</string>
     <string name="settings_full_screen_footer">Estende l’immagine fino ai bordi dello schermo, dove gli angoli arrotondati o la fotocamera possono nasconderne alcune parti. Quando il puntatore si sposta in una parte nascosta, quella parte viene mostrata anche lì vicino.</string>
     <string name="settings_customization">Personalizzazione</string>
     <string name="settings_pinch_to_zoom">Pizzica per lo zoom</string>

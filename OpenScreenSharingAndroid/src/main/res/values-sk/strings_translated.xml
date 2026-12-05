@@ -267,6 +267,8 @@
     <string name="settings_clearing_cache_failed">Vymazanie vyrovnávacej pamäte zlyhalo</string>
     <string name="settings_behavior">Správanie</string>
     <string name="settings_full_screen">Celá obrazovka</string>
+    <string name="settings_dont_force_landscape">Nevynucovať orientáciu na šírku</string>
+    <string name="settings_dont_force_landscape_footer">Umožní orientácii obrazovky riadiť sa zariadením namiesto vynútenia orientácie na šírku.</string>
     <string name="settings_full_screen_footer">Rozšíri obraz až k okrajom obrazovky, kde môžu byť jeho časti skryté zaoblenými rohmi alebo kamerou. Keď sa kurzor presunie do skrytej časti, táto časť sa zobrazí aj neďaleko.</string>
     <string name="settings_customization">Prispôsobenie</string>
     <string name="settings_pinch_to_zoom">Zväčšovanie stiahnutím prstov</string>

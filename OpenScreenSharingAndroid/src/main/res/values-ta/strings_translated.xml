@@ -267,6 +267,8 @@
     <string name="settings_clearing_cache_failed">கேஷை அழிப்பது தோல்வியடைந்தது</string>
     <string name="settings_behavior">நடத்தை</string>
     <string name="settings_full_screen">முழுத்திரை</string>
+    <string name="settings_dont_force_landscape">லேண்ட்ஸ்கேப்பைக் கட்டாயப்படுத்த வேண்டாம்</string>
+    <string name="settings_dont_force_landscape_footer">லேண்ட்ஸ்கேப்பைக் கட்டாயப்படுத்துவதற்குப் பதிலாக, திரையின் திசையமைப்பைச் சாதனத்தைப் பின்பற்ற அனுமதிக்கிறது.</string>
     <string name="settings_full_screen_footer">படத்தைத் திரையின் விளிம்புகள் வரை விரிவாக்குகிறது, அங்கு வட்டமான மூலைகள் அல்லது கேமரா அதன் சில பகுதிகளை மறைக்கலாம். பாயிண்டர் மறைந்த பகுதிக்கு நகரும்போது, அந்தப் பகுதி அருகிலும் காட்டப்படும்.</string>
     <string name="settings_customization">பிரத்தியேகமாக்குதல்</string>
     <string name="settings_pinch_to_zoom">ஜூம் செய்ய பிஞ்ச் செய்யவும்</string>

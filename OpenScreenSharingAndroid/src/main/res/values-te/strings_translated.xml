@@ -267,6 +267,8 @@
     <string name="settings_clearing_cache_failed">కాష్‌ను క్లియర్ చేయడం విఫలమైంది</string>
     <string name="settings_behavior">ప్రవర్తన</string>
     <string name="settings_full_screen">పూర్తి స్క్రీన్</string>
+    <string name="settings_dont_force_landscape">ల్యాండ్‌స్కేప్‌ను బలవంతం చేయవద్దు</string>
+    <string name="settings_dont_force_landscape_footer">ల్యాండ్‌స్కేప్‌ను బలవంతం చేయడానికి బదులుగా స్క్రీన్ ఓరియంటేషన్ పరికరాన్ని అనుసరించేలా చేస్తుంది.</string>
     <string name="settings_full_screen_footer">చిత్రాన్ని స్క్రీన్ అంచుల వరకు విస్తరిస్తుంది, అక్కడ గుండ్రని మూలలు లేదా కెమెరా దానిలోని కొన్ని భాగాలను దాచవచ్చు. పాయింటర్ దాగి ఉన్న భాగంలోకి కదిలినప్పుడు, ఆ భాగం సమీపంలో కూడా చూపబడుతుంది.</string>
     <string name="settings_customization">కస్టమైజేషన్</string>
     <string name="settings_pinch_to_zoom">జూమ్ చేయడానికి పించ్ చేయండి</string>

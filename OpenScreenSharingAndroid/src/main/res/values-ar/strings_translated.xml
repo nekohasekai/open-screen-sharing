@@ -267,6 +267,8 @@
     <string name="settings_clearing_cache_failed">فشل مسح ذاكرة التخزين المؤقت</string>
     <string name="settings_behavior">السلوك</string>
     <string name="settings_full_screen">ملء الشاشة</string>
+    <string name="settings_dont_force_landscape">عدم فرض الوضع الأفقي</string>
+    <string name="settings_dont_force_landscape_footer">يسمح لاتجاه الشاشة باتباع الجهاز بدلًا من فرض الوضع الأفقي.</string>
     <string name="settings_full_screen_footer">يمدّ الصورة حتى حواف الشاشة، حيث قد تُخفي الزوايا المستديرة أو الكاميرا أجزاءً منها. عندما ينتقل المؤشر إلى جزء مخفي، يُعرض ذلك الجزء أيضًا في مكان قريب.</string>
     <string name="settings_customization">التخصيص</string>
     <string name="settings_pinch_to_zoom">القرص للتكبير/التصغير</string>

@@ -267,6 +267,8 @@
     <string name="settings_clearing_cache_failed">Det gick inte att rensa cachen</string>
     <string name="settings_behavior">Beteende</string>
     <string name="settings_full_screen">Helskärm</string>
+    <string name="settings_dont_force_landscape">Tvinga inte liggande läge</string>
+    <string name="settings_dont_force_landscape_footer">Låter skärmens orientering följa enheten i stället för att tvinga liggande läge.</string>
     <string name="settings_full_screen_footer">Utökar bilden till skärmens kanter, där delar av den kan döljas av de rundade hörnen eller kameran. När pekaren flyttas in i en dold del visas den delen även i närheten.</string>
     <string name="settings_customization">Anpassning</string>
     <string name="settings_pinch_to_zoom">Nyp för att zooma</string>

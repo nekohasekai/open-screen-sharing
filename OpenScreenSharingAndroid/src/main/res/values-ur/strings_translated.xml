@@ -267,6 +267,8 @@
     <string name="settings_clearing_cache_failed">کیشے صاف کرنا ناکام ہو گیا</string>
     <string name="settings_behavior">رویہ</string>
     <string name="settings_full_screen">پوری اسکرین</string>
+    <string name="settings_dont_force_landscape">لینڈ اسکیپ پر مجبور نہ کریں</string>
+    <string name="settings_dont_force_landscape_footer">لینڈ اسکیپ پر مجبور کرنے کے بجائے اسکرین کی سمت کو ڈیوائس کے مطابق بدلنے دیتا ہے۔</string>
     <string name="settings_full_screen_footer">تصویر کو اسکرین کے کناروں تک پھیلاتا ہے، جہاں گول کونے یا کیمرا اس کے کچھ حصے چھپا سکتے ہیں۔ جب پوائنٹر کسی چھپے ہوئے حصے میں جاتا ہے، تو وہ حصہ قریب میں بھی دکھایا جاتا ہے۔</string>
     <string name="settings_customization">حسب ضرورت بنانا</string>
     <string name="settings_pinch_to_zoom">زوم کے لیے چٹکی</string>

@@ -267,6 +267,8 @@
     <string name="settings_clearing_cache_failed">કૅશ ક્લિયર કરવાનું નિષ્ફળ રહ્યું</string>
     <string name="settings_behavior">વર્તન</string>
     <string name="settings_full_screen">પૂર્ણ સ્ક્રીન</string>
+    <string name="settings_dont_force_landscape">લૅન્ડસ્કેપ ફરજિયાત કરશો નહીં</string>
+    <string name="settings_dont_force_landscape_footer">લૅન્ડસ્કેપ ફરજિયાત કરવાને બદલે સ્ક્રીનના ઓરિએન્ટેશનને ડિવાઇસને અનુસરવા દે છે.</string>
     <string name="settings_full_screen_footer">ચિત્રને સ્ક્રીનની કિનારીઓ સુધી વિસ્તારે છે, જ્યાં ગોળ ખૂણા અથવા કૅમેરા તેના કેટલાક ભાગો છુપાવી શકે છે. જ્યારે પૉઇંટર છુપાયેલા ભાગમાં જાય, ત્યારે તે ભાગ નજીકમાં પણ બતાવવામાં આવે છે.</string>
     <string name="settings_customization">કસ્ટમાઇઝેશન</string>
     <string name="settings_pinch_to_zoom">ઝૂમ કરવા માટે પિંચ કરો</string>

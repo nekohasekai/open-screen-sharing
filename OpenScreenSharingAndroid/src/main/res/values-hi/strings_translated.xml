@@ -267,6 +267,8 @@
     <string name="settings_clearing_cache_failed">कैश क्लियर करना विफल रहा</string>
     <string name="settings_behavior">व्यवहार</string>
     <string name="settings_full_screen">पूर्ण स्क्रीन</string>
+    <string name="settings_dont_force_landscape">लैंडस्केप के लिए बाध्य न करें</string>
+    <string name="settings_dont_force_landscape_footer">लैंडस्केप के लिए बाध्य करने के बजाय स्क्रीन ओरिएंटेशन को डिवाइस के अनुसार बदलने देता है।</string>
     <string name="settings_full_screen_footer">तस्वीर को स्क्रीन के किनारों तक फैलाता है, जहाँ गोल कोने या कैमरा इसके कुछ हिस्से छिपा सकते हैं। जब पॉइंटर किसी छिपे हुए हिस्से में जाता है, तो वह हिस्सा पास में भी दिखाया जाता है।</string>
     <string name="settings_customization">कस्टमाइज़ेशन</string>
     <string name="settings_pinch_to_zoom">ज़ूम करने के लिए पिंच करें</string>

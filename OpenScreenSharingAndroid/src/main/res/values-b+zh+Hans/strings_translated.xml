@@ -267,6 +267,8 @@
     <string name="settings_clearing_cache_failed">清除缓存失败</string>
     <string name="settings_behavior">行为</string>
     <string name="settings_full_screen">全屏显示</string>
+    <string name="settings_dont_force_landscape">不强制横屏</string>
+    <string name="settings_dont_force_landscape_footer">屏幕方向跟随设备旋转，不再强制横屏。</string>
     <string name="settings_full_screen_footer">画面延伸到屏幕边缘，部分区域可能被圆角或摄像头遮挡。指针移入被遮挡的区域时，该区域会同时显示在附近。</string>
     <string name="settings_customization">自定义</string>
     <string name="settings_pinch_to_zoom">捏合缩放</string>

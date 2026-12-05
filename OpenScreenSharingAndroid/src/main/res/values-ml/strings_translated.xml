@@ -267,6 +267,8 @@
     <string name="settings_clearing_cache_failed">കാഷെ ക്ലിയർ ചെയ്യൽ പരാജയപ്പെട്ടു</string>
     <string name="settings_behavior">പെരുമാറ്റം</string>
     <string name="settings_full_screen">പൂർണ്ണ സ്‌ക്രീൻ</string>
+    <string name="settings_dont_force_landscape">ലാൻഡ്‌സ്‌കേപ്പ് നിർബന്ധമാക്കരുത്</string>
+    <string name="settings_dont_force_landscape_footer">ലാൻഡ്‌സ്‌കേപ്പ് നിർബന്ധമാക്കുന്നതിനു പകരം സ്ക്രീൻ ഓറിയന്റേഷൻ ഉപകരണത്തെ പിന്തുടരാൻ അനുവദിക്കുന്നു.</string>
     <string name="settings_full_screen_footer">ചിത്രം സ്ക്രീനിന്റെ അരികുകൾ വരെ വ്യാപിപ്പിക്കുന്നു, അവിടെ വൃത്താകൃതിയിലുള്ള കോണുകളോ ക്യാമറയോ അതിന്റെ ചില ഭാഗങ്ങൾ മറച്ചേക്കാം. പോയിന്റർ മറഞ്ഞ ഭാഗത്തേക്ക് നീങ്ങുമ്പോൾ, ആ ഭാഗം സമീപത്തും കാണിക്കുന്നു.</string>
     <string name="settings_customization">ഇഷ്‌ടാനുസൃതമാക്കൽ</string>
     <string name="settings_pinch_to_zoom">സൂം ചെയ്യാൻ പിഞ്ച് ചെയ്യുക</string>

@@ -267,6 +267,8 @@
     <string name="settings_clearing_cache_failed">Välimuistin tyhjentäminen ei onnistunut</string>
     <string name="settings_behavior">Toiminta</string>
     <string name="settings_full_screen">Koko näyttö</string>
+    <string name="settings_dont_force_landscape">Älä pakota vaakasuuntaa</string>
+    <string name="settings_dont_force_landscape_footer">Antaa näytön suunnan seurata laitetta vaakasuunnan pakottamisen sijaan.</string>
     <string name="settings_full_screen_footer">Laajentaa kuvan näytön reunoihin asti, jolloin pyöristetyt kulmat tai kamera voivat peittää osia siitä. Kun osoitin siirtyy piilossa olevaan osaan, se osa näytetään myös lähellä.</string>
     <string name="settings_customization">Muokkaus</string>
     <string name="settings_pinch_to_zoom">Zoomaa nipistämällä</string>

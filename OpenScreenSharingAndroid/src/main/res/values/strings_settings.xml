@@ -22,6 +22,8 @@
 
     <string name="settings_behavior">Behavior</string>
     <string name="settings_full_screen">Full screen</string>
+    <string name="settings_dont_force_landscape">Don’t force landscape</string>
+    <string name="settings_dont_force_landscape_footer">Lets the screen orientation follow the device instead of forcing landscape.</string>
     <string name="settings_full_screen_footer">Extends the picture to the edges of the screen, where parts of it may be hidden by the rounded corners or the camera. When the pointer moves into a hidden part, that part is also shown nearby.</string>
     <string name="settings_customization">Customization</string>
     <string name="settings_pinch_to_zoom">Pinch to zoom</string>

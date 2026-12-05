@@ -267,6 +267,8 @@
     <string name="settings_clearing_cache_failed">Nepavyko išvalyti talpyklos</string>
     <string name="settings_behavior">Elgsena</string>
     <string name="settings_full_screen">Visas ekranas</string>
+    <string name="settings_dont_force_landscape">Neversti gulsčios padėties</string>
+    <string name="settings_dont_force_landscape_footer">Leidžia ekrano padėčiai sekti įrenginį, užuot vertus naudoti gulsčią padėtį.</string>
     <string name="settings_full_screen_footer">Išplečia vaizdą iki ekrano kraštų, kur dalį jo gali uždengti suapvalinti kampai arba kamera. Kai žymeklis perkeliamas į uždengtą dalį, ta dalis taip pat parodoma šalia.</string>
     <string name="settings_customization">Tinkinimas</string>
     <string name="settings_pinch_to_zoom">Didinimas suspaudžiant</string>

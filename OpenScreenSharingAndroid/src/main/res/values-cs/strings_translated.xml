@@ -267,6 +267,8 @@
     <string name="settings_clearing_cache_failed">Vymazání mezipaměti se nezdařilo</string>
     <string name="settings_behavior">Chování</string>
     <string name="settings_full_screen">Celá obrazovka</string>
+    <string name="settings_dont_force_landscape">Nevynucovat orientaci na šířku</string>
+    <string name="settings_dont_force_landscape_footer">Umožní orientaci obrazovky řídit se zařízením místo vynucení orientace na šířku.</string>
     <string name="settings_full_screen_footer">Rozšíří obraz až k okrajům obrazovky, kde mohou být jeho části skryté zaoblenými rohy nebo kamerou. Když se ukazatel přesune do skryté části, zobrazí se tato část také poblíž.</string>
     <string name="settings_customization">Přizpůsobení</string>
     <string name="settings_pinch_to_zoom">Zvětšování sevřením prstů</string>

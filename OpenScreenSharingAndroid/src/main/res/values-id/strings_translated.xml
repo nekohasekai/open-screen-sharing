@@ -267,6 +267,8 @@
     <string name="settings_clearing_cache_failed">Gagal Membersihkan Cache</string>
     <string name="settings_behavior">Perilaku</string>
     <string name="settings_full_screen">Layar Penuh</string>
+    <string name="settings_dont_force_landscape">Jangan Paksa Lanskap</string>
+    <string name="settings_dont_force_landscape_footer">Membiarkan orientasi layar mengikuti perangkat alih-alih memaksakan lanskap.</string>
     <string name="settings_full_screen_footer">Memperluas gambar hingga ke tepi layar, tempat sudut membulat atau kamera dapat menutupi sebagian gambar. Saat penunjuk bergerak ke bagian yang tertutup, bagian tersebut juga ditampilkan di dekatnya.</string>
     <string name="settings_customization">Penyesuaian</string>
     <string name="settings_pinch_to_zoom">Cubit untuk Zoom</string>

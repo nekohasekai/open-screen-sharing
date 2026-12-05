@@ -318,6 +318,7 @@ fun RemoteScreen(controller: SessionController, modifier: Modifier = Modifier, o
             update = { view ->
                 val tracker = view.windowTracker
                 tracker.setMatchesWindow(controller.wantsVirtualDisplay)
+                tracker.setFollowsDeviceOrientation(AppSettings.followsDeviceOrientation)
                 tracker.setPreferredOrientation(controller.preferredOrientation.takeIf { it != ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED })
                 val fillsScreen = AppSettings.pictureFillsScreen
                 if (fillsScreen != tracker.fillsScreen) {

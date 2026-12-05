@@ -267,6 +267,8 @@
     <string name="settings_clearing_cache_failed">ಕ್ಯಾಶ್ ಕ್ಲಿಯರ್ ಮಾಡುವುದು ವಿಫಲವಾಗಿದೆ</string>
     <string name="settings_behavior">ವರ್ತನೆ</string>
     <string name="settings_full_screen">ಪೂರ್ಣ ಪರದೆ</string>
+    <string name="settings_dont_force_landscape">ಲ್ಯಾಂಡ್‌ಸ್ಕೇಪ್ ಅನ್ನು ಒತ್ತಾಯಿಸಬೇಡಿ</string>
+    <string name="settings_dont_force_landscape_footer">ಲ್ಯಾಂಡ್‌ಸ್ಕೇಪ್ ಅನ್ನು ಒತ್ತಾಯಿಸುವ ಬದಲು ಪರದೆಯ ಓರಿಯಂಟೇಶನ್ ಸಾಧನವನ್ನು ಅನುಸರಿಸಲು ಅನುಮತಿಸುತ್ತದೆ.</string>
     <string name="settings_full_screen_footer">ಚಿತ್ರವನ್ನು ಪರದೆಯ ಅಂಚುಗಳವರೆಗೆ ವಿಸ್ತರಿಸುತ್ತದೆ, ಅಲ್ಲಿ ದುಂಡಾದ ಮೂಲೆಗಳು ಅಥವಾ ಕ್ಯಾಮರಾ ಅದರ ಕೆಲವು ಭಾಗಗಳನ್ನು ಮರೆಮಾಡಬಹುದು. ಪಾಯಿಂಟರ್ ಮರೆಯಾದ ಭಾಗಕ್ಕೆ ಚಲಿಸಿದಾಗ, ಆ ಭಾಗವನ್ನು ಹತ್ತಿರದಲ್ಲೂ ತೋರಿಸಲಾಗುತ್ತದೆ.</string>
     <string name="settings_customization">ಕಸ್ಟಮೈಸೇಶನ್</string>
     <string name="settings_pinch_to_zoom">ಝೂಮ್ ಮಾಡಲು ಪಿಂಚ್ ಮಾಡಿ</string>

@@ -267,6 +267,8 @@
     <string name="settings_clearing_cache_failed">ניקוי המטמון נכשל</string>
     <string name="settings_behavior">התנהגות</string>
     <string name="settings_full_screen">מסך מלא</string>
+    <string name="settings_dont_force_landscape">לא לכפות מצב לרוחב</string>
+    <string name="settings_dont_force_landscape_footer">מאפשר לכיוון המסך לעקוב אחר המכשיר במקום לכפות מצב לרוחב.</string>
     <string name="settings_full_screen_footer">מרחיב את התמונה עד קצוות המסך, שם הפינות המעוגלות או המצלמה עלולות להסתיר חלקים ממנה. כשהמצביע עובר לחלק מוסתר, החלק הזה מוצג גם בסמוך.</string>
     <string name="settings_customization">התאמה אישית</string>
     <string name="settings_pinch_to_zoom">צביטה לזום</string>

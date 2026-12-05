@@ -267,6 +267,8 @@
     <string name="settings_clearing_cache_failed">Kunne ikke tømme hurtigbufferen</string>
     <string name="settings_behavior">Atferd</string>
     <string name="settings_full_screen">Fullskjerm</string>
+    <string name="settings_dont_force_landscape">Ikke tving liggende retning</string>
+    <string name="settings_dont_force_landscape_footer">Lar skjermretningen følge enheten i stedet for å tvinge liggende retning.</string>
     <string name="settings_full_screen_footer">Utvider bildet til kantene av skjermen, der deler av det kan skjules av de avrundede hjørnene eller kameraet. Når pekeren flyttes inn i en skjult del, vises den delen også i nærheten.</string>
     <string name="settings_customization">Tilpasning</string>
     <string name="settings_pinch_to_zoom">Knip for å zoome</string>

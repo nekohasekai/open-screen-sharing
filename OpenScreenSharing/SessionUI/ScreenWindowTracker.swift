@@ -13,6 +13,7 @@ final class ScreenWindowTracker {
     private(set) var fillsScreen = false
     private(set) var obstructions = ScreenObstructions()
     private var replacedMinimumSize: CGSize?
+    private var followsDeviceOrientation = false
     private var preferredOrientation: UIInterfaceOrientationMask?
     private var restoredOrientation: UIInterfaceOrientationMask?
     private var awaitsRotation = false
@@ -85,7 +86,7 @@ final class ScreenWindowTracker {
         guard let scene, let area = screenArea?.size, area.width > 0, area.height > 0 else { return }
         updateOrientation(scene)
         let awaitsOrientation =
-            view.traitCollection.userInterfaceIdiom == .phone && matchesWindow && preferredOrientation == nil
+            view.traitCollection.userInterfaceIdiom == .phone && !followsDeviceOrientation && matchesWindow && preferredOrientation == nil
         guard !awaitsRotation, !awaitsOrientation, !scene.isInteractivelyResizingCompat else {
             reportTask?.cancel()
             reportTask = nil
@@ -97,6 +98,12 @@ final class ScreenWindowTracker {
             self.reportTask = nil
             self.reportArea()
         }
+    }
+
+    func setFollowsDeviceOrientation(_ follows: Bool) {
+        guard follows != followsDeviceOrientation else { return }
+        followsDeviceOrientation = follows
+        geometryDidChange()
     }
 
     func setPreferredOrientation(_ orientation: UIInterfaceOrientationMask?) {
@@ -175,7 +182,7 @@ final class ScreenWindowTracker {
     private func updateOrientation(_ scene: UIWindowScene) {
         let orientation: UIInterfaceOrientationMask?
         if view.traitCollection.userInterfaceIdiom == .phone {
-            orientation = preferredOrientation
+            orientation = followsDeviceOrientation ? nil : preferredOrientation
         } else {
             orientation = windowCoversScreen ? .landscape : nil
         }

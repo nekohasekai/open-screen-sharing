@@ -267,6 +267,8 @@
     <string name="settings_clearing_cache_failed">Не вдалося очистити кеш</string>
     <string name="settings_behavior">Поведінка</string>
     <string name="settings_full_screen">На весь екран</string>
+    <string name="settings_dont_force_landscape">Не фіксувати альбомну орієнтацію</string>
+    <string name="settings_dont_force_landscape_footer">Дозволяє орієнтації екрана слідувати за пристроєм замість фіксованої альбомної орієнтації.</string>
     <string name="settings_full_screen_footer">Розширює зображення до країв екрана, де заокруглені кути або камера можуть приховувати його частини. Коли вказівник потрапляє в приховану частину, вона також показується поруч.</string>
     <string name="settings_customization">Налаштування</string>
     <string name="settings_pinch_to_zoom">Масштабування щипком</string>

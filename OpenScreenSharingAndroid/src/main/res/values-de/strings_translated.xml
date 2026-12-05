@@ -267,6 +267,8 @@
     <string name="settings_clearing_cache_failed">Leeren des Cache fehlgeschlagen</string>
     <string name="settings_behavior">Verhalten</string>
     <string name="settings_full_screen">Vollbild</string>
+    <string name="settings_dont_force_landscape">Querformat nicht erzwingen</string>
+    <string name="settings_dont_force_landscape_footer">Lässt die Bildschirmausrichtung dem Gerät folgen, statt das Querformat zu erzwingen.</string>
     <string name="settings_full_screen_footer">Erweitert das Bild bis an die Bildschirmränder, wo Teile davon durch die abgerundeten Ecken oder die Kamera verdeckt sein können. Bewegt sich der Zeiger in einen verdeckten Teil, wird dieser zusätzlich daneben angezeigt.</string>
     <string name="settings_customization">Anpassung</string>
     <string name="settings_pinch_to_zoom">Zoomen durch Auf- und Zuziehen</string>

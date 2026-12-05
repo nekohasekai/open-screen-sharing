@@ -267,6 +267,8 @@
     <string name="settings_clearing_cache_failed">Čiščenje predpomnilnika ni uspelo</string>
     <string name="settings_behavior">Vedenje</string>
     <string name="settings_full_screen">Celozaslonski prikaz</string>
+    <string name="settings_dont_force_landscape">Ne vsiljuj ležeče usmerjenosti</string>
+    <string name="settings_dont_force_landscape_footer">Omogoči, da usmerjenost zaslona sledi napravi, namesto da bi vsilil ležečo usmerjenost.</string>
     <string name="settings_full_screen_footer">Razširi sliko do robov zaslona, kjer lahko zaobljeni koti ali kamera zakrijejo dele slike. Ko se kazalnik premakne v zakrit del, je ta del prikazan tudi v bližini.</string>
     <string name="settings_customization">Prilagajanje</string>
     <string name="settings_pinch_to_zoom">Povečava s ščipanjem</string>

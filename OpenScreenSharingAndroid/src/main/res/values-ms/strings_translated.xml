@@ -267,6 +267,8 @@
     <string name="settings_clearing_cache_failed">Gagal Mengosongkan Cache</string>
     <string name="settings_behavior">Tingkah Laku</string>
     <string name="settings_full_screen">Skrin Penuh</string>
+    <string name="settings_dont_force_landscape">Jangan Paksa Landskap</string>
+    <string name="settings_dont_force_landscape_footer">Membenarkan orientasi skrin mengikut peranti dan bukannya memaksa landskap.</string>
     <string name="settings_full_screen_footer">Melanjutkan gambar hingga ke tepi skrin, di mana bucu bulat atau kamera mungkin melindungi sebahagian daripadanya. Apabila penuding bergerak ke bahagian yang terlindung, bahagian itu turut dipaparkan berdekatan.</string>
     <string name="settings_customization">Penyesuaian</string>
     <string name="settings_pinch_to_zoom">Cubit untuk Zum</string>

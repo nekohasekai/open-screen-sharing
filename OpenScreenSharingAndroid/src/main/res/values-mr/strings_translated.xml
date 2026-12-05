@@ -267,6 +267,8 @@
     <string name="settings_clearing_cache_failed">कॅशे क्लिअर करणे अयशस्वी झाले</string>
     <string name="settings_behavior">वर्तन</string>
     <string name="settings_full_screen">पूर्ण स्क्रीन</string>
+    <string name="settings_dont_force_landscape">लँडस्केप सक्तीचे करू नका</string>
+    <string name="settings_dont_force_landscape_footer">लँडस्केप सक्तीचे करण्याऐवजी स्क्रीनचे ओरिएंटेशन डिव्हाइसनुसार बदलू देते.</string>
     <string name="settings_full_screen_footer">चित्र स्क्रीनच्या कडांपर्यंत विस्तारते, जिथे गोलाकार कोपरे किंवा कॅमेरा त्याचे काही भाग लपवू शकतात. पॉइंटर लपलेल्या भागात गेल्यावर तो भाग जवळच्या ठिकाणीही दाखवला जातो.</string>
     <string name="settings_customization">कस्टमायझेशन</string>
     <string name="settings_pinch_to_zoom">झूम करण्यासाठी पिंच करा</string>

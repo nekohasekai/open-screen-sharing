@@ -267,6 +267,8 @@
     <string name="settings_clearing_cache_failed">Falha ao limpar o cache</string>
     <string name="settings_behavior">Comportamento</string>
     <string name="settings_full_screen">Tela Cheia</string>
+    <string name="settings_dont_force_landscape">Não Forçar Orientação Horizontal</string>
+    <string name="settings_dont_force_landscape_footer">Permite que a orientação da tela acompanhe o dispositivo em vez de forçar a horizontal.</string>
     <string name="settings_full_screen_footer">Estende a imagem até as bordas da tela, onde os cantos arredondados ou a câmera podem ocultar partes dela. Quando o cursor se move para uma parte oculta, essa parte também é mostrada por perto.</string>
     <string name="settings_customization">Personalização</string>
     <string name="settings_pinch_to_zoom">Pinçar para Zoom</string>
