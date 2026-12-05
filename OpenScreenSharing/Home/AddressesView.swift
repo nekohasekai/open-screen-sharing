@@ -9,10 +9,24 @@ struct AddressesView: View {
     let trustedFingerprint: String
     let credentials: SessionCredentials?
     var setupNext: (() -> Void)?
+    #if os(macOS)
+    var setupBack: (() -> Void)?
+
+    private struct EditingEndpoint: Identifiable {
+        let endpoint: ComputerEndpoint
+        let isNew: Bool
+
+        var id: UUID { endpoint.id }
+    }
+    #endif
 
     @Environment(NearbyBrowser.self) private var nearby
     @Environment(\.dismiss) private var dismiss
+    #if os(iOS)
     @State private var isAdding = false
+    #else
+    @State private var editing: EditingEndpoint?
+    #endif
     @State private var newEndpoint = ComputerEndpoint(
         address: ComputerAddress(host: ""),
         networkConfiguration: .defaultConfiguration(for: .privateNetwork)
@@ -31,42 +45,27 @@ struct AddressesView: View {
             SheetForm(Text("Addresses & Networks")) {
                 Section {
                     ForEach(endpoints) { endpoint in
-                        NavigationLink {
-                            AddressEditorView(
-                                endpoint: binding(for: endpoint),
-                                remoteProtocol: remoteProtocol,
-                                usesHighPerformance: usesHighPerformance,
-                                isNew: false,
-                                onAdd: nil,
-                                onDelete: endpoints.count > 1 ? { removeEndpoint(id: endpoint.id) } : nil
-                            )
-                        } label: {
-                            EndpointRow(
-                                endpoint: endpoint,
-                                remoteProtocol: remoteProtocol,
-                                usesHighPerformance: usesHighPerformance
-                            )
-                        }
-                        .contextMenu {
-                            if endpoints.count > 1 {
-                                Button(role: .destructive) {
-                                    removeEndpoint(id: endpoint.id)
-                                } label: {
-                                    Label("Delete", systemImage: "trash")
+                        endpointRow(for: endpoint)
+                            .contextMenu {
+                                if endpoints.count > 1 {
+                                    Button(role: .destructive) {
+                                        removeEndpoint(id: endpoint.id)
+                                    } label: {
+                                        Label("Delete", systemImage: "trash")
+                                    }
                                 }
                             }
-                        }
-                        #if os(iOS)
-                        .swipeActions(edge: .trailing) {
-                            if endpoints.count > 1 {
-                                Button(role: .destructive) {
-                                    removeEndpoint(id: endpoint.id)
-                                } label: {
-                                    Label("Delete", systemImage: "trash")
+                            #if os(iOS)
+                            .swipeActions(edge: .trailing) {
+                                if endpoints.count > 1 {
+                                    Button(role: .destructive) {
+                                        removeEndpoint(id: endpoint.id)
+                                    } label: {
+                                        Label("Delete", systemImage: "trash")
+                                    }
                                 }
                             }
-                        }
-                        #endif
+                            #endif
                     }
                     .onMove { source, destination in
                         endpoints.move(fromOffsets: source, toOffset: destination)
@@ -80,7 +79,11 @@ struct AddressesView: View {
                                 address: ComputerAddress(host: "", port: remoteProtocol.defaultPort),
                                 networkConfiguration: .defaultConfiguration(for: .privateNetwork)
                             )
+                            #if os(iOS)
                             isAdding = true
+                            #else
+                            editing = EditingEndpoint(endpoint: newEndpoint, isNew: true)
+                            #endif
                         }
                         .font(.subheadline)
                         .textCase(nil)
@@ -127,21 +130,17 @@ struct AddressesView: View {
                     Text("Suggested")
                 }
             }
+            #if os(iOS)
             .navigationDestinationCompat(isPresented: $isAdding) {
                 AddressEditorView(
                     endpoint: $newEndpoint,
                     remoteProtocol: remoteProtocol,
                     usesHighPerformance: usesHighPerformance,
                     isNew: true,
-                    onAdd: { added in
-                        if !endpoints.contains(where: { $0.address.matches(added.address) }) {
-                            endpoints.append(added)
-                        }
-                    },
+                    onAdd: addEndpoint,
                     onDelete: nil
                 )
             }
-            #if os(iOS)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     if let setupNext {
@@ -151,10 +150,39 @@ struct AddressesView: View {
                 }
             }
             #else
+            .sheet(item: $editing) { item in
+                NavigationStackCompat {
+                    if item.isNew {
+                        AddressEditorView(
+                            endpoint: $newEndpoint,
+                            remoteProtocol: remoteProtocol,
+                            usesHighPerformance: usesHighPerformance,
+                            isNew: true,
+                            onAdd: addEndpoint,
+                            onDelete: nil
+                        )
+                    } else {
+                        AddressEditorView(
+                            endpoint: binding(for: item.endpoint),
+                            remoteProtocol: remoteProtocol,
+                            usesHighPerformance: usesHighPerformance,
+                            isNew: false,
+                            onAdd: nil,
+                            onDelete: endpoints.count > 1 ? { removeEndpoint(id: item.id) } : nil
+                        )
+                    }
+                }
+            }
             .toolbar {
                 if let setupNext {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Back") { dismiss() }
+                        Button("Back") {
+                            if let setupBack {
+                                setupBack()
+                            } else {
+                                dismiss()
+                            }
+                        }
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Next", action: setupNext)
@@ -170,6 +198,51 @@ struct AddressesView: View {
             .task {
                 await discoverSuggestions()
             }
+        }
+    }
+
+    @ViewBuilder
+    private func endpointRow(for endpoint: ComputerEndpoint) -> some View {
+        #if os(macOS)
+        Button {
+            editing = EditingEndpoint(endpoint: endpoint, isNew: false)
+        } label: {
+            HStack(spacing: 8) {
+                EndpointRow(
+                    endpoint: endpoint,
+                    remoteProtocol: remoteProtocol,
+                    usesHighPerformance: usesHighPerformance
+                )
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        #else
+        NavigationLink {
+            AddressEditorView(
+                endpoint: binding(for: endpoint),
+                remoteProtocol: remoteProtocol,
+                usesHighPerformance: usesHighPerformance,
+                isNew: false,
+                onAdd: nil,
+                onDelete: endpoints.count > 1 ? { removeEndpoint(id: endpoint.id) } : nil
+            )
+        } label: {
+            EndpointRow(
+                endpoint: endpoint,
+                remoteProtocol: remoteProtocol,
+                usesHighPerformance: usesHighPerformance
+            )
+        }
+        #endif
+    }
+
+    private func addEndpoint(_ added: ComputerEndpoint) {
+        if !endpoints.contains(where: { $0.address.matches(added.address) }) {
+            endpoints.append(added)
         }
     }
 

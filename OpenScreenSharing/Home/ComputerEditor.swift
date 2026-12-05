@@ -10,10 +10,16 @@ struct ComputerEditor: View {
         var server: ServerAuthentication?
         var connect: (SessionRoute) -> Void
         var close: () -> Void
+        #if os(macOS)
+        var back: (() -> Void)?
+        #endif
     }
 
     @Environment(\.dismiss) private var dismiss
     @Environment(NearbyBrowser.self) private var nearby
+    #if os(macOS)
+    @State private var isShowingAddresses = false
+    #endif
     @State private var name: String
     @State private var endpoints: [ComputerEndpoint]
     @State private var authenticates: Bool
@@ -73,6 +79,11 @@ struct ComputerEditor: View {
         return String(endpoints.count)
     }
 
+    private var resolvedComputerName: String {
+        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? computer.displayName : trimmed
+    }
+
     var body: some View {
         if setup == nil {
             NavigationStackCompat {
@@ -87,6 +98,20 @@ struct ComputerEditor: View {
                         }
                     }
             }
+            #if os(macOS)
+            .sheet(isPresented: $isShowingAddresses) {
+                NavigationStackCompat {
+                    AddressesView(
+                        endpoints: $endpoints,
+                        computerName: resolvedComputerName,
+                        remoteProtocol: choice.remoteProtocol,
+                        usesHighPerformance: choice.usesHighPerformance,
+                        trustedFingerprint: computer.trustedFingerprint,
+                        credentials: editorCredentials
+                    )
+                }
+            }
+            #endif
             .onAppear { nearby.start() }
             .onDisappear { nearby.stop() }
         } else {
@@ -94,7 +119,13 @@ struct ComputerEditor: View {
                 .toolbar {
                     #if os(macOS)
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Back") { dismiss() }
+                        Button("Back") {
+                            if let back = setup?.back {
+                                back()
+                            } else {
+                                dismiss()
+                            }
+                        }
                     }
                     #endif
                     ToolbarItem(placement: .confirmationAction) {
@@ -123,24 +154,7 @@ struct ComputerEditor: View {
                         .onChangeCompat(of: name) { problem = nil }
                 }
                 if setup == nil {
-                    NavigationLink {
-                        AddressesView(
-                            endpoints: $endpoints,
-                            computerName: name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                                ? computer.displayName : name.trimmingCharacters(in: .whitespacesAndNewlines),
-                            remoteProtocol: choice.remoteProtocol,
-                            usesHighPerformance: choice.usesHighPerformance,
-                            trustedFingerprint: computer.trustedFingerprint,
-                            credentials: editorCredentials
-                        )
-                    } label: {
-                        LabeledContentCompat {
-                            Text(verbatim: endpointsSummary)
-                                .lineLimit(1)
-                        } label: {
-                            Text("Addresses & Networks")
-                        }
-                    }
+                    addressesRow
                     Picker("Connection Type", selection: choiceBinding) {
                         Text(verbatim: "VNC").tag(ServerChoice.vnc)
                         Text(verbatim: "Apple VNC").tag(ServerChoice.appleVNC)
@@ -205,6 +219,46 @@ struct ComputerEditor: View {
             }
         }
         .alert($alert)
+    }
+
+    @ViewBuilder
+    private var addressesRow: some View {
+        #if os(macOS)
+        Button {
+            isShowingAddresses = true
+        } label: {
+            HStack(spacing: 8) {
+                Text("Addresses & Networks")
+                Spacer()
+                Text(verbatim: endpointsSummary)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        #else
+        NavigationLink {
+            AddressesView(
+                endpoints: $endpoints,
+                computerName: resolvedComputerName,
+                remoteProtocol: choice.remoteProtocol,
+                usesHighPerformance: choice.usesHighPerformance,
+                trustedFingerprint: computer.trustedFingerprint,
+                credentials: editorCredentials
+            )
+        } label: {
+            LabeledContentCompat {
+                Text(verbatim: endpointsSummary)
+                    .lineLimit(1)
+            } label: {
+                Text("Addresses & Networks")
+            }
+        }
+        #endif
     }
 
     private var choiceBinding: Binding<ServerChoice> {

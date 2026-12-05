@@ -3,20 +3,20 @@ import SwiftUI
 
 struct ConnectToView: View {
     let link: RemoteLink?
+    @Binding var text: String
+    @Binding var opensLink: Bool
     let close: () -> Void
     let signIn: (NewComputer) -> Void
     let signedIn: (SignedInComputer) -> Void
 
     @Environment(NearbyBrowser.self) private var nearby
     private let store = ComputerStore.shared
-    @State private var text = ""
     @State private var problem: SetupProblem?
     @State private var task: Task<Void, Never>?
     @State private var checkedID: NearbyComputer.ID?
     @State private var nearbyProblem: SetupProblem?
     @State private var details: NearbyComputer?
     @State private var alert: AlertState?
-    @State private var opensLink = true
     @FocusState private var isFocused: Bool
 
     private var isChecking: Bool { task != nil }
