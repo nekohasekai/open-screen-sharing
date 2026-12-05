@@ -29,14 +29,6 @@ struct ComputersView: View {
     private static let rowSpacing: CGFloat = 24
     private static let gridPadding: CGFloat = 12
 
-    private var orderedComputers: [Computer] {
-        let computers = store.computers
-        let positions = Dictionary(settings.computerOrder.enumerated().map { ($1, $0) }, uniquingKeysWith: min)
-        return computers.enumerated()
-            .sorted { (positions[$0.element.id] ?? .max, $0.offset) < (positions[$1.element.id] ?? .max, $1.offset) }
-            .map(\.element)
-    }
-
     var body: some View {
         WithPerceptionTracking {
             content
@@ -85,7 +77,7 @@ struct ComputersView: View {
 
     @ViewBuilder
     private var content: some View {
-        let shown = orderedComputers
+        let shown = store.orderedComputers
         if shown.isEmpty {
             ContentUnavailableViewCompat {
                 Label("No Connections", systemImage: "desktopcomputer")
@@ -178,14 +170,14 @@ struct ComputersView: View {
     }
 
     private func move(from source: IndexSet, to destination: Int) {
-        var shown = orderedComputers
+        var shown = store.orderedComputers
         shown.move(fromOffsets: source, toOffset: destination)
         settings.computerOrder = shown.map(\.id)
     }
 
     @available(iOS 27, macOS 27, *)
     private func move(_ difference: ReorderDifference<UUID, ReorderableSingleCollectionIdentifier>) {
-        var shown = orderedComputers
+        var shown = store.orderedComputers
         let moved = shown.filter { difference.sources.contains($0.id) }
         shown.removeAll { difference.sources.contains($0.id) }
         let index = switch difference.destination.position {
@@ -292,7 +284,7 @@ struct ComputersView: View {
     }
 
     private func moveSelection(_ direction: MoveCommandDirection) {
-        let shown = orderedComputers
+        let shown = store.orderedComputers
         guard let first = shown.first else { return }
         guard let current = shown.firstIndex(where: { selection.contains($0.id) }) else {
             selection = [first.id]

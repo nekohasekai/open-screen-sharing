@@ -42,6 +42,13 @@ final class ComputerStore {
     static let shared = ComputerStore()
 
     private(set) var computers: [Computer] = []
+
+    var orderedComputers: [Computer] {
+        let positions = Dictionary(AppSettings.shared.computerOrder.enumerated().map { ($1, $0) }, uniquingKeysWith: min)
+        return computers.enumerated()
+            .sorted { (positions[$0.element.id] ?? .max, $0.offset) < (positions[$1.element.id] ?? .max, $1.offset) }
+            .map(\.element)
+    }
     private let database = AppDatabase.shared
     @PerceptionIgnored private var observation: AnyDatabaseCancellable?
 

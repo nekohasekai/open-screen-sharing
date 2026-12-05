@@ -88,11 +88,13 @@ struct MultiWindowApp: App {
 }
 #else
 struct MacApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     private let launch = AppLaunch()
 
     var body: some Scene {
         Window(String(localized: "Connections"), id: "home") {
             HomeView()
+                .modifier(DockMenuSessionOpener(appDelegate: appDelegate))
                 .providesSessionWindows()
                 .environment(launch.nearby)
                 .environment(launch.availabilityMonitor)
@@ -107,6 +109,46 @@ struct MacApp: App {
             SessionWindow(route: route)
         }
         .defaultSize(width: 1280, height: 800)
+    }
+}
+
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    var openSessionWindow: (@MainActor (SessionRoute) -> Void)?
+
+    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
+        let menu = NSMenu()
+        for computer in ComputerStore.shared.orderedComputers {
+            let route = SessionRoute(computer: computer)
+            guard !RemoteScreenNSView.isShowing(route) else { continue }
+            let item = NSMenuItem(title: computer.displayName, action: #selector(openSession(_:)), keyEquivalent: "")
+            item.target = self
+            item.representedObject = route
+            menu.addItem(item)
+        }
+        return menu
+    }
+
+    @objc private func openSession(_ item: NSMenuItem) {
+        openSessionWindow?(item.representedObject as! SessionRoute)
+    }
+
+    // SwiftUI gives a Window scene's NSWindow the scene id as its identifier, and its own app delegate opens the first
+    // scene from applicationOpenUntitledFile:, the path AppKit takes on a Dock click while no window is visible
+    // (SwiftUI 8.2.11.1.401, AppKit 2775.30.113, macOS 27.3 26C5056a, observed).
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        if hasVisibleWindows, !sender.windows.contains(where: { $0.identifier?.rawValue == "home" && $0.isVisible }) {
+            _ = sender.delegate?.applicationOpenUntitledFile?(sender)
+        }
+        return true
+    }
+}
+
+private struct DockMenuSessionOpener: ViewModifier {
+    let appDelegate: AppDelegate
+    @Environment(\.openSessionWindow) private var openSessionWindow
+
+    func body(content: Content) -> some View {
+        content.onAppear { appDelegate.openSessionWindow = openSessionWindow }
     }
 }
 #endif

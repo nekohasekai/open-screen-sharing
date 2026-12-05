@@ -374,14 +374,26 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
         setNeedsRender()
     }
 
-    static func focusWindow(showing route: SessionRoute) -> Bool {
-        let shown = views.allObjects.first { view in
+    private static func view(showing route: SessionRoute) -> RemoteScreenNSView? {
+        views.allObjects.first { view in
             if let id = route.computerID, let computerID = view.controller.computerID {
                 return id == computerID
             }
             return view.controller.route.address.matches(route.address)
         }
-        guard let shown, let window = shown.window else { return false }
+    }
+
+    static func isShowing(_ route: SessionRoute) -> Bool {
+        switch view(showing: route)?.controller.phase {
+        case nil, .disconnected, .failed:
+            return false
+        default:
+            return true
+        }
+    }
+
+    static func focusWindow(showing route: SessionRoute) -> Bool {
+        guard let shown = view(showing: route), let window = shown.window else { return false }
         switch shown.controller.phase {
         case .disconnected, .failed:
             window.close()
@@ -476,8 +488,18 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
         coverCameraHousing(true)
     }
 
+    // A click on the icon of the frontmost app makes Dock switch to the next Space holding one of the app's windows,
+    // skipping windows whose WindowServer tags carry kCGSFollowsUserTagBit (bit 33), which AppKit sets for
+    // moveToActiveSpace; a native full screen window keeps its own Space with it (Dock
+    // UUID B947911A-CBB0-3AD7-9400-07B8C58CD146, switchToNextSpaceForApplication: from 0x10023a534; AppKit 2775.30.113;
+    // macOS 27.3 26C5056a).
     @objc private func windowFullScreenDidChange() {
         let fullScreen = window?.styleMask.contains(.fullScreen) ?? false
+        if fullScreen {
+            window?.collectionBehavior.insert(.moveToActiveSpace)
+        } else {
+            window?.collectionBehavior.remove(.moveToActiveSpace)
+        }
         controller.isFullScreen = fullScreen
         coverCameraHousing(fullScreen)
         updateLetterbox()
