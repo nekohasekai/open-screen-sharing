@@ -1656,8 +1656,32 @@ private final class DirectTouchRecognizer: NSGestureRecognizer {
 private final class DockHidingWindowDelegate: NSObject, NSWindowDelegate {
     nonisolated(unsafe) weak var base: (any NSWindowDelegate)?
 
+    // Entering a .hideDock full screen space puts its menu bar in kUIModeAllHidden, and the kEventAppSystemUIModeChanged
+    // timer calls -[NSWindow _updateButtonsForModeChanged] across NSApp.windows, caching temporarilyDisabled on normal
+    // windows' minimize buttons via __NSDockAllowsMinimize; switching back to a desktop space restores the menu bar mode
+    // without posting kEventAppSystemUIModeChanged (AppKit 2775.30.113, macOS 27.3 26C5056a, __NSDockAllowsMinimize
+    // 0x18a43d9d4, -[NSWindow _updateButtonsForModeChanged] 0x18a6bd280).
+    private static let updateButtonsSelector = NSSelectorFromString("_updateButtonsForModeChanged")
+    private static let minimizeButtonObservers = [
+        (NSWorkspace.shared.notificationCenter, NSWorkspace.activeSpaceDidChangeNotification),
+        (NotificationCenter.default, NSWindow.didBecomeKeyNotification),
+    ].map { center, name in
+        center.addObserver(forName: name, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated {
+                for window in NSApp.windows
+                where window.isVisible && window.isOnActiveSpace && !window.styleMask.contains(.fullScreen)
+                    && window.standardWindowButton(.miniaturizeButton)?.isEnabled == false
+                    && window.responds(to: updateButtonsSelector)
+                {
+                    _ = window.perform(updateButtonsSelector)
+                }
+            }
+        }
+    }
+
     init(base: (any NSWindowDelegate)?) {
         self.base = base
+        _ = Self.minimizeButtonObservers
     }
 
     nonisolated override func responds(to selector: Selector!) -> Bool {
