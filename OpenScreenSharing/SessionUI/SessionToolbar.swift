@@ -65,6 +65,7 @@ struct FloatingToolbar: View {
     let plan: ToolbarPlan
     let dock: ToolbarDock?
     let closes: Bool
+    var onExitFullScreen: (() -> Void)?
     let onClose: () -> Void
 
     @ScaledMetric(relativeTo: .body) private var itemSize = ToolbarLayout.itemSize
@@ -95,6 +96,8 @@ struct FloatingToolbar: View {
         #else
         if let dock {
             docked(in: dock)
+        } else if controller.isFullScreen, let onExitFullScreen {
+            FullScreenToolbar(controller: controller, onExitFullScreen: onExitFullScreen, onClose: onClose)
         }
         #endif
     }
@@ -102,7 +105,13 @@ struct FloatingToolbar: View {
     private func docked(in dock: ToolbarDock) -> some View {
         let left = dock.edge == .left
         let margin = min(ToolbarLayout.dockMargin, ((left ? dock.area.width : dock.area.height) - itemSize) / 2)
-        return SessionCommandBar(controller: controller, plan: plan, axis: left ? .vertical : .horizontal, onClose: closes ? onClose : nil)
+        return SessionCommandBar(
+            controller: controller,
+            plan: plan,
+            axis: left ? .vertical : .horizontal,
+            onExitFullScreen: onExitFullScreen,
+            onClose: closes ? onClose : nil
+        )
             .environment(\.layoutDirection, layoutDirection)
             .padding(left ? .trailing : .bottom, margin)
             .frame(width: dock.area.width, height: dock.area.height, alignment: left ? .trailing : .bottom)
@@ -403,6 +412,216 @@ private struct AssistiveBallLabel: View {
         }
     }
 }
+#else
+private struct FullScreenToolbar: View {
+    private static let coordinateSpaceName = "fullScreenToolbar"
+
+    private struct IdleKey: Equatable {
+        var hovered: Bool
+        var dragging: Bool
+        var presenting: Bool
+        var stashed: Bool
+        var anchor: FloatingToolbarAnchor
+    }
+
+    let controller: SessionController
+    let onExitFullScreen: () -> Void
+    let onClose: () -> Void
+
+    @ScaledMetric(relativeTo: .body) private var itemSize = ToolbarLayout.itemSize
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.layoutDirection) private var layoutDirection
+    @GestureState private var isDragging = false
+    @State private var dragStart: CGPoint?
+    @State private var dragCenter: CGPoint?
+    @State private var isBarHovered = false
+    @State private var isStashHovered = false
+    @State private var isMenuTracking = false
+    private let settings = AppSettings.shared
+
+    private var glassTint: Color? {
+        colorScheme == .dark ? .black.opacity(0.4) : nil
+    }
+
+    var body: some View {
+        let key = IdleKey(
+            hovered: !controller.isPointerLocked && (isBarHovered || isStashHovered || controller.isPointerNearToolbarHandle),
+            dragging: dragCenter != nil,
+            presenting: isMenuTracking || controller.isShowingResolution || controller.isCustomizingToolbar,
+            stashed: controller.isToolbarStashed,
+            anchor: settings.floatingToolbarAnchor
+        )
+        GeometryReader { proxy in
+            content(in: proxy.size, origin: proxy.frame(in: .global).origin)
+        }
+        .coordinateSpace(name: Self.coordinateSpaceName)
+        .ignoresSafeArea()
+        .environment(\.layoutDirection, .leftToRight)
+        .task(id: key) {
+            if key.hovered || key.dragging || key.presenting {
+                if controller.isToolbarStashed {
+                    withAnimation(.smoothCompat(duration: 0.25)) {
+                        controller.isToolbarStashed = false
+                    }
+                }
+                return
+            }
+            guard !controller.isToolbarStashed else { return }
+            do {
+                try await Task.sleep(seconds: 2.2)
+            } catch { return }
+            withAnimation(.smoothCompat(duration: 0.25)) {
+                controller.isToolbarStashed = true
+            }
+        }
+        .onChange(of: controller.isToolbarStashed) { _, stashed in
+            if stashed {
+                isBarHovered = false
+            } else {
+                isStashHovered = false
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSMenu.didBeginTrackingNotification)) { _ in
+            isMenuTracking = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSMenu.didEndTrackingNotification)) { _ in
+            isMenuTracking = false
+        }
+        .onDisappear {
+            controller.toolbarHandleFrame = nil
+            controller.isToolbarStashed = false
+        }
+    }
+
+    private func content(in size: CGSize, origin: CGPoint) -> some View {
+        let obstructions = controller.screenObstructions
+        let placement = FullScreenToolbarPlacement(
+            size: size,
+            anchor: settings.floatingToolbarAnchor,
+            itemWidth: itemSize,
+            obstructions: obstructions
+        )
+        let plan = ToolbarLayout.layout(for: controller).plan(for: controller, slots: placement.slots)
+        let length = ToolbarLayout.fullScreenBarLength(commands: plan.inBar.count, itemWidth: itemSize)
+        let vertical = placement.isVertical
+        let barSize = vertical ? CGSize(width: itemSize, height: length) : CGSize(width: length, height: itemSize)
+        let resting = placement.center(length: length)
+        let center = dragCenter ?? resting
+        let stashed = controller.isToolbarStashed && dragCenter == nil
+        let barRect = CGRect(
+            x: center.x - barSize.width / 2,
+            y: center.y - barSize.height / 2,
+            width: barSize.width,
+            height: barSize.height
+        )
+        let hitThickness = ToolbarLayout.fullScreenStashHitThickness
+        let stripThickness = 2 * ToolbarLayout.fullScreenStashThickness
+        let stashRect: CGRect
+        let stripCenter: CGPoint
+        let hiddenOffset: CGSize
+        switch placement.edge {
+        case .left:
+            stashRect = CGRect(x: 0, y: resting.y - length / 2, width: hitThickness, height: length)
+            stripCenter = CGPoint(x: 0, y: resting.y)
+            hiddenOffset = CGSize(width: -barRect.maxX, height: 0)
+        case .right:
+            stashRect = CGRect(x: size.width - hitThickness, y: resting.y - length / 2, width: hitThickness, height: length)
+            stripCenter = CGPoint(x: size.width, y: resting.y)
+            hiddenOffset = CGSize(width: size.width - barRect.minX, height: 0)
+        case .top:
+            stashRect = CGRect(x: resting.x - length / 2, y: 0, width: length, height: hitThickness)
+            stripCenter = CGPoint(x: resting.x, y: 0)
+            hiddenOffset = CGSize(width: 0, height: -barRect.maxY)
+        case .bottom:
+            stashRect = CGRect(x: resting.x - length / 2, y: size.height - hitThickness, width: length, height: hitThickness)
+            stripCenter = CGPoint(x: resting.x, y: size.height)
+            hiddenOffset = CGSize(width: 0, height: size.height - barRect.minY)
+        }
+        let handleFrame = (stashed ? stashRect : barRect).offsetBy(dx: origin.x, dy: origin.y)
+        let drag = DragGesture(minimumDistance: 4, coordinateSpace: .named(Self.coordinateSpaceName))
+            .updating($isDragging) { _, state, _ in state = true }
+            .onChanged { value in
+                let start = dragStart ?? resting
+                if dragStart == nil {
+                    dragStart = start
+                }
+                dragCenter = CGPoint(
+                    x: FloatingToolbarAnchor.clamp(
+                        start.x + value.translation.width, barSize.width / 2, size.width - barSize.width / 2),
+                    y: FloatingToolbarAnchor.clamp(
+                        start.y + value.translation.height, barSize.height / 2, size.height - barSize.height / 2)
+                )
+            }
+            .onEnded { value in
+                let start = dragStart ?? resting
+                let projected = CGPoint(
+                    x: start.x + value.translation.width + (value.predictedEndTranslation.width - value.translation.width) * 0.2,
+                    y: start.y + value.translation.height + (value.predictedEndTranslation.height - value.translation.height) * 0.2
+                )
+                finishDrag(at: projected, in: size, obstructions: obstructions)
+            }
+
+        return ZStack(alignment: .topLeading) {
+            Color.clear
+                .frame(
+                    width: vertical ? stripThickness : length,
+                    height: vertical ? length : stripThickness
+                )
+                .glassEffectCompat(
+                    tint: glassTint,
+                    in: RoundedRectangle(cornerRadius: ToolbarLayout.fullScreenStashThickness, style: .continuous)
+                )
+                .position(stripCenter)
+                .opacity(stashed ? 1 : 0)
+                .allowsHitTesting(false)
+            Color.clear
+                .contentShape(Rectangle())
+                .frame(width: stashRect.width, height: stashRect.height)
+                .onHover { isStashHovered = $0 }
+                .onTapGesture {
+                    withAnimation(.smoothCompat(duration: 0.25)) {
+                        controller.isToolbarStashed = false
+                    }
+                }
+                .gesture(drag)
+                .position(x: stashRect.midX, y: stashRect.midY)
+                .allowsHitTesting(stashed && !controller.isPointerLocked)
+            SessionCommandBar(
+                controller: controller,
+                plan: plan,
+                axis: vertical ? .vertical : .horizontal,
+                onExitFullScreen: onExitFullScreen,
+                onClose: onClose
+            )
+            .environment(\.layoutDirection, layoutDirection)
+            .contentShape(Rectangle())
+            .onHover { isBarHovered = $0 }
+            .highPriorityGesture(drag)
+            .position(center)
+            .offset(stashed ? hiddenOffset : .zero)
+            .opacity(stashed ? 0 : 1)
+            .allowsHitTesting(!stashed && !controller.isPointerLocked)
+        }
+        .frame(width: size.width, height: size.height, alignment: .topLeading)
+        .onChange(of: handleFrame, initial: true) { _, frame in
+            controller.toolbarHandleFrame = frame
+        }
+        .onChange(of: isDragging) { _, dragging in
+            if !dragging, let point = dragCenter {
+                finishDrag(at: point, in: size, obstructions: obstructions)
+            }
+        }
+    }
+
+    private func finishDrag(at point: CGPoint, in size: CGSize, obstructions: ScreenObstructions) {
+        let anchor = FloatingToolbarAnchor.snap(point: point, in: size, ballSize: itemSize, obstructions: obstructions)
+        dragStart = nil
+        withAnimation(.smoothCompat(duration: 0.25)) {
+            settings.floatingToolbarAnchor = anchor
+            dragCenter = nil
+        }
+    }
+}
 #endif
 
 enum SessionBarStyle {
@@ -430,10 +649,19 @@ struct SessionCommandBar: View {
     let plan: ToolbarPlan
     var axis = Axis.horizontal
     var style = SessionBarStyle.glass
+    var onExitFullScreen: (() -> Void)?
     var onClose: (() -> Void)?
 
     @ScaledMetric(relativeTo: .body) private var itemSize = ToolbarLayout.itemSize
     @Environment(\.colorScheme) private var colorScheme
+
+    private static var exitFullScreenSymbol: String {
+        if #available(iOS 18, macOS 15, *) {
+            "arrow.down.right.and.arrow.up.left.rectangle"
+        } else {
+            "arrow.down.right.and.arrow.up.left.square"
+        }
+    }
 
     private var glassTint: Color? {
         colorScheme == .dark ? .black.opacity(0.4) : nil
@@ -444,20 +672,46 @@ struct SessionCommandBar: View {
             GlassEffectContainerCompat(spacing: 0) {
                 AxisStack(axis, spacing: style == .glass ? ToolbarLayout.capsuleGroupSpacing : 0) {
                     if let onClose {
-                        backdrop(
-                            Button(role: .closeCompat, action: onClose) {
-                                Label("Disconnect", systemImage: "xmark")
-                            }
-                            .accessibilityShowsLargeContentViewer(),
-                            in: Circle())
+                        if let onExitFullScreen {
+                            backdrop(
+                                AxisStack(axis, spacing: 0) {
+                                    Button(role: .closeCompat, action: onClose) {
+                                        Label("Disconnect", systemImage: "xmark")
+                                    }
+                                    #if os(macOS)
+                                    .help("Disconnect")
+                                    #endif
+                                    Button(action: onExitFullScreen) {
+                                        Label("Exit Full Screen", systemImage: Self.exitFullScreenSymbol)
+                                    }
+                                    #if os(macOS)
+                                    .help("Exit Full Screen")
+                                    #endif
+                                }
+                                .padding(axis == .vertical ? .vertical : .horizontal, style == .glass ? ToolbarLayout.capsuleGroupPadding : 0),
+                                in: Capsule())
+                        } else {
+                            backdrop(
+                                Button(role: .closeCompat, action: onClose) {
+                                    Label("Disconnect", systemImage: "xmark")
+                                }
+                                #if os(iOS)
+                                .accessibilityShowsLargeContentViewer()
+                                #else
+                                .help("Disconnect")
+                                #endif
+                                ,
+                                in: Circle())
+                        }
                     }
                     if !plan.inBar.isEmpty {
                         backdrop(
                             AxisStack(axis, spacing: 0) {
                                 ForEach(plan.inBar) { command in
                                     SessionCommandView(command: command, controller: controller, style: .barItem)
+                                        #if os(iOS)
                                         .accessibilityShowsLargeContentViewer()
-                                        #if os(macOS)
+                                        #else
                                         .help(String(localized: command.title))
                                         #endif
                                 }
@@ -480,14 +734,25 @@ struct SessionCommandBar: View {
                         .accessibilityShowsLargeContentViewer(),
                         in: Circle())
                     #else
-                    backdrop(
-                        Button {
-                            controller.isCustomizingToolbar = true
-                        } label: {
-                            Label("Customize Toolbar…", systemImage: "slider.horizontal.3")
-                        }
-                        .help("Customize Toolbar"),
-                        in: Circle())
+                    if controller.isFullScreen {
+                        backdrop(
+                            Menu {
+                                SessionMoreMenuContent(controller: controller)
+                            } label: {
+                                Label("More", systemImage: "ellipsis")
+                            }
+                            .help("More"),
+                            in: Circle())
+                    } else {
+                        backdrop(
+                            Button {
+                                controller.isCustomizingToolbar = true
+                            } label: {
+                                Label("Customize Toolbar…", systemImage: "slider.horizontal.3")
+                            }
+                            .help("Customize Toolbar"),
+                            in: Circle())
+                    }
                     #endif
                 }
             }

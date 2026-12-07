@@ -9,7 +9,10 @@
     xmlns:root="using:Io.Nekohasekai.ScreenSharing">
 
     <root:PageHeader.Actions>
-        <Button AutomationProperties.Name="{x:Bind app:L.Tr('Others')}"
+        <Button Width="32"
+                Height="32"
+                Padding="0"
+                AutomationProperties.Name="{x:Bind app:L.Tr('Others')}"
                 ToolTipService.ToolTip="{x:Bind app:L.Tr('Others')}">
             <FontIcon FontSize="16" Glyph="&#xE712;" />
             <Button.Flyout>

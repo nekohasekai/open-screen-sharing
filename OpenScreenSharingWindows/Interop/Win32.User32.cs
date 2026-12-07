@@ -37,6 +37,9 @@ internal static unsafe partial class Win32
     public static partial nint GetActiveWindow();
 
     [LibraryImport("user32.dll")]
+    public static partial nint GetAncestor(nint window, uint flags);
+
+    [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool GetWindowRect(nint window, out NativeRect rect);
 

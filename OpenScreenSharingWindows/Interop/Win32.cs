@@ -17,7 +17,6 @@ internal static unsafe partial class Win32
     public const uint Infinite = 0xFFFFFFFF;
     public const uint WaitObject0 = 0x00000000;
 
-    public const int SwMinimize = 6;
     public const int SwRestore = 9;
     public const uint MbOk = 0;
     public const uint MonitorDefaultToNearest = 2;

@@ -42,9 +42,11 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
 
         SystemBackdrop = new MicaBackdrop();
         ExtendsContentIntoTitleBar = true;
-        SetTitleBar(TitleBarDragRegion);
+        SetTitleBar(AppTitleBar);
         AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Standard;
-        Title = L.TrDefault("CFBundleDisplayName", "Screen Sharing");
+        var title = L.TrDefault("CFBundleDisplayName", "Screen Sharing");
+        Title = title;
+        AppTitleBar.Title = title;
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
         this.SetMinimumSize(MinWidthDips, MinHeightDips);
         _placement = new WindowPlacementTracker(
@@ -98,7 +100,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         _notifications.Start();
     }
 
-    private void RunWhenLoaded(Action action)
+    internal void RunWhenLoaded(Action action)
     {
         if (_isClosed)
         {
@@ -157,7 +159,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         OnPropertyChanged(nameof(CanGoBack));
     }
 
-    private void OnBackClick(object sender, RoutedEventArgs e)
+    private void OnTitleBarBackRequested(TitleBar sender, object args)
     {
         if (CanGoBack)
         {

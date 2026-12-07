@@ -12,7 +12,6 @@ public interface ISessionToolbarActions
 {
     void OpenCustomizeToolbar();
     void ExitFullScreen();
-    void Minimize();
 }
 
 internal static class SessionCommandMenus
@@ -239,7 +238,11 @@ internal static class SessionCommandMenus
     }
 }
 
-public sealed partial class SessionCommandItem(SessionCommand command, SessionController controller, bool compact)
+public sealed partial class SessionCommandItem(
+    SessionCommand command,
+    SessionController controller,
+    Windows.Foundation.Size itemSize,
+    bool floating)
     : INotifyPropertyChanged
 {
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -248,11 +251,13 @@ public sealed partial class SessionCommandItem(SessionCommand command, SessionCo
 
     public FlyoutBase? Flyout { get; } = SessionCommandMenus.CreateFlyout(command, controller);
 
-    public double ItemWidth { get; } = compact ? 28 : 40;
+    public double ItemWidth { get; } = itemSize.Width;
 
-    public double ItemHeight { get; } = compact ? 28 : 32;
+    public double ItemHeight { get; } = itemSize.Height;
 
-    public double IconSize { get; } = compact ? 14 : 16;
+    public double IconSize { get; } = floating ? ToolbarLayout.FloatingIconSize : 16;
+
+    public CornerRadius ItemCornerRadius { get; } = new(floating ? ToolbarLayout.FloatingItemCornerRadius : 4);
 
     public string Title => Command.Title(controller);
 

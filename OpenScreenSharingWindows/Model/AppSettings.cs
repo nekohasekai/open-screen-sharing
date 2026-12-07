@@ -62,11 +62,13 @@ public sealed class AppSettings : INotifyPropertyChanged
     private const string CursorStyleKey = "cursorStyle";
     private const string ComputerLayoutKey = "computerLayout";
     private const string ComputerOrderKey = "computerOrder";
+    private const string FloatingToolbarAnchorKey = "floatingToolbarAnchor";
 
     private bool _showsDebugInfo;
     private CursorStyle _cursorStyle;
     private ComputerLayout _computerLayout;
     private IReadOnlyList<Guid> _computerOrder;
+    private FloatingToolbarAnchor _floatingToolbarAnchor;
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -78,6 +80,7 @@ public sealed class AppSettings : INotifyPropertyChanged
         _cursorStyle = store.Value(CursorStyleKey, json.CursorStyle) ?? CursorStyle.System;
         _computerLayout = store.Value(ComputerLayoutKey, json.NullableComputerLayout) ?? ComputerLayout.Grid;
         _computerOrder = store.Value(ComputerOrderKey, json.ListGuid) ?? [];
+        _floatingToolbarAnchor = store.Value(FloatingToolbarAnchorKey, json.FloatingToolbarAnchor) ?? new FloatingToolbarAnchor();
     }
 
     public bool ShowsDebugInfo
@@ -96,6 +99,12 @@ public sealed class AppSettings : INotifyPropertyChanged
     {
         get => _computerLayout;
         set => SetPersisted(ref _computerLayout, value, ComputerLayoutKey, ModelJsonContext.Default.ComputerLayout);
+    }
+
+    public FloatingToolbarAnchor FloatingToolbarAnchor
+    {
+        get => _floatingToolbarAnchor;
+        set => SetPersisted(ref _floatingToolbarAnchor, value, FloatingToolbarAnchorKey, ModelJsonContext.Default.FloatingToolbarAnchor);
     }
 
     public IReadOnlyList<Guid> ComputerOrder

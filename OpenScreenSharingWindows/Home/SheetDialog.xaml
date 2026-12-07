@@ -10,12 +10,10 @@
 
     <ContentDialog.Resources>
         <x:Double x:Key="ContentDialogMaxWidth">600</x:Double>
+        <Thickness x:Key="ContentDialogSeparatorThickness">0</Thickness>
     </ContentDialog.Resources>
 
-    <Grid
-        x:Name="RootGrid"
-        Width="500"
-        RowSpacing="16">
+    <Grid x:Name="RootGrid" Width="500">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -27,21 +25,16 @@
             IsNavigationStackEnabled="True"
             Navigated="OnFrameNavigated" />
 
-        <Grid Grid.Row="1" Margin="0,4,0,0" ColumnSpacing="8">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <Button
-                MinWidth="96"
-                Click="OnBackActionClick"
-                Content="{x:Bind app:L.Tr('Back')}"
-                Visibility="{x:Bind CurrentPage.ShowsBackButton, Mode=OneWay}" />
+        <Grid Grid.Row="1" Style="{StaticResource DialogFooterStyle}">
             <StackPanel
-                Grid.Column="2"
+                HorizontalAlignment="Right"
                 Orientation="Horizontal"
                 Spacing="8">
+                <Button
+                    MinWidth="96"
+                    Click="OnBackActionClick"
+                    Content="{x:Bind app:L.Tr('Back')}"
+                    Visibility="{x:Bind CurrentPage.ShowsBackButton, Mode=OneWay}" />
                 <Button
                     MinWidth="96"
                     Click="OnPrimaryActionClick"

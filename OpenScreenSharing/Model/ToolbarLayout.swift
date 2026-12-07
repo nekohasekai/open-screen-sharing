@@ -92,9 +92,21 @@ final class ToolbarLayout {
         store.set(bar.map(\.rawValue), for: key)
     }
 
-    static func capsuleSlots(width: CGFloat, itemWidth: CGFloat) -> Int {
-        let fixed = 2 * itemWidth + 2 * capsuleGroupSpacing + 2 * capsuleGroupPadding + 2 * capsuleMargin
+    static func capsuleSlots(width: CGFloat, itemWidth: CGFloat, exitsFullScreen: Bool = false) -> Int {
+        let fixed =
+            (exitsFullScreen ? 3 * itemWidth + 4 * capsuleGroupPadding : 2 * itemWidth + 2 * capsuleGroupPadding)
+            + 2 * capsuleGroupSpacing + 2 * capsuleMargin
         return slots(for: width - fixed, itemWidth: itemWidth)
+    }
+
+    static func fullScreenBarLength(commands: Int, itemWidth: CGFloat) -> CGFloat {
+        let commandGroup = commands > 0 ? CGFloat(commands) * itemWidth + 2 * capsuleGroupPadding + capsuleGroupSpacing : 0
+        return 3 * itemWidth + 2 * capsuleGroupPadding + capsuleGroupSpacing + commandGroup
+    }
+
+    static func fullScreenBarSlots(length: CGFloat, itemWidth: CGFloat) -> Int {
+        let fixed = fullScreenBarLength(commands: 0, itemWidth: itemWidth) + 2 * capsuleGroupPadding + capsuleGroupSpacing
+        return slots(for: length - fixed, itemWidth: itemWidth)
     }
 
     static func tabBarSlots(width: CGFloat, itemWidth: CGFloat) -> Int {
@@ -115,6 +127,8 @@ final class ToolbarLayout {
     static let stashVisibleThickness: CGFloat = 20
     static let stashCornerRadius: CGFloat = 10
     static let stashHitThickness: CGFloat = 28
+    static let fullScreenStashThickness: CGFloat = 6
+    static let fullScreenStashHitThickness: CGFloat = 10
     static let capsuleGroupSpacing: CGFloat = 8
     static let capsuleGroupPadding: CGFloat = 4
     static let capsuleMargin: CGFloat = 16
@@ -146,8 +160,13 @@ enum FloatingToolbarEdge: String, Codable, Sendable {
 }
 
 struct FloatingToolbarAnchor: Codable, Equatable, Sendable {
+    #if os(macOS)
+    var edge: FloatingToolbarEdge = .top
+    var location: Double = 0.5
+    #else
     var edge: FloatingToolbarEdge = .right
     var location: Double = 0.2
+    #endif
 
     func point(in size: CGSize, ballSize: CGFloat, obstructions: ScreenObstructions) -> CGPoint {
         let geometry = Self.edgeGeometry(for: edge, in: size, ballSize: ballSize, obstructions: obstructions)
@@ -234,7 +253,7 @@ struct FloatingToolbarAnchor: Codable, Equatable, Sendable {
         )
     }
 
-    private static func subtractInterval(
+    static func subtractInterval(
         _ cutLow: CGFloat, _ cutHigh: CGFloat, from segments: [(CGFloat, CGFloat)]
     ) -> [(CGFloat, CGFloat)] {
         guard cutLow < cutHigh else { return segments }
@@ -581,3 +600,53 @@ struct FloatingToolbarPlacement: Equatable {
         slots = ToolbarLayout.floatingSlots(length: metrics(chosen).available, itemWidth: itemWidth, closes: closes)
     }
 }
+
+#if os(macOS)
+struct FullScreenToolbarPlacement: Equatable {
+    let edge: FloatingToolbarEdge
+    let slots: Int
+    private let along: CGFloat
+    private let cross: CGFloat
+    private let span: ClosedRange<CGFloat>
+
+    init(size: CGSize, anchor: FloatingToolbarAnchor, itemWidth: CGFloat, obstructions: ScreenObstructions) {
+        let point = anchor.point(in: size, ballSize: itemWidth, obstructions: obstructions)
+        let vertical = anchor.edge == .left || anchor.edge == .right
+        let length = vertical ? size.height : size.width
+        let half = itemWidth / 2
+        let margin = ToolbarLayout.floatingMargin
+        let clearance = ToolbarLayout.dockClearance
+        let target = vertical ? point.y : point.x
+        let cross = vertical ? point.x : point.y
+        edge = anchor.edge
+        along = target
+        self.cross = cross
+
+        let full = (margin, max(margin, length - margin))
+        var segments = [full]
+        for occlusion in obstructions.occlusions {
+            let crossRange = vertical ? (occlusion.minX, occlusion.maxX) : (occlusion.minY, occlusion.maxY)
+            guard crossRange.1 + clearance > cross - half, crossRange.0 - clearance < cross + half else { continue }
+            let alongRange = vertical ? (occlusion.minY, occlusion.maxY) : (occlusion.minX, occlusion.maxX)
+            segments = FloatingToolbarAnchor.subtractInterval(alongRange.0 - clearance, alongRange.1 + clearance, from: segments)
+        }
+        let minimum = ToolbarLayout.fullScreenBarLength(commands: 0, itemWidth: itemWidth)
+        let fitting = segments.filter { $0.1 - $0.0 >= minimum }
+        func distance(_ segment: (CGFloat, CGFloat)) -> CGFloat {
+            max(segment.0 - target, target - segment.1, 0)
+        }
+        let chosen = (fitting.isEmpty ? segments : fitting).min { distance($0) < distance($1) } ?? full
+        span = chosen.0...chosen.1
+        slots = ToolbarLayout.fullScreenBarSlots(length: chosen.1 - chosen.0, itemWidth: itemWidth)
+    }
+
+    var isVertical: Bool {
+        edge == .left || edge == .right
+    }
+
+    func center(length: CGFloat) -> CGPoint {
+        let value = FloatingToolbarAnchor.clamp(along, span.lowerBound + length / 2, span.upperBound - length / 2)
+        return isVertical ? CGPoint(x: cross, y: value) : CGPoint(x: value, y: cross)
+    }
+}
+#endif

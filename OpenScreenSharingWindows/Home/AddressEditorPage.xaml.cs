@@ -121,7 +121,7 @@ public sealed partial class AddressEditorPage : SheetPage
             NetworkConfiguration.DefaultConfiguration(AddressKind.PrivateNetwork));
         _addressText = _isNew ? "" : _endpoint.Address.Description(defaultPort);
         SheetTitle = _isNew ? L.Tr("New Address") : L.Tr("Edit Address");
-        CloseButtonText = _isNew ? L.Tr("Cancel") : "";
+        CloseButtonText = L.Tr("Cancel");
         PrimaryButtonText = _isNew ? L.Tr("Add") : L.Tr("Done");
         IsPrimaryButtonEnabled = !_isNew;
         OnPropertyChanged(string.Empty);
@@ -138,31 +138,17 @@ public sealed partial class AddressEditorPage : SheetPage
         _endpoint = WithAddress(address);
         if (!_isNew)
         {
-            Commit();
+            var index = _addresses.Endpoints.FindIndex(existing => existing.Id == _endpoint.Id);
+            if (index >= 0)
+            {
+                _addresses.Endpoints[index] = _endpoint;
+            }
         }
         else if (!_addresses.Endpoints.Any(endpoint => endpoint.Address.Matches(address)))
         {
             _addresses.Endpoints.Add(_endpoint);
         }
         Sheet.GoBack();
-    }
-
-    public override void OnCloseButtonClick()
-    {
-        if (!_isNew)
-        {
-            Commit();
-        }
-        Sheet.GoBack();
-    }
-
-    private void Commit()
-    {
-        var index = _addresses.Endpoints.FindIndex(existing => existing.Id == _endpoint.Id);
-        if (index >= 0)
-        {
-            _addresses.Endpoints[index] = _endpoint;
-        }
     }
 
     private ComputerAddress? ParsedAddress() =>

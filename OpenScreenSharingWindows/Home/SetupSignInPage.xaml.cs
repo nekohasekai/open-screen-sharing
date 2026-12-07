@@ -79,6 +79,7 @@ public sealed partial class SetupSignInPage : SheetPage
         SheetTitle = _context.Draft.Name;
         ShowsBackButton = true;
         PrimaryButtonText = L.Tr("Next");
+        CloseButtonText = L.Tr("Cancel");
         OnPropertyChanged(string.Empty);
         UpdateState();
     }

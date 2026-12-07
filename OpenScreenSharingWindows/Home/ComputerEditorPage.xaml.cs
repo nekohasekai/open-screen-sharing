@@ -173,7 +173,7 @@ public sealed partial class ComputerEditorPage : SheetPage
         _isNameMissing = false;
         SheetTitle = IsEditing ? L.Tr("Edit Connection") : L.Tr("New Connection");
         ShowsBackButton = !IsEditing;
-        CloseButtonText = IsEditing ? L.Tr("Cancel") : "";
+        CloseButtonText = L.Tr("Cancel");
         PrimaryButtonText = IsEditing ? L.Tr("Save") : L.Tr("Connect");
         OnPropertyChanged(string.Empty);
         UpdateState();

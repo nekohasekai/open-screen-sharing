@@ -21,12 +21,12 @@
             <local:RemoteScreenControl x:Name="Screen" />
             <local:SessionStatusOverlay x:Name="StatusOverlay" />
             <local:DebugInfoOverlay x:Name="DebugOverlay" />
-            <local:FullScreenConnectionBar x:Name="ConnectionBar" />
+            <local:FloatingToolbar x:Name="FullScreenToolbar" />
         </Grid>
 
         <Grid x:Name="HeaderBar"
               Grid.Row="0"
-              Height="48"
+              Height="32"
               VerticalAlignment="Top"
               Background="Transparent">
             <Grid.ColumnDefinitions>
@@ -36,23 +36,18 @@
                 <ColumnDefinition x:Name="RightInsetColumn" Width="0" />
             </Grid.ColumnDefinitions>
 
-            <StackPanel Grid.Column="1"
-                        Margin="16,0"
-                        VerticalAlignment="Center"
-                        IsHitTestVisible="False">
-                <TextBlock Text="{x:Bind Controller.Title}"
-                           Style="{StaticResource BodyStrongTextBlockStyle}"
-                           MaxLines="1"
-                           TextWrapping="NoWrap"
-                           TextTrimming="CharacterEllipsis" />
-                <TextBlock Text="{x:Bind app:L.Tr('Observing')}"
-                           Visibility="{x:Bind local:SessionWindow.ObservingVisibility(Controller.Mode), Mode=OneWay}"
-                           Style="{StaticResource CaptionTextBlockStyle}"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                           MaxLines="1"
-                           TextWrapping="NoWrap"
-                           TextTrimming="CharacterEllipsis" />
-            </StackPanel>
+            <TextBlock Grid.Column="1"
+                       Margin="16,0"
+                       VerticalAlignment="Center"
+                       IsHitTestVisible="False"
+                       Style="{StaticResource CaptionTextBlockStyle}"
+                       MaxLines="1"
+                       TextWrapping="NoWrap"
+                       TextTrimming="CharacterEllipsis">
+                <Run Text="{x:Bind Controller.Title}" />
+                <Run Text="{x:Bind local:SessionWindow.ObservingSuffix(Controller.Mode), Mode=OneWay}"
+                     Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            </TextBlock>
 
             <local:SessionCommandBar x:Name="CommandBar"
                                      Grid.Column="2"

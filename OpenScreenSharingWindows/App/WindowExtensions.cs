@@ -21,15 +21,15 @@ public static unsafe class WindowExtensions
     public static void BringToFront(this Window window)
     {
         var hwnd = WindowNative.GetWindowHandle(window);
-        if (hwnd != 0)
+        if (hwnd != 0 && Win32.IsIconic(hwnd))
         {
-            if (Win32.IsIconic(hwnd))
-            {
-                _ = Win32.ShowWindow(hwnd, Win32.SwRestore);
-            }
-            _ = Win32.SetForegroundWindow(hwnd);
+            _ = Win32.ShowWindow(hwnd, Win32.SwRestore);
         }
         window.Activate();
+        if (hwnd != 0)
+        {
+            _ = Win32.SetForegroundWindow(hwnd);
+        }
     }
 
     public static void SetMinimumSize(this Window window, double minWidth, double minHeight)

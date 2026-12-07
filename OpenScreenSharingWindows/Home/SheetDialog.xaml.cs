@@ -26,7 +26,7 @@ public sealed partial class SheetDialog : ContentDialog, INotifyPropertyChanged,
         DialogQueue.TrackRootSize(this, size =>
         {
             RootGrid.Width = Math.Clamp(size.Width - 96, 280, 500);
-            PageFrame.MaxHeight = Math.Clamp(size.Height - 200, 180, 480);
+            PageFrame.MaxHeight = Math.Clamp(size.Height - 228, 180, 480);
         });
         PageFrame.Navigate(rootPage, new SheetNavigation(this, parameter), new SuppressNavigationTransitionInfo());
     }
@@ -134,7 +134,7 @@ public sealed partial class SheetDialog : ContentDialog, INotifyPropertyChanged,
         args.Cancel = true;
         if (CurrentPage is { } page)
         {
-            UiDispatcher.Post(page.ShowsBackButton ? page.OnBackButtonClick : page.OnCloseButtonClick);
+            UiDispatcher.Post(page.OnCloseButtonClick);
         }
     }
 

@@ -8,17 +8,21 @@
     xmlns:root="using:Io.Nekohasekai.ScreenSharing">
 
     <root:PageHeader.Actions>
-        <StackPanel Orientation="Horizontal" Spacing="4">
+        <StackPanel Orientation="Horizontal" Spacing="8">
             <Button
-                AutomationProperties.Name="{x:Bind app:L.Tr('New Connection')}"
+                Height="32"
                 Click="OnNewConnectionClick"
-                ToolTipService.ToolTip="{x:Bind app:L.Tr('New Connection')}">
-                <FontIcon FontSize="16" Glyph="&#xE710;" />
+                Style="{StaticResource AccentButtonStyle}">
+                <StackPanel Orientation="Horizontal" Spacing="6">
+                    <FontIcon FontSize="12" Glyph="&#xE710;" />
+                    <TextBlock Text="{x:Bind app:L.Tr('New Connection')}" />
+                </StackPanel>
             </Button>
             <DropDownButton
+                Height="32"
                 AutomationProperties.Name="{x:Bind app:L.Tr('View As')}"
                 ToolTipService.ToolTip="{x:Bind app:L.Tr('View As')}">
-                <FontIcon FontSize="16" Glyph="{x:Bind LayoutGlyph, Mode=OneWay}" />
+                <FontIcon FontSize="14" Glyph="{x:Bind LayoutGlyph, Mode=OneWay}" />
                 <DropDownButton.Flyout>
                     <MenuFlyout Placement="BottomEdgeAlignedRight">
                         <RadioMenuFlyoutItem

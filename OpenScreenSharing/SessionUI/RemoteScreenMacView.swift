@@ -37,7 +37,6 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
     private static let pointsPerLine: CGFloat = 10
     private static let wheelPointsPerZoomDoubling: CGFloat = 100
     private static let defaultPictureSize = CGSize(width: 1280, height: 800)
-    private static let cameraHousingRevealHeight: CGFloat = 6
     private static let views = NSHashTable<RemoteScreenNSView>.weakObjects()
 
     private let controller: SessionController
@@ -49,12 +48,8 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
     private var fillsScreen = AppSettings.shared.pictureFillsScreen
     private weak var fullScreenToolbarWindow: NSWindow?
     private var hidWindowToolbar = false
-    private var locksMenuBar = false
     private var cameraHousing: CGRect?
-    private var cameraHousingLocalMonitor: Any?
-    private var cameraHousingGlobalMonitor: Any?
-    private var pointerAtCameraHousingTop = false
-    private var menuBarIsRevealed = false
+    private var isPresentingSheet = false
 
     private var zoom: CGFloat = 1
     private var viewportCenter: CGPoint?
@@ -63,7 +58,7 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
     private var reportedArea: CGSize?
     private var reportedScale: CGFloat?
     private var keyMonitor: Any?
-    private var windowDelegate: DockHidingWindowDelegate?
+    private var windowDelegate: FullScreenWindowDelegate?
     private var suspendsSymbolicHotKeys = false
     private var composedText = ""
     private var composedMarkedRange: NSRange?
@@ -134,8 +129,8 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
 
     deinit {
         MainActor.assumeIsolated {
-            for monitor in [keyMonitor, cameraHousingLocalMonitor, cameraHousingGlobalMonitor].compactMap(\.self) {
-                NSEvent.removeMonitor(monitor)
+            if let keyMonitor {
+                NSEvent.removeMonitor(keyMonitor)
             }
             fullScreenToolbarWindow?.contentView?.isHidden = false
             fullScreenToolbarWindow?.ignoresMouseEvents = false
@@ -145,9 +140,6 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
             }
             if suspendsSymbolicHotKeys {
                 SymbolicHotKeys.resume()
-            }
-            if locksMenuBar {
-                FullScreenCameraHousing.setMenuBarLocked(Self.views.allObjects.contains { $0 !== self && $0.locksMenuBar })
             }
         }
     }
@@ -173,7 +165,7 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
         super.viewWillMove(toWindow: newWindow)
         guard let window, newWindow !== window else { return }
         setPointerLocked(false)
-        coverCameraHousing(false)
+        updateFullScreenChrome(false)
         if window.delegate === windowDelegate {
             window.delegate = windowDelegate?.base
         }
@@ -200,7 +192,7 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
             return
         }
         if window.delegate !== windowDelegate {
-            windowDelegate = DockHidingWindowDelegate(base: window.delegate)
+            windowDelegate = FullScreenWindowDelegate(base: window.delegate)
             window.delegate = windowDelegate
         }
         if !hasSizedWindow, !window.isVisible {
@@ -216,6 +208,8 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
         center.addObserver(self, selector: #selector(windowFullScreenDidChange), name: NSWindow.didEnterFullScreenNotification, object: window)
         center.addObserver(self, selector: #selector(windowFullScreenDidChange), name: NSWindow.didExitFullScreenNotification, object: window)
         center.addObserver(self, selector: #selector(windowWillExitFullScreen), name: NSWindow.willExitFullScreenNotification, object: window)
+        center.addObserver(self, selector: #selector(windowWillBeginSheet), name: NSWindow.willBeginSheetNotification, object: window)
+        center.addObserver(self, selector: #selector(windowDidEndSheet), name: NSWindow.didEndSheetNotification, object: window)
         DistributedNotificationCenter.default().addObserver(
             self, selector: #selector(keyboardSourceDidChange), name: NSNotification.Name(kTISNotifySelectedKeyboardInputSourceChanged as String),
             object: nil, suspensionBehavior: .deliverImmediately
@@ -254,7 +248,7 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
         updateDrawableSize()
         geometryDidChange()
         if controller.isFullScreen {
-            coverCameraHousing(true)
+            updateFullScreenChrome(true)
         }
         if controller.scaleMode == .actualSize {
             applyScale(.actualSize)
@@ -366,12 +360,17 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
         fillsScreen = fills
         guard controller.isFullScreen, let window else { return }
         if !fills {
-            coverCameraHousing(false)
+            window.level = .normal
         }
         FullScreenCameraHousing.update(window)
-        coverCameraHousing(controller.isFullScreen)
+        updateFullScreenChrome(controller.isFullScreen)
         geometryDidChange()
         setNeedsRender()
+    }
+
+    func exitFullScreen() {
+        guard let window, window.styleMask.contains(.fullScreen) else { return }
+        window.toggleFullScreen(nil)
     }
 
     private static func view(showing route: SessionRoute) -> RemoteScreenNSView? {
@@ -411,8 +410,6 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
         controller.syncCapsLock(NSEvent.modifierFlags.contains(.capsLock))
         updatePointerLock()
         updateSymbolicHotKeys()
-        updatePointerAtCameraHousingTop()
-        updateMenuBar()
     }
 
     @objc private func windowDidResignKey() {
@@ -428,10 +425,9 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
         panStart = nil
         endScroll(velocity: .zero, cancelled: true)
         systemPointerLocation = nil
+        controller.updateSystemPointerHover(nil)
         controller.pointerLeftScreen()
         updateSymbolicHotKeys()
-        updatePointerAtCameraHousingTop()
-        updateMenuBar()
         setNeedsRender()
     }
 
@@ -458,8 +454,6 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
         guard let window else { return }
         isOccluded = !window.occlusionState.contains(.visible)
         controller.setScreenVisible(!isOccluded)
-        updatePointerAtCameraHousingTop()
-        updateMenuBar()
         if isOccluded {
             presenter.pause()
         } else {
@@ -472,12 +466,12 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
         controller.displaySupportsHDR = screen.maximumPotentialExtendedDynamicRangeColorComponentValue > 1
         presenter.setRefreshRate(screen.maximumFramesPerSecond)
         let fullScreen = controller.isFullScreen
-        coverCameraHousing(fullScreen)
+        updateFullScreenChrome(fullScreen)
         updateLetterbox()
         if fullScreen {
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
-                self.coverCameraHousing(self.controller.isFullScreen)
+                self.updateFullScreenChrome(self.controller.isFullScreen)
                 self.updateLetterbox()
             }
         }
@@ -485,7 +479,21 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
 
     @objc private func windowDidMove() {
         guard controller.isFullScreen else { return }
-        coverCameraHousing(true)
+        updateFullScreenChrome(true)
+    }
+
+    @objc private func windowWillBeginSheet() {
+        isPresentingSheet = true
+        if controller.isFullScreen {
+            updateFullScreenChrome(true)
+        }
+    }
+
+    @objc private func windowDidEndSheet() {
+        isPresentingSheet = false
+        if controller.isFullScreen {
+            updateFullScreenChrome(true)
+        }
     }
 
     // A click on the icon of the frontmost app makes Dock switch to the next Space holding one of the app's windows,
@@ -501,48 +509,31 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
             window?.collectionBehavior.remove(.moveToActiveSpace)
         }
         controller.isFullScreen = fullScreen
-        coverCameraHousing(fullScreen)
+        updateFullScreenChrome(fullScreen)
         updateLetterbox()
     }
 
     @objc private func windowWillExitFullScreen() {
         controller.isFullScreen = false
-        coverCameraHousing(false)
+        updateFullScreenChrome(false)
     }
 
     static func fullScreenToolbarDidChange(_ window: NSWindow) {
         for view in views.allObjects where view.window === window && view.controller.isFullScreen {
-            if let state = FullScreenCameraHousing.toolbarState(for: window), state.window === view.fullScreenToolbarWindow {
-                guard state.isRevealed != view.menuBarIsRevealed else { continue }
-                view.menuBarIsRevealed = state.isRevealed
-                if !state.isRevealed {
-                    view.pointerAtCameraHousingTop = view.isPointerAtCameraHousingTop
-                }
-                view.updateMenuBar()
-                if view.cameraHousing != nil {
-                    view.setNeedsRender()
-                }
-            } else {
-                view.coverCameraHousing(true)
-            }
+            view.updateFullScreenChrome(true)
         }
     }
 
-    private func coverCameraHousing(_ fullScreen: Bool) {
+    private func updateFullScreenChrome(_ fullScreen: Bool) {
         guard let window else { return }
         let childToolbarWindow = window.childWindows?.first { $0.className == "NSToolbarFullScreenWindow" }
         guard fullScreen else {
             let hadLoupe = !loupeLayer.isHidden
             loupeLayer.isHidden = true
-            for monitor in [cameraHousingLocalMonitor, cameraHousingGlobalMonitor].compactMap(\.self) {
-                NSEvent.removeMonitor(monitor)
-            }
-            cameraHousingLocalMonitor = nil
-            cameraHousingGlobalMonitor = nil
-            pointerAtCameraHousingTop = false
-            menuBarIsRevealed = false
             cameraHousing = nil
-            setMenuBarLocked(false)
+            isPresentingSheet = false
+            controller.screenObstructions = ScreenObstructions()
+            controller.updateSystemPointerHover(nil)
             for barWindow in [fullScreenToolbarWindow, childToolbarWindow] {
                 barWindow?.contentView?.isHidden = false
                 barWindow?.ignoresMouseEvents = false
@@ -559,113 +550,51 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
             }
             return
         }
-        let housing = FullScreenCameraHousing.housing(coveredBy: window)
-        var hadLoupe = false
-        if housing != nil {
-            if let toolbar = window.toolbar, toolbar.isVisible {
-                toolbar.isVisible = false
-                if !toolbar.isVisible {
-                    hidWindowToolbar = true
-                }
-            }
-            let pointerEvents: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged]
-            if cameraHousingLocalMonitor == nil {
-                cameraHousingLocalMonitor = NSEvent.addLocalMonitorForEvents(matching: pointerEvents) { [weak self] event in
-                    self?.updatePointerAtCameraHousingTop()
-                    return event
-                }
-            }
-            if cameraHousingGlobalMonitor == nil {
-                cameraHousingGlobalMonitor = NSEvent.addGlobalMonitorForEvents(matching: pointerEvents) { [weak self] _ in
-                    MainActor.assumeIsolated {
-                        self?.updatePointerAtCameraHousingTop()
-                    }
-                }
-            }
-        } else {
-            hadLoupe = !loupeLayer.isHidden
-            loupeLayer.isHidden = true
-            for monitor in [cameraHousingLocalMonitor, cameraHousingGlobalMonitor].compactMap(\.self) {
-                NSEvent.removeMonitor(monitor)
-            }
-            cameraHousingLocalMonitor = nil
-            cameraHousingGlobalMonitor = nil
-            pointerAtCameraHousingTop = false
-            cameraHousing = nil
-            setMenuBarLocked(false)
-            window.level = .normal
-            if hidWindowToolbar, let toolbar = window.toolbar {
-                hidWindowToolbar = false
-                toolbar.isVisible = true
-                hidWindowToolbar = !toolbar.isVisible
+
+        if let toolbar = window.toolbar, toolbar.isVisible {
+            toolbar.isVisible = false
+            if !toolbar.isVisible {
+                hidWindowToolbar = true
             }
         }
-        guard let state = FullScreenCameraHousing.toolbarState(for: window) else {
-            for barWindow in [fullScreenToolbarWindow, childToolbarWindow] {
-                barWindow?.contentView?.isHidden = false
-                barWindow?.ignoresMouseEvents = false
-            }
-            fullScreenToolbarWindow = nil
-            menuBarIsRevealed = false
-            cameraHousing = nil
-            setMenuBarLocked(false)
-            window.level = .normal
-            if hadLoupe {
-                setNeedsRender()
-            }
-            return
-        }
-        if fullScreenToolbarWindow !== state.window {
+
+        let toolbarWindow = FullScreenCameraHousing.toolbarWindow(for: window) ?? childToolbarWindow
+        if fullScreenToolbarWindow !== toolbarWindow {
             fullScreenToolbarWindow?.contentView?.isHidden = false
             fullScreenToolbarWindow?.ignoresMouseEvents = false
-            fullScreenToolbarWindow = state.window
+            fullScreenToolbarWindow = toolbarWindow
         }
-        let needsRender = hadLoupe || (housing != nil && (housing != cameraHousing || state.isRevealed != menuBarIsRevealed))
+        toolbarWindow?.contentView?.isHidden = true
+        toolbarWindow?.ignoresMouseEvents = true
+
+        let housing = FullScreenCameraHousing.housing(coveredBy: window)
+        let hadLoupe = housing == nil && !loupeLayer.isHidden
+        if housing == nil {
+            loupeLayer.isHidden = true
+        }
+        let needsRender = hadLoupe || housing != cameraHousing
         cameraHousing = housing
-        menuBarIsRevealed = state.isRevealed
-        if housing != nil {
-            pointerAtCameraHousingTop = isPointerAtCameraHousingTop
-        }
-        updateMenuBar()
+        window.level = housing != nil && !isPresentingSheet && window.attachedSheet == nil
+            ? FullScreenCameraHousing.windowLevel
+            : .normal
+        updateScreenObstructions()
         if needsRender {
             setNeedsRender()
         }
     }
 
-    private var isPointerAtCameraHousingTop: Bool {
-        guard let cameraHousing, !isPointerLocked else { return false }
-        let point = NSEvent.mouseLocation
-        return point.x >= cameraHousing.minX && point.x <= cameraHousing.maxX
-            && point.y >= cameraHousing.maxY - Self.cameraHousingRevealHeight && point.y <= cameraHousing.maxY + 2
-    }
-
-    private func setMenuBarLocked(_ locked: Bool) {
-        guard locked != locksMenuBar else { return }
-        locksMenuBar = locked
-        FullScreenCameraHousing.setMenuBarLocked(Self.views.allObjects.contains { $0.locksMenuBar })
-    }
-
-    private func updateMenuBar() {
-        guard let toolbarWindow = fullScreenToolbarWindow else {
-            setMenuBarLocked(false)
+    private func updateScreenObstructions() {
+        guard let window, let cameraHousing else {
+            if controller.screenObstructions != ScreenObstructions() {
+                controller.screenObstructions = ScreenObstructions()
+            }
             return
         }
-        toolbarWindow.ignoresMouseEvents = !menuBarIsRevealed
-        guard cameraHousing != nil else {
-            toolbarWindow.contentView?.isHidden = false
-            setMenuBarLocked(false)
-            return
+        let occlusion = convert(window.convertFromScreen(cameraHousing), from: nil)
+        let obstructions = ScreenObstructions(occlusions: [occlusion], areaHeight: bounds.height)
+        if controller.screenObstructions != obstructions {
+            controller.screenObstructions = obstructions
         }
-        window?.level = menuBarIsRevealed ? .normal : FullScreenCameraHousing.windowLevel
-        toolbarWindow.contentView?.isHidden = !menuBarIsRevealed
-        setMenuBarLocked(!isOccluded && !menuBarIsRevealed && !pointerAtCameraHousingTop)
-    }
-
-    private func updatePointerAtCameraHousingTop() {
-        let atTop = isPointerAtCameraHousingTop
-        guard atTop != pointerAtCameraHousingTop else { return }
-        pointerAtCameraHousingTop = atTop
-        updateMenuBar()
     }
 
     private func setNeedsRender() {
@@ -881,7 +810,7 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
     }
 
     func loupe(for icon: CGRect?) -> LoupeSpot? {
-        guard let window, let cameraHousing, !menuBarIsRevealed, let icon, bounds.intersects(icon) else {
+        guard let window, let cameraHousing, !isPresentingSheet, window.attachedSheet == nil, let icon, bounds.intersects(icon) else {
             loupeLayer.isHidden = true
             return nil
         }
@@ -975,27 +904,56 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
         refreshCursor()
     }
 
+    private func updateToolbarHover(for locationInWindow: CGPoint?) {
+        guard controller.isFullScreen, !isPointerLocked, let window, let point = locationInWindow,
+            let contentView = window.contentView
+        else {
+            controller.updateSystemPointerHover(nil)
+            return
+        }
+        let contentPoint = contentView.convert(point, from: nil)
+        let topLeft =
+            contentView.isFlipped
+            ? contentPoint
+            : CGPoint(x: contentPoint.x, y: contentView.bounds.height - contentPoint.y)
+        controller.updateSystemPointerHover(contentView.bounds.contains(contentPoint) ? topLeft : nil)
+    }
+
     override func mouseEntered(with event: NSEvent) {
         systemPointerLocation = convert(event.locationInWindow, from: nil)
-        updatePointerAtCameraHousingTop()
+        updateToolbarHover(for: event.locationInWindow)
         refreshCursor()
     }
 
     override func mouseExited(with event: NSEvent) {
         guard !isPointerLocked else { return }
         var movedPointer = false
-        if let window, window.isKeyWindow, let previous = systemPointerLocation, controller.isControlling,
-            clickedButtons.isEmpty, panStart == nil, !controller.isZoomModeOn
-        {
-            let activeRect = imageRect.insetBy(dx: -Self.pointerMargin, dy: -Self.pointerMargin)
-            let location = convert(window.mouseLocationOutsideOfEventStream, from: nil)
-            if !bounds.contains(location), activeRect.contains(previous) || activeRect.contains(location) {
-                controller.movePointer(to: imagePoint(for: location))
-                movedPointer = true
+        var exitedIntoWindow = false
+        if let window {
+            let outside = window.mouseLocationOutsideOfEventStream
+            if let contentView = window.contentView, contentView.bounds.contains(contentView.convert(outside, from: nil)) {
+                exitedIntoWindow = true
+                updateToolbarHover(for: outside)
+            } else {
+                updateToolbarHover(for: nil)
             }
+            if window.isKeyWindow, let previous = systemPointerLocation, controller.isControlling,
+                clickedButtons.isEmpty, panStart == nil, !controller.isZoomModeOn
+            {
+                let activeRect = imageRect.insetBy(dx: -Self.pointerMargin, dy: -Self.pointerMargin)
+                let location = convert(outside, from: nil)
+                if !bounds.contains(location), activeRect.contains(previous) || activeRect.contains(location) {
+                    controller.movePointer(to: imagePoint(for: location))
+                    movedPointer = true
+                }
+            }
+        } else {
+            updateToolbarHover(for: nil)
         }
         systemPointerLocation = nil
-        updatePointerAtCameraHousingTop()
+        if exitedIntoWindow {
+            NSCursor.arrow.set()
+        }
         if clickedButtons.isEmpty {
             controller.pointerLeftScreen()
         }
@@ -1034,7 +992,7 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
         }
         let location = convert(event.locationInWindow, from: nil)
         systemPointerLocation = location
-        updatePointerAtCameraHousingTop()
+        updateToolbarHover(for: event.locationInWindow)
         if clickedButtons == [.primary], !bounds.contains(location), let offer = controller.takeRemoteDrag() {
             controller.cancelRemoteDrag()
             clickedButtons = []
@@ -1294,6 +1252,7 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
             CGAssociateMouseAndMouseCursorPosition(0)
             NSCursor.hide()
             systemPointerLocation = nil
+            controller.updateSystemPointerHover(nil)
         } else {
             CGAssociateMouseAndMouseCursorPosition(1)
             let point = viewPoint(for: controller.pointerPosition)
@@ -1306,7 +1265,6 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
                 controller.setPressedButtons([])
             }
         }
-        updatePointerAtCameraHousingTop()
         setNeedsRender()
     }
 
@@ -1653,14 +1611,20 @@ private final class DirectTouchRecognizer: NSGestureRecognizer {
     }
 }
 
-private final class DockHidingWindowDelegate: NSObject, NSWindowDelegate {
+private final class FullScreenWindowDelegate: NSObject, NSWindowDelegate {
     nonisolated(unsafe) weak var base: (any NSWindowDelegate)?
 
-    // Entering a .hideDock full screen space puts its menu bar in kUIModeAllHidden, and the kEventAppSystemUIModeChanged
-    // timer calls -[NSWindow _updateButtonsForModeChanged] across NSApp.windows, caching temporarilyDisabled on normal
+    // Entering a full screen space in kUIModeAllHidden puts its menu bar in .alwaysHidden (ignoring
+    // AppleMenuBarVisibleInFullscreen) and triggers the kEventAppSystemUIModeChanged timer to call
+    // -[NSWindow _updateButtonsForModeChanged] across NSApp.windows, caching temporarilyDisabled on normal
     // windows' minimize buttons via __NSDockAllowsMinimize; switching back to a desktop space restores the menu bar mode
     // without posting kEventAppSystemUIModeChanged (AppKit 2775.30.113, macOS 27.3 26C5056a, __NSDockAllowsMinimize
     // 0x18a43d9d4, -[NSWindow _updateButtonsForModeChanged] 0x18a6bd280).
+    //
+    // Returning [.fullScreen, .hideDock, .autoHideToolbar] without .autoHideMenuBar or .hideMenuBar maps through
+    // -[NSApplication modeAndOptions:forPresentationOptions:usingForFullScreen:] (0x18a7addfc) to kUIModeAllHidden with
+    // options 0 (MenuBarAgent .alwaysHidden) while keeping (~options & 0xa) != 0 so _enableSafeAreaShielding
+    // (0x18aef83b0) does not enable the connection-wide NeedsSafeAreaInsetShield across secondary displays.
     private static let updateButtonsSelector = NSSelectorFromString("_updateButtonsForModeChanged")
     private static let minimizeButtonObservers = [
         (NSWorkspace.shared.notificationCenter, NSWorkspace.activeSpaceDidChangeNotification),
@@ -1696,7 +1660,9 @@ private final class DockHidingWindowDelegate: NSObject, NSWindowDelegate {
         -> NSApplication.PresentationOptions
     {
         let options = base?.window?(window, willUseFullScreenPresentationOptions: proposedOptions) ?? proposedOptions
-        return options.subtracting(.autoHideDock).union(.hideDock)
+        return options
+            .subtracting([.autoHideDock, .autoHideMenuBar, .hideMenuBar])
+            .union([.hideDock, .autoHideToolbar])
     }
 }
 

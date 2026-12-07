@@ -57,8 +57,6 @@ public sealed partial class SessionStatusOverlay : UserControl
         Controller = null;
     }
 
-    public void SetPointerLockHintInset(double top) => PointerLockHint.Margin = new Thickness(0, 12 + top, 0, 0);
-
     public static string ProgressTitle(SessionPhase phase, ScreenPicture picture, bool hasPicture) =>
         phase switch
         {

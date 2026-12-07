@@ -14,6 +14,7 @@ namespace Io.Nekohasekai.ScreenSharing.Model;
 [JsonSerializable(typeof(IReadOnlyList<string>))]
 [JsonSerializable(typeof(List<Guid>))]
 [JsonSerializable(typeof(List<SessionCommand>))]
+[JsonSerializable(typeof(FloatingToolbarAnchor))]
 [JsonSerializable(typeof(ComputerLayout))]
 [JsonSerializable(typeof(ComputerLayout?))]
 [JsonSerializable(typeof(CursorStyle))]

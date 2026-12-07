@@ -54,6 +54,7 @@ public static class Program
                 SynchronizationContext.SetSynchronizationContext(
                     new DispatcherQueueSynchronizationContext(DispatcherQueue.GetForCurrentThread()));
                 UiDispatcher.CaptureCurrentThread();
+                FocusActivationGuard.InstallOnCurrentThread();
                 var app = new ScreenSharingApp(initialActivation);
                 List<LaunchActivation?> pending;
                 lock (ActivationGate)

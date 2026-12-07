@@ -48,9 +48,25 @@ struct SessionView: View {
     }
     #else
     @State private var showsPointerLockHint = false
+    @State private var toolbarArea = CGSize.zero
 
     private var toolbarSlots: Int? {
-        dock.map { ToolbarLayout.capsuleSlots(width: $0.length, itemWidth: toolbarItemWidth) }
+        if let dock {
+            return ToolbarLayout.capsuleSlots(
+                width: dock.length,
+                itemWidth: toolbarItemWidth,
+                exitsFullScreen: controller.isFullScreen
+            )
+        }
+        if controller.isFullScreen {
+            return FullScreenToolbarPlacement(
+                size: toolbarArea,
+                anchor: settings.floatingToolbarAnchor,
+                itemWidth: toolbarItemWidth,
+                obstructions: controller.screenObstructions
+            ).slots
+        }
+        return nil
     }
 
     private var locksPointer: Bool {
@@ -217,7 +233,22 @@ struct SessionView: View {
                 }
             }
             .overlay {
-                FloatingToolbar(controller: controller, plan: plan, dock: dock, closes: false, onClose: controller.close)
+                FloatingToolbar(
+                    controller: controller,
+                    plan: plan,
+                    dock: dock,
+                    closes: controller.isFullScreen,
+                    onExitFullScreen: controller.isFullScreen ? { controller.screen?.exitFullScreen() } : nil,
+                    onClose: controller.close
+                )
+            }
+            .background {
+                Color.clear
+                    .onGeometryChangeCompat(for: CGSize.self) { $0.size } action: { toolbarArea = $0 }
+                    .ignoresSafeArea(controller.isFullScreen ? .container : [])
+            }
+            .onChangeCompat(of: dock != nil, initial: true) { docked in
+                controller.isToolbarDocked = docked
             }
             .overlay(alignment: .top) {
                 if showsPointerLockHint {
@@ -239,7 +270,6 @@ struct SessionView: View {
                     SessionWindowToolbar(controller: controller, commands: plan.inBar)
                 }
             }
-            .windowToolbarFullScreenVisibilityCompat()
             .sheet(isPresented: $controller.isCustomizingToolbar) {
                 CustomizeToolbarView(controller: controller, slots: toolbarSlots)
             }

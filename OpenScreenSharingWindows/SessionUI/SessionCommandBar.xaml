@@ -16,6 +16,7 @@
                 <local:SessionCommandToggleButton Style="{StaticResource SessionBarToggleStyle}"
                                                   Width="{x:Bind ItemWidth}"
                                                   Height="{x:Bind ItemHeight}"
+                                                  CornerRadius="{x:Bind ItemCornerRadius}"
                                                   IsChecked="{x:Bind IsSelected, Mode=OneWay}"
                                                   IsEnabled="{x:Bind IsEnabled, Mode=OneWay}"
                                                   Click="{x:Bind Invoke}"
@@ -29,6 +30,7 @@
                 <Button Style="{StaticResource SessionBarButtonStyle}"
                         Width="{x:Bind ItemWidth}"
                         Height="{x:Bind ItemHeight}"
+                        CornerRadius="{x:Bind ItemCornerRadius}"
                         IsEnabled="{x:Bind IsEnabled, Mode=OneWay}"
                         Click="{x:Bind Invoke}"
                         ToolTipService.ToolTip="{x:Bind ToolTip}"
@@ -48,15 +50,18 @@
                 Spacing="2"
                 HorizontalAlignment="Right"
                 VerticalAlignment="Center">
-        <ItemsControl ItemsSource="{x:Bind Items}"
-                      ItemTemplateSelector="{StaticResource ItemTemplateSelector}"
-                      IsTabStop="False">
-            <ItemsControl.ItemsPanel>
-                <ItemsPanelTemplate>
-                    <StackPanel Orientation="Horizontal" Spacing="2" />
-                </ItemsPanelTemplate>
-            </ItemsControl.ItemsPanel>
-        </ItemsControl>
+        <ItemsRepeater x:Name="ItemsList"
+                       ItemsSource="{x:Bind Items}"
+                       ItemTemplate="{StaticResource ItemTemplateSelector}"
+                       Visibility="Collapsed">
+            <ItemsRepeater.Layout>
+                <StackLayout x:Name="ItemsLayout" Orientation="Horizontal" Spacing="2" />
+            </ItemsRepeater.Layout>
+        </ItemsRepeater>
+
+        <Rectangle x:Name="MoreDivider"
+                   Style="{StaticResource SessionBarDividerStyle}"
+                   Visibility="Collapsed" />
 
         <Button x:Name="MoreButton"
                 Style="{StaticResource SessionBarButtonStyle}"

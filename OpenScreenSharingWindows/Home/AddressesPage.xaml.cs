@@ -23,6 +23,7 @@ public sealed record AddressesContext(
 public sealed partial class AddressesPage : SheetPage
 {
     private AddressesContext _context = null!;
+    private ComputerEndpoint[] _original = [];
     private IReadOnlyList<ComputerAddress> _suggested = [];
     private EndpointItem? _menuItem;
 
@@ -42,6 +43,7 @@ public sealed partial class AddressesPage : SheetPage
     protected override void Open(object? parameter)
     {
         _context = (AddressesContext)parameter!;
+        _original = [.. _context.Endpoints];
         Sheet.BrowseNearby();
         _suggested = [];
         Endpoints.Clear();
@@ -49,6 +51,7 @@ public sealed partial class AddressesPage : SheetPage
         SheetTitle = L.Tr("Addresses & Networks");
         ShowsBackButton = _context.Next is not null;
         PrimaryButtonText = _context.Next is not null ? L.Tr("Next") : L.Tr("Done");
+        CloseButtonText = L.Tr("Cancel");
         Refresh();
         DiscoverSuggestions();
     }
@@ -67,6 +70,16 @@ public sealed partial class AddressesPage : SheetPage
         {
             Sheet.GoBack();
         }
+    }
+
+    public override void OnCloseButtonClick()
+    {
+        if (_context.Next is null)
+        {
+            _context.Endpoints.Clear();
+            _context.Endpoints.AddRange(_original);
+        }
+        base.OnCloseButtonClick();
     }
 
     private void Refresh()

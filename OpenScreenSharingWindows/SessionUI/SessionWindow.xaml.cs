@@ -17,7 +17,7 @@ namespace Io.Nekohasekai.ScreenSharing.SessionUI;
 
 public sealed partial class SessionWindow : Window, ISessionToolbarActions
 {
-    private const double TitleBarHeight = 48;
+    private const double TitleBarHeight = 32;
     private const double MinimumTitleWidth = 160;
     private const double DefaultStageWidth = 1280;
     private const double DefaultStageHeight = 800;
@@ -91,8 +91,8 @@ public sealed partial class SessionWindow : Window, ISessionToolbarActions
         StatusOverlay.Attach(controller);
         DebugOverlay.Attach(controller);
         CommandBar.Attach(controller, this);
-        ConnectionBar.Attach(controller, this);
-        ConnectionBar.StateChanged += OnConnectionBarStateChanged;
+        FullScreenToolbar.Attach(controller, this);
+        FullScreenToolbar.StateChanged += OnFullScreenToolbarStateChanged;
 
         InstallWin32Hooks();
         var remembered = controller.RememberedWindowSize;
@@ -129,8 +129,8 @@ public sealed partial class SessionWindow : Window, ISessionToolbarActions
     public static ElementTheme ThemeFor(ScreenPicture picture) =>
         picture.Kind == ScreenPictureKind.None ? ElementTheme.Dark : ElementTheme.Default;
 
-    public static Visibility ObservingVisibility(SessionMode mode) =>
-        mode == SessionMode.Observe ? Visibility.Visible : Visibility.Collapsed;
+    public static string ObservingSuffix(SessionMode mode) =>
+        mode == SessionMode.Observe ? "· " + L.Tr("Observing") : "";
 
     public void OpenCustomizeToolbar()
     {
@@ -159,8 +159,6 @@ public sealed partial class SessionWindow : Window, ISessionToolbarActions
         UpdateTitleBarRegions();
     }
 
-    public void Minimize() => Win32.ShowWindow(_hwnd, Win32.SwMinimize);
-
     private void EnterFullScreen()
     {
         if (_isClosed || AppWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen)
@@ -183,7 +181,7 @@ public sealed partial class SessionWindow : Window, ISessionToolbarActions
     private void ConfigureTitleBar()
     {
         ExtendsContentIntoTitleBar = true;
-        AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Tall;
+        AppWindow.TitleBar.PreferredHeightOption = TitleBarHeightOption.Standard;
         SetTitleBar(HeaderBar);
         AppTheme.ApplyCaptionButtonColors(AppWindow.TitleBar, RootGrid.ActualTheme);
     }
@@ -461,22 +459,19 @@ public sealed partial class SessionWindow : Window, ISessionToolbarActions
         HeaderBar.Visibility = fullScreen ? Visibility.Collapsed : Visibility.Visible;
         if (fullScreen)
         {
-            ConnectionBar.Activate();
+            FullScreenToolbar.Activate();
         }
         else
         {
-            ConnectionBar.Deactivate();
+            FullScreenToolbar.Deactivate();
         }
         EnforceMinimumWindowSize();
         UpdatePointerLockPolicy();
         Screen.HandleFullScreenChanged();
     }
 
-    private void OnConnectionBarStateChanged(object? sender, EventArgs e)
-    {
-        StatusOverlay.SetPointerLockHintInset(ConnectionBar.ObstructionHeight);
+    private void OnFullScreenToolbarStateChanged(object? sender, EventArgs e) =>
         UpdatePointerLockPolicy();
-    }
 
     private void OnRootPointerMoved(object sender, PointerRoutedEventArgs e)
     {
@@ -484,9 +479,9 @@ public sealed partial class SessionWindow : Window, ISessionToolbarActions
         {
             return;
         }
-        var point = e.GetCurrentPoint(ConnectionBar);
+        var point = e.GetCurrentPoint(FullScreenToolbar);
         var properties = point.Properties;
-        ConnectionBar.HandlePointerMoved(
+        FullScreenToolbar.HandlePointerMoved(
             point.Position,
             properties.IsLeftButtonPressed || properties.IsRightButtonPressed || properties.IsMiddleButtonPressed,
             Controller.IsPointerLocked);
@@ -496,7 +491,7 @@ public sealed partial class SessionWindow : Window, ISessionToolbarActions
     {
         if (Controller.IsFullScreen)
         {
-            ConnectionBar.HandlePointerExited();
+            FullScreenToolbar.HandlePointerExited();
         }
     }
 
@@ -535,7 +530,7 @@ public sealed partial class SessionWindow : Window, ISessionToolbarActions
     private void UpdatePointerLockPolicy()
     {
         var available = SessionCommand.PointerLock.IsOffered(Controller) && Controller.CanLockPointer;
-        var paused = (Controller.IsFullScreen && ConnectionBar.PausesPointerLock) ||
+        var paused = (Controller.IsFullScreen && FullScreenToolbar.PausesPointerLock) ||
                      Controller.IsZoomModeOn ||
                      Controller.IsShowingResolution ||
                      !Controller.IsControlling ||
@@ -619,7 +614,7 @@ public sealed partial class SessionWindow : Window, ISessionToolbarActions
         if (_wantsCustomizeToolbar)
         {
             _wantsCustomizeToolbar = false;
-            var slots = Controller.IsFullScreen ? ConnectionBar.Slots : CommandBar.Slots;
+            var slots = Controller.IsFullScreen ? FullScreenToolbar.Slots : CommandBar.Slots;
             _ = PresentModalDialogAsync(Dialogs.ShowAsync(new CustomizeToolbarDialog(Controller, slots), root));
         }
     }
@@ -864,7 +859,7 @@ public sealed partial class SessionWindow : Window, ISessionToolbarActions
         _isClosed = true;
         _isWindowActive = false;
         WinKeyHook.Release(_keyTarget);
-        ConnectionBar.StateChanged -= OnConnectionBarStateChanged;
+        FullScreenToolbar.StateChanged -= OnFullScreenToolbarStateChanged;
         AppWindow.Changed -= OnAppWindowChanged;
         Controller.PropertyChanged -= OnControllerPropertyChanged;
         KeyShortcuts.Shared.PropertyChanged -= OnKeyShortcutsChanged;
@@ -872,7 +867,7 @@ public sealed partial class SessionWindow : Window, ISessionToolbarActions
         Controller.Abort();
 
         CommandBar.Detach();
-        ConnectionBar.Detach();
+        FullScreenToolbar.Detach();
         StatusOverlay.Detach();
         DebugOverlay.Detach();
         Screen.Dispose();

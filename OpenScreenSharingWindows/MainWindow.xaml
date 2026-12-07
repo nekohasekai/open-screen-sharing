@@ -12,9 +12,24 @@
         FlowDirection="{x:Bind app:AppLanguage.FlowDirection}"
         Loaded="OnRootLoaded"
         PreviewKeyDown="OnRootPreviewKeyDown">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <TitleBar
+            x:Name="AppTitleBar"
+            BackRequested="OnTitleBarBackRequested"
+            IsBackButtonEnabled="{x:Bind CanGoBack, Mode=OneWay}"
+            IsBackButtonVisible="{x:Bind CanGoBack, Mode=OneWay}">
+            <TitleBar.IconSource>
+                <ImageIconSource ImageSource="ms-appx:///Assets/AppIcon.png" />
+            </TitleBar.IconSource>
+        </TitleBar>
 
         <NavigationView
             x:Name="MainNavigation"
+            Grid.Row="1"
             IsBackButtonVisible="Collapsed"
             IsPaneToggleButtonVisible="False"
             IsSettingsVisible="False"
@@ -22,14 +37,6 @@
             OpenPaneLength="190"
             PaneDisplayMode="Left"
             SelectionChanged="OnNavigationSelectionChanged">
-            <NavigationView.Resources>
-                <SolidColorBrush x:Key="NavigationViewContentBackground" Color="Transparent" />
-                <Thickness x:Key="NavigationViewContentGridBorderThickness">0</Thickness>
-                <CornerRadius x:Key="NavigationViewContentGridCornerRadius">0</CornerRadius>
-            </NavigationView.Resources>
-            <NavigationView.PaneHeader>
-                <Border Height="32" />
-            </NavigationView.PaneHeader>
             <NavigationView.MenuItems>
                 <NavigationViewItem x:Name="ConnectionsNavItem" Content="{x:Bind app:L.Tr('Connections')}">
                     <NavigationViewItem.Icon>
@@ -43,96 +50,48 @@
                 </NavigationViewItem>
             </NavigationView.MenuItems>
 
-            <Border
-                Background="{ThemeResource LayerFillColorDefaultBrush}"
-                BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
-                BorderThickness="1,0,0,0">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="32" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
 
-                    <Grid
-                        x:Name="PageHeaderBar"
-                        Grid.Row="1"
-                        MinHeight="40"
-                        Padding="20,4,20,8">
-                        <Grid.Resources>
-                            <Style BasedOn="{StaticResource DefaultButtonStyle}" TargetType="Button">
-                                <Setter Property="Height" Value="32" />
-                                <Setter Property="MinWidth" Value="32" />
-                                <Setter Property="Padding" Value="8,0" />
-                                <Setter Property="VerticalAlignment" Value="Center" />
-                                <Setter Property="Background" Value="{ThemeResource SubtleFillColorTransparentBrush}" />
-                                <Setter Property="BorderThickness" Value="0" />
-                            </Style>
-                            <Style TargetType="DropDownButton">
-                                <Setter Property="Height" Value="32" />
-                                <Setter Property="MinWidth" Value="32" />
-                                <Setter Property="Padding" Value="8,0,6,0" />
-                                <Setter Property="VerticalAlignment" Value="Center" />
-                                <Setter Property="Background" Value="{ThemeResource SubtleFillColorTransparentBrush}" />
-                                <Setter Property="BorderThickness" Value="0" />
-                            </Style>
-                        </Grid.Resources>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
+                <Grid
+                    x:Name="PageHeaderBar"
+                    Padding="20,16,20,12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
 
-                        <Button
-                            x:Name="BackButton"
-                            Width="32"
-                            Margin="0,0,8,0"
-                            Padding="0"
-                            AutomationProperties.Name="{x:Bind app:L.Tr('Back')}"
-                            Click="OnBackClick"
-                            ToolTipService.ToolTip="{x:Bind app:L.Tr('Back')}"
-                            Visibility="{x:Bind CanGoBack, Mode=OneWay}">
-                            <FontIcon
-                                FontSize="14"
-                                Glyph="&#xE72B;"
-                                MirroredWhenRightToLeft="True" />
-                        </Button>
-                        <TextBlock
-                            x:Name="PageTitleText"
-                            Grid.Column="1"
-                            VerticalAlignment="Center"
-                            AutomationProperties.HeadingLevel="Level1"
-                            MaxLines="1"
-                            Style="{StaticResource SubtitleTextBlockStyle}"
-                            TextTrimming="CharacterEllipsis"
-                            TextWrapping="NoWrap" />
-                        <ContentPresenter
-                            x:Name="ActionsHost"
-                            Grid.Column="2"
-                            Margin="8,0,0,0"
-                            VerticalAlignment="Center" />
-                    </Grid>
-
-                    <Grid Grid.Row="2">
-                        <home:ComputersView
-                            x:Name="ComputersPage"
-                            EditRequested="OnEditRequested"
-                            NewConnectionRequested="OnNewConnectionRequested"
-                            Visibility="{x:Bind IsConnectionsSelected, Mode=OneWay}" />
-                        <ContentPresenter
-                            x:Name="SettingsHost"
-                            HorizontalContentAlignment="Stretch"
-                            VerticalContentAlignment="Stretch"
-                            Visibility="{x:Bind IsSettingsSelected, Mode=OneWay}" />
-                    </Grid>
+                    <TextBlock
+                        x:Name="PageTitleText"
+                        VerticalAlignment="Center"
+                        AutomationProperties.HeadingLevel="Level1"
+                        MaxLines="1"
+                        Style="{StaticResource TitleTextBlockStyle}"
+                        TextTrimming="CharacterEllipsis"
+                        TextWrapping="NoWrap" />
+                    <ContentPresenter
+                        x:Name="ActionsHost"
+                        Grid.Column="1"
+                        Margin="12,0,0,0"
+                        VerticalAlignment="Center" />
                 </Grid>
-            </Border>
-        </NavigationView>
 
-        <Border
-            x:Name="TitleBarDragRegion"
-            Height="32"
-            VerticalAlignment="Top"
-            Background="Transparent" />
+                <Grid Grid.Row="1">
+                    <home:ComputersView
+                        x:Name="ComputersPage"
+                        EditRequested="OnEditRequested"
+                        NewConnectionRequested="OnNewConnectionRequested"
+                        Visibility="{x:Bind IsConnectionsSelected, Mode=OneWay}" />
+                    <ContentPresenter
+                        x:Name="SettingsHost"
+                        HorizontalContentAlignment="Stretch"
+                        VerticalContentAlignment="Stretch"
+                        Visibility="{x:Bind IsSettingsSelected, Mode=OneWay}" />
+                </Grid>
+            </Grid>
+        </NavigationView>
     </Grid>
 </Window>

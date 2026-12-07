@@ -34,8 +34,12 @@ public partial class ScreenSharingApp : Application
         _ = Task.Run(AppDirectory.CleanTemporaryTransfers);
         JumpListManager.Start();
 
-        EnsureMainWindow().Activate();
-        HandleActivation(_initialActivation, bringToFront: false);
+        var mainWindow = EnsureMainWindow();
+        mainWindow.Activate();
+        if (_initialActivation is not null)
+        {
+            mainWindow.RunWhenLoaded(() => HandleActivation(_initialActivation, bringToFront: false));
+        }
 
         UpdateManager.Shared.CheckOnLaunch();
     }

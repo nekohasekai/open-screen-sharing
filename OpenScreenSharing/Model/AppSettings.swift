@@ -55,10 +55,6 @@ final class AppSettings {
         didSet { store.set(usesTabBar, for: Key.usesTabBar) }
     }
 
-    var floatingToolbarAnchor: FloatingToolbarAnchor {
-        didSet { store.set(floatingToolbarAnchor, for: Key.floatingToolbarAnchor) }
-    }
-
     static var offersFullScreen: Bool {
         switch UIDevice.current.userInterfaceIdiom {
         case .phone:
@@ -77,6 +73,10 @@ final class AppSettings {
         shared.hasCameraHousing
     }
     #endif
+
+    var floatingToolbarAnchor: FloatingToolbarAnchor {
+        didSet { store.set(floatingToolbarAnchor, for: Key.floatingToolbarAnchor) }
+    }
 
     var computerLayout: ComputerLayout {
         didSet { store.set(computerLayout, for: Key.computerLayout) }
@@ -100,10 +100,10 @@ final class AppSettings {
         pinchZooms = store.value(Bool.self, for: Key.pinchZooms) ?? (UIDevice.current.userInterfaceIdiom == .phone)
         followsDeviceOrientation = store.value(Bool.self, for: Key.followsDeviceOrientation) ?? false
         usesTabBar = store.value(Bool.self, for: Key.usesTabBar) ?? false
-        floatingToolbarAnchor = store.value(FloatingToolbarAnchor.self, for: Key.floatingToolbarAnchor) ?? FloatingToolbarAnchor()
         #else
         hasCameraHousing = FullScreenCameraHousing.isAvailable
         #endif
+        floatingToolbarAnchor = store.value(FloatingToolbarAnchor.self, for: Key.floatingToolbarAnchor) ?? FloatingToolbarAnchor()
         computerLayout = store.value(ComputerLayout.self, for: Key.computerLayout) ?? .grid
         computerOrder = store.value([UUID].self, for: Key.computerOrder) ?? []
         seenTutorials = store.value(Set<SessionTutorial>.self, for: Key.seenTutorials) ?? []
