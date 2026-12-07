@@ -6,12 +6,12 @@ import (
 	"net/netip"
 	"os"
 	"sync"
-	"syscall"
 	"time"
 
 	"github.com/sagernet/sing/common/buf"
 	"github.com/sagernet/sing/common/bufio"
 	E "github.com/sagernet/sing/common/exceptions"
+	M "github.com/sagernet/sing/common/metadata"
 	N "github.com/sagernet/sing/common/network"
 )
 
@@ -214,11 +214,11 @@ func (s *Stream) openLeg(port uint16, sendKey []byte, receiveKey []byte, localSS
 		return nil, E.Cause(err, "media: open UDP port ", port)
 	}
 	reader, created := bufio.CreateConnectedPacketBatchReadWaiter(bufio.NewUnbindPacketConn(conn))
-	if !created {
-		_ = conn.Close()
-		return nil, E.New("media: batched UDP reads are unsupported on this platform")
+	if created {
+		reader.InitializeReadWaiter(N.ReadWaitOptions{MTU: maxDatagram, BatchSize: batch})
+	} else {
+		reader = &packetReader{conn: conn}
 	}
-	reader.InitializeReadWaiter(N.ReadWaitOptions{MTU: maxDatagram, BatchSize: batch})
 	return &leg{
 		conn:        conn,
 		reader:      reader,
@@ -229,6 +229,29 @@ func (s *Stream) openLeg(port uint16, sendKey []byte, receiveKey []byte, localSS
 		sources:     make(map[uint32]*receptionStats),
 		lastHeardAt: time.Now(),
 	}, nil
+}
+
+// sing's Windows syscall read waiters keep their readiness flag after a timed-out
+// zero-byte peek, so the next wait calls a blocking recv that ignores the read
+// deadline and holds the socket open against Close.
+type packetReader struct {
+	conn    *net.UDPConn
+	buffers [1]*buf.Buffer
+}
+
+func (r *packetReader) InitializeReadWaiter(N.ReadWaitOptions) bool {
+	return false
+}
+
+func (r *packetReader) WaitReadConnectedPackets() ([]*buf.Buffer, M.Socksaddr, error) {
+	buffer := buf.NewSize(maxDatagram)
+	_, err := buffer.ReadOnceFrom(r.conn)
+	if err != nil {
+		buffer.Release()
+		return nil, M.Socksaddr{}, err
+	}
+	r.buffers[0] = buffer
+	return r.buffers[:], M.Socksaddr{}, nil
 }
 
 func (l *leg) source(ssrc uint32) *receptionStats {
@@ -252,7 +275,7 @@ func (s *Stream) send(target *leg, packet []byte) {
 }
 
 func (s *Stream) refused(target *leg, err error) bool {
-	if !errors.Is(err, syscall.ECONNREFUSED) {
+	if !errors.Is(err, errPortUnreachable) {
 		return false
 	}
 	s.access.Lock()

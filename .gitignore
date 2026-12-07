@@ -13,4 +13,6 @@ AGENTS.md
 /local.properties
 /OpenScreenSharingAndroid/build/
 /OpenScreenSharingAndroid/libs/
+/OpenScreenSharingWindows/bin/
+/OpenScreenSharingWindows/obj/
 /service-account-credentials.json

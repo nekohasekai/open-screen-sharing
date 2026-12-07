@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="Io.Nekohasekai.ScreenSharing.SessionUI.SessionWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:app="using:Io.Nekohasekai.ScreenSharing.App"
+    xmlns:local="using:Io.Nekohasekai.ScreenSharing.SessionUI">
+
+    <Window.SystemBackdrop>
+        <MicaBackdrop />
+    </Window.SystemBackdrop>
+
+    <Grid x:Name="RootGrid"
+          RequestedTheme="{x:Bind local:SessionWindow.ThemeFor(Controller.Picture), Mode=OneWay}">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid x:Name="Stage" Grid.Row="1" Background="Black">
+            <local:RemoteScreenControl x:Name="Screen" />
+            <local:SessionStatusOverlay x:Name="StatusOverlay" />
+            <local:DebugInfoOverlay x:Name="DebugOverlay" />
+            <local:FullScreenConnectionBar x:Name="ConnectionBar" />
+        </Grid>
+
+        <Grid x:Name="HeaderBar"
+              Grid.Row="0"
+              Height="48"
+              VerticalAlignment="Top"
+              Background="Transparent">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="LeftInsetColumn" Width="0" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition x:Name="RightInsetColumn" Width="0" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Grid.Column="1"
+                        Margin="16,0"
+                        VerticalAlignment="Center"
+                        IsHitTestVisible="False">
+                <TextBlock Text="{x:Bind Controller.Title}"
+                           Style="{StaticResource BodyStrongTextBlockStyle}"
+                           MaxLines="1"
+                           TextWrapping="NoWrap"
+                           TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{x:Bind app:L.Tr('Observing')}"
+                           Visibility="{x:Bind local:SessionWindow.ObservingVisibility(Controller.Mode), Mode=OneWay}"
+                           Style="{StaticResource CaptionTextBlockStyle}"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           MaxLines="1"
+                           TextWrapping="NoWrap"
+                           TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+
+            <local:SessionCommandBar x:Name="CommandBar"
+                                     Grid.Column="2"
+                                     Margin="0,0,8,0" />
+        </Grid>
+    </Grid>
+</Window>

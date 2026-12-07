@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Io.Nekohasekai.ScreenSharing.SessionUI.SessionStatusOverlay"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:app="using:Io.Nekohasekai.ScreenSharing.App"
+    xmlns:local="using:Io.Nekohasekai.ScreenSharing.SessionUI"
+    IsTabStop="False">
+
+    <Grid>
+        <Grid x:Name="ProgressOverlay"
+              RequestedTheme="Dark"
+              Visibility="{x:Bind app:XamlBind.VisibleIfText(ProgressTitleText.Text), Mode=OneWay}">
+            <Rectangle Fill="Black" Opacity="0.55" IsHitTestVisible="False" />
+            <StackPanel Spacing="24"
+                        Padding="16"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center">
+                <StackPanel Spacing="8">
+                    <ProgressRing IsActive="{x:Bind local:SessionStatusOverlay.IsProgressing(Controller.Phase, Controller.Picture, Controller.HasPicture), Mode=OneWay}"
+                                  Width="32"
+                                  Height="32" />
+                    <TextBlock x:Name="ProgressTitleText"
+                               Text="{x:Bind local:SessionStatusOverlay.ProgressTitle(Controller.Phase, Controller.Picture, Controller.HasPicture), Mode=OneWay}"
+                               Style="{StaticResource BodyTextBlockStyle}"
+                               Foreground="White"
+                               TextAlignment="Center"
+                               HorizontalAlignment="Center"
+                               AutomationProperties.LiveSetting="Assertive" />
+                </StackPanel>
+                <Button Content="{x:Bind app:L.Tr('Cancel')}"
+                        Visibility="{x:Bind local:SessionStatusOverlay.CancelVisibility(Controller.Phase), Mode=OneWay}"
+                        Click="OnCancelClick"
+                        HorizontalAlignment="Center" />
+            </StackPanel>
+        </Grid>
+
+        <Border Visibility="{x:Bind local:SessionStatusOverlay.DropVisibility(Controller.CurrentDropTarget), Mode=OneWay}"
+                IsHitTestVisible="False"
+                BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
+                BorderThickness="4"
+                CornerRadius="8">
+            <Border Background="{ThemeResource AcrylicInAppFillColorDefaultBrush}"
+                    BorderBrush="{ThemeResource SurfaceStrokeColorFlyoutBrush}"
+                    BorderThickness="1"
+                    CornerRadius="24"
+                    Padding="20,14"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                    <FontIcon Glyph="&#xE898;" FontSize="18" />
+                    <TextBlock Text="{x:Bind app:L.Tr('Send to Desktop')}"
+                               Style="{StaticResource BodyStrongTextBlockStyle}"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+            </Border>
+        </Border>
+
+        <Border x:Name="PointerLockHint"
+                Visibility="Collapsed"
+                IsHitTestVisible="False"
+                Background="{ThemeResource AcrylicInAppFillColorDefaultBrush}"
+                BorderBrush="{ThemeResource SurfaceStrokeColorFlyoutBrush}"
+                BorderThickness="1"
+                CornerRadius="16"
+                Padding="14,8"
+                Margin="0,12,0,0"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Top">
+            <TextBlock x:Name="PointerLockHintText" Style="{StaticResource BodyTextBlockStyle}" />
+        </Border>
+    </Grid>
+</UserControl>

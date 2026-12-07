@@ -1,0 +1,25 @@
+--- a/libavcodec/hevc/hevcdec.c
++++ b/libavcodec/hevc/hevcdec.c
+@@ -3302,7 +3302,7 @@
+     s->cur_frame->f->pict_type = 3 - s->sh.slice_type;
+ 
+     ret = ff_hevc_output_frames(s, s->layers_active_decode, s->layers_active_output,
+-                                sps->temporal_layer[sps->max_sub_layers - 1].num_reorder_pics,
++                                (s->avctx->flags & AV_CODEC_FLAG_LOW_DELAY) ? 0 : sps->temporal_layer[sps->max_sub_layers - 1].num_reorder_pics,
+                                 sps->temporal_layer[sps->max_sub_layers - 1].max_dec_pic_buffering, 0);
+     if (ret < 0)
+         goto fail;
+--- a/libavcodec/h264_slice.c
++++ b/libavcodec/h264_slice.c
+@@ -1293,8 +1293,9 @@
+     cur->mmco_reset = h->mmco_reset;
+     h->mmco_reset = 0;
+ 
+-    if (sps->bitstream_restriction_flag ||
+-        h->avctx->strict_std_compliance >= FF_COMPLIANCE_STRICT) {
++    if (!(h->avctx->flags & AV_CODEC_FLAG_LOW_DELAY) &&
++        (sps->bitstream_restriction_flag ||
++         h->avctx->strict_std_compliance >= FF_COMPLIANCE_STRICT)) {
+         h->avctx->has_b_frames = FFMAX(h->avctx->has_b_frames, sps->num_reorder_frames);
+     }
+ 

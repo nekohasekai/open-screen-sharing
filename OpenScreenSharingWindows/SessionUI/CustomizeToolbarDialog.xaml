@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ContentDialog
+    x:Class="Io.Nekohasekai.ScreenSharing.SessionUI.CustomizeToolbarDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:app="using:Io.Nekohasekai.ScreenSharing.App"
+    xmlns:local="using:Io.Nekohasekai.ScreenSharing.SessionUI"
+    Title="{x:Bind app:L.Tr('Customize Toolbar')}"
+    CloseButtonText="{x:Bind app:L.Tr('Close')}"
+    DefaultButton="Close">
+
+    <ContentDialog.Resources>
+        <Style x:Key="ToolbarRowItemStyle" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+            <Setter Property="MinHeight" Value="44" />
+            <Setter Property="Padding" Value="12,0" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        </Style>
+
+        <Style x:Key="ToolbarRowListStyle" TargetType="ListView">
+            <Setter Property="Padding" Value="0,4" />
+            <Setter Property="SelectionMode" Value="None" />
+            <Setter Property="ItemContainerStyle" Value="{StaticResource ToolbarRowItemStyle}" />
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+            <Setter Property="ScrollViewer.HorizontalScrollMode" Value="Disabled" />
+            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled" />
+            <Setter Property="ScrollViewer.VerticalScrollMode" Value="Disabled" />
+        </Style>
+
+        <DataTemplate x:Key="ShownRowTemplate" x:DataType="local:ToolbarCommandRow">
+            <Grid ColumnSpacing="12"
+                  Background="Transparent"
+                  AutomationProperties.Name="{x:Bind Title}"
+                  AutomationProperties.HelpText="{x:Bind AvailabilityDescription, Mode=OneWay}"
+                  AutomationProperties.ItemStatus="{x:Bind AvailabilityDescription, Mode=OneWay}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="20" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Button Style="{StaticResource SettingsIconButtonStyle}"
+                        Width="20"
+                        Height="20"
+                        Padding="0"
+                        IsTabStop="True"
+                        Click="{x:Bind Remove}"
+                        AutomationProperties.Name="{x:Bind app:L.Tr('Remove from Toolbar')}">
+                    <Grid Width="18" Height="18">
+                        <Ellipse Fill="{ThemeResource SystemFillColorCriticalBrush}" />
+                        <FontIcon Glyph="&#xE738;" FontSize="10" Foreground="White" />
+                    </Grid>
+                </Button>
+                <FontIcon Grid.Column="1"
+                          Glyph="{x:Bind Glyph}"
+                          FontSize="16"
+                          VerticalAlignment="Center"
+                          Opacity="{x:Bind ContentOpacity, Mode=OneWay}"
+                          AutomationProperties.AccessibilityView="Raw" />
+                <TextBlock Grid.Column="2"
+                           Text="{x:Bind Title}"
+                           Opacity="{x:Bind ContentOpacity, Mode=OneWay}"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="3"
+                           Text="{x:Bind app:L.Tr('In More')}"
+                           Visibility="{x:Bind InMoreVisibility, Mode=OneWay}"
+                           Style="{StaticResource CaptionTextBlockStyle}"
+                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                           VerticalAlignment="Center" />
+                <FontIcon Grid.Column="4"
+                          Glyph="&#xE76F;"
+                          FontSize="14"
+                          VerticalAlignment="Center"
+                          Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                          AutomationProperties.AccessibilityView="Raw" />
+            </Grid>
+        </DataTemplate>
+
+        <DataTemplate x:Key="OtherRowTemplate" x:DataType="local:ToolbarCommandRow">
+            <Grid ColumnSpacing="12"
+                  AutomationProperties.Name="{x:Bind AddTitle}"
+                  AutomationProperties.HelpText="{x:Bind AvailabilityDescription, Mode=OneWay}"
+                  AutomationProperties.ItemStatus="{x:Bind AvailabilityDescription, Mode=OneWay}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="20" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid Width="18"
+                      Height="18"
+                      VerticalAlignment="Center"
+                      AutomationProperties.AccessibilityView="Raw">
+                    <Ellipse Fill="{ThemeResource SystemFillColorSuccessBrush}" />
+                    <FontIcon Glyph="&#xE710;" FontSize="10" Foreground="White" />
+                </Grid>
+                <FontIcon Grid.Column="1"
+                          Glyph="{x:Bind Glyph}"
+                          FontSize="16"
+                          VerticalAlignment="Center"
+                          Opacity="{x:Bind ContentOpacity, Mode=OneWay}"
+                          AutomationProperties.AccessibilityView="Raw" />
+                <TextBlock Grid.Column="2"
+                           Text="{x:Bind Title}"
+                           Opacity="{x:Bind ContentOpacity, Mode=OneWay}"
+                           VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
+            </Grid>
+        </DataTemplate>
+    </ContentDialog.Resources>
+
+    <ScrollViewer x:Name="ContentScroll"
+                  Margin="0,0,-12,0"
+                  Padding="0,0,12,0"
+                  HorizontalScrollMode="Disabled"
+                  VerticalScrollBarVisibility="Auto">
+        <StackPanel x:Name="ContentPanel" Width="420">
+            <Border x:Name="ShownCard" Style="{StaticResource SettingsGroupBorderStyle}">
+                <ListView x:Name="ShownList"
+                          Style="{StaticResource ToolbarRowListStyle}"
+                          ItemsSource="{x:Bind Shown}"
+                          ItemTemplate="{StaticResource ShownRowTemplate}"
+                          CanDragItems="True"
+                          CanReorderItems="True"
+                          AllowDrop="True"
+                          DragItemsStarting="OnShownDragStarting"
+                          DragItemsCompleted="OnShownDragCompleted" />
+            </Border>
+
+            <ItemsControl ItemsSource="{x:Bind Categories}" IsTabStop="False">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="local:ToolbarCategoryGroup">
+                        <StackPanel>
+                            <TextBlock Text="{x:Bind Title}" Style="{StaticResource SettingsSectionHeaderTextStyle}" />
+                            <Border Style="{StaticResource SettingsGroupBorderStyle}">
+                                <ListView Style="{StaticResource ToolbarRowListStyle}"
+                                          ItemsSource="{x:Bind Rows}"
+                                          ItemTemplate="{StaticResource OtherRowTemplate}"
+                                          IsItemClickEnabled="True"
+                                          ItemClick="OnOtherRowClick" />
+                            </Border>
+                        </StackPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+
+            <Border Margin="0,24,0,0" Style="{StaticResource SettingsGroupBorderStyle}">
+                <ListView Style="{StaticResource ToolbarRowListStyle}"
+                          IsItemClickEnabled="True"
+                          IsEnabled="{x:Bind Layout.IsCustomized, Mode=OneWay}"
+                          ItemClick="OnResetClick">
+                    <ListViewItem Style="{StaticResource ToolbarRowItemStyle}">
+                        <TextBlock Text="{x:Bind app:L.Tr('Reset to Default')}"
+                                   Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                   VerticalAlignment="Center" />
+                    </ListViewItem>
+                </ListView>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</ContentDialog>

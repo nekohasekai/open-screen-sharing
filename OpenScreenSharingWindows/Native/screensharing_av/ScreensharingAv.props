@@ -1,0 +1,19 @@
+<Project>
+  <Target Name="_ScreensharingAvNative" BeforeTargets="AssignTargetPaths;GetCopyToOutputDirectoryItems">
+    <PropertyGroup>
+      <_ScreensharingAvRid Condition="'$(RuntimeIdentifier)' != '' and $(RuntimeIdentifier.Contains('arm64'))">win-arm64</_ScreensharingAvRid>
+      <_ScreensharingAvRid Condition="'$(_ScreensharingAvRid)' == '' and '$(RuntimeIdentifier)' != '' and ($(RuntimeIdentifier.Contains('x64')) or $(RuntimeIdentifier.Contains('amd64')))">win-x64</_ScreensharingAvRid>
+      <_ScreensharingAvRid Condition="'$(_ScreensharingAvRid)' == '' and '$(PlatformTarget)' == 'ARM64'">win-arm64</_ScreensharingAvRid>
+      <_ScreensharingAvRid Condition="'$(_ScreensharingAvRid)' == '' and '$(PlatformTarget)' == 'x64'">win-x64</_ScreensharingAvRid>
+      <_ScreensharingAvRid Condition="'$(_ScreensharingAvRid)' == '' and '$(Platform)' == 'ARM64'">win-arm64</_ScreensharingAvRid>
+      <_ScreensharingAvRid Condition="'$(_ScreensharingAvRid)' == '' and '$(Platform)' == 'x64'">win-x64</_ScreensharingAvRid>
+      <_ScreensharingAvRid Condition="'$(_ScreensharingAvRid)' == '' and (('$(NETCoreSdkRuntimeIdentifier)' != '' and $(NETCoreSdkRuntimeIdentifier.Contains('arm64'))) or '$(PROCESSOR_ARCHITECTURE)' == 'ARM64')">win-arm64</_ScreensharingAvRid>
+      <_ScreensharingAvRid Condition="'$(_ScreensharingAvRid)' == ''">win-x64</_ScreensharingAvRid>
+      <_ScreensharingAvDll>$(MSBuildThisFileDirectory)runtimes\$(_ScreensharingAvRid)\native\screensharing_av.dll</_ScreensharingAvDll>
+    </PropertyGroup>
+    <Error Condition="!Exists('$(_ScreensharingAvDll)')" Text="$(_ScreensharingAvDll) does not exist; build screensharing_av for $(_ScreensharingAvRid)." />
+    <ItemGroup>
+      <ContentWithTargetPath Include="$(_ScreensharingAvDll)" TargetPath="screensharing_av.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+</Project>

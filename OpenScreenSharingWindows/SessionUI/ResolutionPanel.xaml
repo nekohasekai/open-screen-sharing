@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Io.Nekohasekai.ScreenSharing.SessionUI.ResolutionPanel"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:app="using:Io.Nekohasekai.ScreenSharing.App">
+
+    <StackPanel Width="320" Spacing="10">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock Text="{x:Bind app:L.Tr('Resolution')}" FontWeight="SemiBold" />
+            <TextBlock x:Name="ValueLabel"
+                       Grid.Column="1"
+                       HorizontalAlignment="Right"
+                       Typography.NumeralAlignment="Tabular"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        </Grid>
+        <Slider x:Name="ScaleSlider"
+                TickPlacement="Inline"
+                ValueChanged="OnValueChanged" />
+        <TextBlock Text="{x:Bind app:L.Tr('Raising the resolution by scaling reduces sharpness and increases bandwidth use and picture latency.')}"
+                   Style="{StaticResource CaptionTextBlockStyle}"
+                   Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                   TextWrapping="Wrap" />
+    </StackPanel>
+</UserControl>

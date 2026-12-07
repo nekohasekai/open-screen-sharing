@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ContentDialog
+    x:Class="Io.Nekohasekai.ScreenSharing.Settings.QuickInputEditorDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:app="using:Io.Nekohasekai.ScreenSharing.App"
+    xmlns:local="using:Io.Nekohasekai.ScreenSharing.Settings"
+    PrimaryButtonText="{x:Bind app:L.Tr('Done')}"
+    CloseButtonText="{x:Bind app:L.Tr('Cancel')}"
+    DefaultButton="Primary"
+    Opened="OnOpened"
+    Closing="OnClosing">
+
+    <ContentDialog.Resources>
+        <x:Double x:Key="ContentDialogMaxWidth">640</x:Double>
+    </ContentDialog.Resources>
+
+    <ScrollViewer x:Name="ContentScroll"
+                  HorizontalScrollBarVisibility="Disabled"
+                  VerticalScrollBarVisibility="Auto">
+        <StackPanel x:Name="ContentRoot">
+            <TextBox x:Name="NameBox"
+                     AutomationProperties.Name="{x:Bind app:L.Tr('Name')}"
+                     PlaceholderText="{x:Bind app:L.Tr('Name')}"
+                     TextChanged="OnNameChanged" />
+            <TextBlock Style="{StaticResource SettingsSectionHeaderTextStyle}" Text="{x:Bind app:L.Tr('Sends')}" />
+            <local:InputStepsEditor x:Name="StepsEditor" />
+            <TextBlock Style="{StaticResource SettingsSectionFooterTextStyle}"
+                       Text="{x:Bind app:L.Tr('Configured Apple keys and PC keys take effect when connected to an Apple or PC device, respectively.')}" />
+        </StackPanel>
+    </ScrollViewer>
+</ContentDialog>

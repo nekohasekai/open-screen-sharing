@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<local:SheetPage
+    x:Class="Io.Nekohasekai.ScreenSharing.Home.SetupSignInPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Io.Nekohasekai.ScreenSharing.Home"
+    NavigationCacheMode="Required">
+
+    <ScrollViewer Padding="0,0,12,0" VerticalScrollBarVisibility="Auto">
+        <local:SignInForm
+            x:Name="Form"
+            Margin="0,0,0,12"
+            AsksForUsername="{x:Bind AsksForUsername, Mode=OneWay}"
+            Hint="{x:Bind Hint, Mode=OneWay}"
+            IsSigningIn="{x:Bind IsRunning, Mode=OneWay}"
+            Password="{x:Bind Password, Mode=TwoWay}"
+            Problem="{x:Bind Problem, Mode=OneWay}"
+            SavedAccounts="{x:Bind SavedAccounts, Mode=OneWay}"
+            Username="{x:Bind Username, Mode=TwoWay}" />
+    </ScrollViewer>
+</local:SheetPage>

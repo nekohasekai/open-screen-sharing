@@ -1,17 +1,15 @@
 package main
 
 import (
-	"encoding/json"
 	"encoding/xml"
 	"io"
 	"log"
-	"maps"
 	"os"
 	"path/filepath"
-	"regexp"
-	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/nekohasekai/open-screen-sharing/cmd/internal/xcstrings"
 )
 
 const (
@@ -30,76 +28,30 @@ var catalogKeys = map[string]string{
 	"model_edit_menu": "Edit Menu",
 }
 
-var specifierPattern = regexp.MustCompile(`%(?:(\d+)\$)?(?:\.\d+)?(@|lld|ld|d|f|s)`)
-
-type catalog struct {
-	SourceLanguage string                  `json:"sourceLanguage"`
-	Strings        map[string]catalogEntry `json:"strings"`
-}
-
-type catalogEntry struct {
-	Localizations map[string]struct {
-		StringUnit struct {
-			State string `json:"state"`
-			Value string `json:"value"`
-		} `json:"stringUnit"`
-	} `json:"localizations"`
-}
-
 type baseString struct {
 	name string
 	text string
 }
 
 func main() {
-	translations := make(map[string]map[string]string)
-	canonicalKeys := make(map[string]string)
-	for _, path := range catalogPaths {
-		content, err := os.ReadFile(path)
-		if err != nil {
-			log.Fatal(err)
-		}
-		var loaded catalog
-		err = json.Unmarshal(content, &loaded)
-		if err != nil {
-			log.Fatal(path, ": ", err)
-		}
-		for _, key := range slices.Sorted(maps.Keys(loaded.Strings)) {
-			entry := loaded.Strings[key]
-			source := key
-			if english, found := entry.Localizations[loaded.SourceLanguage]; found && english.StringUnit.Value != "" {
-				source = english.StringUnit.Value
-			}
-			canonical := canonicalize(source)
-			if _, found := canonicalKeys[canonical]; !found || source == key {
-				canonicalKeys[canonical] = key
-			}
-			for language, localization := range entry.Localizations {
-				if language == loaded.SourceLanguage || localization.StringUnit.State != "translated" {
-					continue
-				}
-				if translations[language] == nil {
-					translations[language] = make(map[string]string)
-				}
-				translations[language][key] = localization.StringUnit.Value
-			}
-		}
+	catalog, err := xcstrings.Load(catalogPaths...)
+	if err != nil {
+		log.Fatal(err)
 	}
-
 	base := loadBaseStrings()
-	for _, language := range slices.Sorted(maps.Keys(translations)) {
+	for _, language := range catalog.Languages {
 		var output strings.Builder
 		output.WriteString("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<resources>\n")
 		count := 0
 		for _, item := range base {
 			key, found := catalogKeys[item.name]
 			if !found {
-				key, found = canonicalKeys[canonicalize(item.text)]
+				key, found = catalog.Find(item.text)
 				if !found {
 					continue
 				}
 			}
-			translated, found := translations[language][key]
+			translated, found := catalog.Translation(key, language)
 			if !found {
 				continue
 			}
@@ -112,7 +64,7 @@ func main() {
 		}
 		output.WriteString("</resources>\n")
 		directory := filepath.Join(resourcesPath, "values-"+qualifier(language))
-		err := os.MkdirAll(directory, 0o755)
+		err = os.MkdirAll(directory, 0o755)
 		if err != nil {
 			log.Fatal(err)
 		}
@@ -167,46 +119,19 @@ func loadBaseStrings() []baseString {
 	return loaded
 }
 
-func canonicalize(text string) string {
-	next := 0
-	return specifierPattern.ReplaceAllStringFunc(strings.ToLower(text), func(specifier string) string {
-		match := specifierPattern.FindStringSubmatch(specifier)
-		position := match[1]
-		if position == "" {
-			next++
-			position = strconv.Itoa(next)
-		}
-		kind := "s"
-		switch match[2] {
-		case "lld", "ld", "d":
-			kind = "d"
-		case "f":
-			kind = "f"
-		}
-		return "%" + position + "$" + kind
-	})
-}
-
 func androidFormat(text string, positional bool) string {
-	next := 0
-	return specifierPattern.ReplaceAllStringFunc(text, func(specifier string) string {
-		match := specifierPattern.FindStringSubmatch(specifier)
-		position := match[1]
-		if position == "" {
-			next++
-			position = strconv.Itoa(next)
-		}
-		kind := "s"
-		switch match[2] {
+	return xcstrings.ReplaceSpecifiers(text, func(specifier xcstrings.Specifier) string {
+		verb := "s"
+		switch specifier.Verb {
 		case "lld", "ld", "d":
-			kind = "d"
+			verb = "d"
 		case "f":
-			return specifier
+			return specifier.Text
 		}
 		if !positional {
-			return "%" + kind
+			return "%" + verb
 		}
-		return "%" + position + "$" + kind
+		return "%" + strconv.Itoa(specifier.Index+1) + "$" + verb
 	})
 }
 

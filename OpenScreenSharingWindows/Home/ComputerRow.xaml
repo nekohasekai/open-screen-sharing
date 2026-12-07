@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Io.Nekohasekai.ScreenSharing.Home.ComputerRow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:app="using:Io.Nekohasekai.ScreenSharing.App"
+    xmlns:local="using:Io.Nekohasekai.ScreenSharing.Home"
+    AutomationProperties.Name="{x:Bind Title, Mode=OneWay}">
+
+    <Grid ColumnSpacing="14">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <Rectangle
+            Grid.Column="1"
+            Height="1"
+            VerticalAlignment="Top"
+            Fill="{ThemeResource DividerStrokeColorDefaultBrush}"
+            Visibility="{x:Bind app:XamlBind.VisibleIfNot(IsFirst), Mode=OneWay}" />
+
+        <Grid
+            Width="36"
+            Height="36"
+            VerticalAlignment="Center">
+            <Grid AutomationProperties.AccessibilityView="Raw">
+                <FontIcon
+                    FontSize="22"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Glyph="{x:Bind Device.Glyph, Mode=OneWay}"
+                    Opacity="{x:Bind local:ComputerSymbol.Opacity(Availability), Mode=OneWay}"
+                    Visibility="{x:Bind local:ComputerSymbol.NeutralVisibility(Device, Availability), Mode=OneWay}" />
+                <FontIcon
+                    FontSize="22"
+                    Foreground="{x:Bind local:ComputerSymbol.Tint(Device), Mode=OneWay}"
+                    Glyph="{x:Bind Device.Glyph, Mode=OneWay}"
+                    Visibility="{x:Bind local:ComputerSymbol.TintedVisibility(Device, Availability), Mode=OneWay}" />
+            </Grid>
+            <Ellipse
+                Width="12"
+                Height="12"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Bottom"
+                AutomationProperties.Name="{x:Bind app:L.Tr('Available')}"
+                Fill="{ThemeResource SystemFillColorSuccessBrush}"
+                Stroke="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+                StrokeThickness="2"
+                Visibility="{x:Bind local:ComputerSymbol.AvailableVisibility(Availability), Mode=OneWay}" />
+            <Ellipse
+                Width="12"
+                Height="12"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Bottom"
+                AutomationProperties.Name="{x:Bind app:L.Tr('Not Available')}"
+                Fill="{ThemeResource SystemFillColorNeutralBrush}"
+                Stroke="{ThemeResource SolidBackgroundFillColorBaseBrush}"
+                StrokeThickness="2"
+                Visibility="{x:Bind local:ComputerSymbol.UnavailableVisibility(Availability), Mode=OneWay}" />
+        </Grid>
+
+        <StackPanel
+            Grid.Column="1"
+            VerticalAlignment="Center"
+            Spacing="2">
+            <TextBlock
+                MaxLines="1"
+                Style="{StaticResource BodyTextBlockStyle}"
+                Text="{x:Bind Title, Mode=OneWay}"
+                TextTrimming="CharacterEllipsis"
+                TextWrapping="NoWrap" />
+            <TextBlock
+                MaxLines="1"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Style="{StaticResource CaptionTextBlockStyle}"
+                Text="{x:Bind Detail, Mode=OneWay}"
+                TextTrimming="CharacterEllipsis"
+                TextWrapping="NoWrap"
+                Visibility="{x:Bind app:XamlBind.VisibleIfText(Detail), Mode=OneWay}" />
+        </StackPanel>
+    </Grid>
+</UserControl>

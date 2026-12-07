@@ -1,0 +1,183 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Io.Nekohasekai.ScreenSharing.Settings.InputStepsEditor"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:app="using:Io.Nekohasekai.ScreenSharing.App"
+    xmlns:local="using:Io.Nekohasekai.ScreenSharing.Settings">
+
+    <local:SettingsGroup>
+        <ListView AllowDrop="True"
+                  CanDragItems="True"
+                  CanReorderItems="True"
+                  IsTabStop="False"
+                  ItemsSource="{x:Bind Items}"
+                  SelectionMode="None"
+                  Visibility="{x:Bind app:XamlBind.VisibleIfAny(Items.Count), Mode=OneWay}"
+                  ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                  ScrollViewer.HorizontalScrollMode="Disabled"
+                  ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                  ScrollViewer.VerticalScrollMode="Disabled">
+            <ListView.Resources>
+                <SolidColorBrush x:Key="ListViewItemBackgroundPointerOver" Color="Transparent" />
+                <SolidColorBrush x:Key="ListViewItemBackgroundPressed" Color="Transparent" />
+            </ListView.Resources>
+            <ListView.ItemContainerStyle>
+                <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+                    <Setter Property="MinHeight" Value="44" />
+                    <Setter Property="Margin" Value="0" />
+                    <Setter Property="Padding" Value="0" />
+                    <Setter Property="CornerRadius" Value="0" />
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                    <Setter Property="VerticalContentAlignment" Value="Stretch" />
+                </Style>
+            </ListView.ItemContainerStyle>
+            <ListView.ItemTemplate>
+                <DataTemplate x:DataType="local:InputStepItem">
+                    <Grid Background="Transparent">
+                        <Grid.ContextFlyout>
+                            <MenuFlyout>
+                                <MenuFlyoutItem IsEnabled="{x:Bind CanMoveUp, Mode=OneWay}"
+                                                Text="{x:Bind app:L.Tr('Move Up')}"
+                                                Click="{x:Bind MoveUp}">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE74A;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                                <MenuFlyoutItem IsEnabled="{x:Bind CanMoveDown, Mode=OneWay}"
+                                                Text="{x:Bind app:L.Tr('Move Down')}"
+                                                Click="{x:Bind MoveDown}">
+                                    <MenuFlyoutItem.Icon>
+                                        <FontIcon Glyph="&#xE74B;" />
+                                    </MenuFlyoutItem.Icon>
+                                </MenuFlyoutItem>
+                            </MenuFlyout>
+                        </Grid.ContextFlyout>
+
+                        <Border Height="1"
+                                VerticalAlignment="Top"
+                                Background="{ThemeResource DividerStrokeColorDefaultBrush}"
+                                IsHitTestVisible="False"
+                                Visibility="{x:Bind CanMoveUp, Mode=OneWay}" />
+
+                        <Grid Padding="16,6,16,6" ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <Button Margin="-2,0,0,0"
+                                    Padding="2"
+                                    Style="{StaticResource SettingsIconButtonStyle}"
+                                    AutomationProperties.Name="{x:Bind app:L.Tr('Delete')}"
+                                    Click="{x:Bind Delete}">
+                                <Grid Width="18" Height="18">
+                                    <Ellipse Fill="{ThemeResource SystemFillColorCriticalBrush}" />
+                                    <FontIcon FontSize="10"
+                                              Foreground="White"
+                                              Glyph="&#xE738;" />
+                                </Grid>
+                            </Button>
+
+                            <Grid Grid.Column="1"
+                                  VerticalAlignment="Center"
+                                  ColumnSpacing="4"
+                                  Visibility="{x:Bind KeyVisibility}">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <ItemsControl IsTabStop="False"
+                                              ItemsSource="{x:Bind Modifiers}"
+                                              Visibility="{x:Bind ModifiersVisibility, Mode=OneWay}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <StackPanel Orientation="Horizontal" Spacing="4" />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="local:ModifierToggle">
+                                            <ToggleButton MinWidth="36"
+                                                          Padding="8,4,8,5"
+                                                          AutomationProperties.Name="{x:Bind Title}"
+                                                          Content="{x:Bind Label}"
+                                                          IsChecked="{x:Bind IsChecked, Mode=TwoWay}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <ToggleButton Grid.Column="1"
+                                              MinWidth="84"
+                                              Padding="10,4,10,5"
+                                              HorizontalAlignment="Left"
+                                              AutomationProperties.Name="{x:Bind app:L.Tr('Key')}"
+                                              IsChecked="{x:Bind IsRecording, Mode=OneWay}"
+                                              Click="{x:Bind OpenKeyMenu}">
+                                    <Grid ColumnSpacing="8">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{x:Bind KeyText, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Style="{StaticResource SettingsNoneTextStyle}"
+                                                   Text="{x:Bind app:L.Tr('None')}"
+                                                   Visibility="{x:Bind KeyNoneVisibility, Mode=OneWay}" />
+                                        <FontIcon Grid.Column="1"
+                                                  VerticalAlignment="Center"
+                                                  AutomationProperties.AccessibilityView="Raw"
+                                                  FontSize="8"
+                                                  Glyph="&#xE96E;" />
+                                    </Grid>
+                                </ToggleButton>
+                            </Grid>
+
+                            <TextBox Grid.Column="1"
+                                     VerticalAlignment="Center"
+                                     AcceptsReturn="True"
+                                     AutomationProperties.Name="{x:Bind app:L.Tr('Text')}"
+                                     IsSpellCheckEnabled="False"
+                                     PlaceholderText="{x:Bind app:L.Tr('Text')}"
+                                     Text="{x:Bind Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     TextWrapping="Wrap"
+                                     Visibility="{x:Bind TextVisibility}"
+                                     Loaded="{x:Bind OnTextBoxLoaded}" />
+
+                            <FontIcon Grid.Column="2"
+                                      VerticalAlignment="Center"
+                                      AutomationProperties.AccessibilityView="Raw"
+                                      FontSize="14"
+                                      Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                                      Glyph="&#xE76F;" />
+                        </Grid>
+                    </Grid>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+
+        <local:SettingsCard HorizontalContentAlignment="Stretch"
+                            AutomationProperties.Name="{x:Bind app:L.Tr('Add')}"
+                            IsClickEnabled="True">
+            <StackPanel Orientation="Horizontal" Spacing="12">
+                <Grid Width="18"
+                      Height="18"
+                      VerticalAlignment="Center"
+                      AutomationProperties.AccessibilityView="Raw">
+                    <Ellipse Fill="{ThemeResource SystemFillColorSuccessBrush}" />
+                    <FontIcon FontSize="10"
+                              Foreground="White"
+                              Glyph="&#xE710;" />
+                </Grid>
+                <TextBlock VerticalAlignment="Center" Text="{x:Bind app:L.Tr('Add')}" />
+            </StackPanel>
+            <local:SettingsCard.Flyout>
+                <MenuFlyout x:Name="AddMenu" Placement="BottomEdgeAlignedLeft">
+                    <MenuFlyoutItem Text="{x:Bind app:L.Tr('Text')}" Click="OnAddTextClick">
+                        <MenuFlyoutItem.Icon>
+                            <FontIcon Glyph="&#xE8D2;" />
+                        </MenuFlyoutItem.Icon>
+                    </MenuFlyoutItem>
+                </MenuFlyout>
+            </local:SettingsCard.Flyout>
+        </local:SettingsCard>
+    </local:SettingsGroup>
+</UserControl>

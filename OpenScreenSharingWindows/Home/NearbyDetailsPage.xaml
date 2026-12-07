@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<local:SheetPage
+    x:Class="Io.Nekohasekai.ScreenSharing.Home.NearbyDetailsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:app="using:Io.Nekohasekai.ScreenSharing.App"
+    xmlns:local="using:Io.Nekohasekai.ScreenSharing.Home"
+    xmlns:settings="using:Io.Nekohasekai.ScreenSharing.Settings">
+
+    <ScrollViewer Padding="0,0,12,0" VerticalScrollBarVisibility="Auto">
+        <StackPanel Padding="0,0,0,12">
+            <settings:SettingsGroup>
+                <settings:SettingsCard Header="{x:Bind app:L.Tr('Server Address')}">
+                    <Grid>
+                        <TextBlock
+                            MaxWidth="300"
+                            IsTextSelectionEnabled="True"
+                            MaxLines="0"
+                            Style="{StaticResource SettingsValueTextStyle}"
+                            Text="{x:Bind HostName, Mode=OneWay}"
+                            TextAlignment="Right"
+                            TextWrapping="Wrap"
+                            Visibility="{x:Bind app:XamlBind.VisibleIfText(HostName), Mode=OneWay}" />
+                        <local:InlineProgress IsActive="{x:Bind IsLookingUp, Mode=OneWay}" Text="{x:Bind app:L.Tr('Looking Up…')}" />
+                    </Grid>
+                </settings:SettingsCard>
+                <settings:SettingsCard Header="{x:Bind app:L.Tr('Port')}" Visibility="{x:Bind app:XamlBind.VisibleIfText(Port), Mode=OneWay}">
+                    <TextBlock
+                        IsTextSelectionEnabled="True"
+                        Style="{StaticResource SettingsValueTextStyle}"
+                        Text="{x:Bind Port, Mode=OneWay}" />
+                </settings:SettingsCard>
+            </settings:SettingsGroup>
+        </StackPanel>
+    </ScrollViewer>
+</local:SheetPage>

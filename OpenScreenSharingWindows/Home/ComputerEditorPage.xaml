@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<local:SheetPage
+    x:Class="Io.Nekohasekai.ScreenSharing.Home.ComputerEditorPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:app="using:Io.Nekohasekai.ScreenSharing.App"
+    xmlns:local="using:Io.Nekohasekai.ScreenSharing.Home"
+    xmlns:settings="using:Io.Nekohasekai.ScreenSharing.Settings"
+    NavigationCacheMode="Required">
+
+    <ScrollViewer Padding="0,0,12,0" VerticalScrollBarVisibility="Auto">
+        <StackPanel Padding="0,0,0,12">
+            <settings:SettingsGroup>
+                <settings:SettingsCard Header="{x:Bind app:L.Tr('Name')}">
+                    <TextBox
+                        x:Name="NameBox"
+                        AutomationProperties.Name="{x:Bind app:L.Tr('Name')}"
+                        KeyDown="OnNameKeyDown"
+                        Style="{StaticResource SettingsTextBoxStyle}"
+                        Text="{x:Bind ComputerName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                </settings:SettingsCard>
+                <settings:SettingsCard
+                    Click="OnAddressesClick"
+                    Header="{x:Bind app:L.Tr('Addresses &amp; Networks')}"
+                    Style="{StaticResource SettingsNavigationCardStyle}"
+                    Visibility="{x:Bind IsEditing, Mode=OneWay}">
+                    <TextBlock Style="{StaticResource SettingsValueTextStyle}" Text="{x:Bind EndpointsSummary, Mode=OneWay}" />
+                </settings:SettingsCard>
+                <settings:SettingsCard Header="{x:Bind app:L.Tr('Connection Type')}" Visibility="{x:Bind IsEditing, Mode=OneWay}">
+                    <ComboBox
+                        AutomationProperties.Name="{x:Bind app:L.Tr('Connection Type')}"
+                        SelectedIndex="{x:Bind ChoiceIndex, Mode=TwoWay}"
+                        Style="{StaticResource SettingsComboBoxStyle}">
+                        <ComboBoxItem Content="VNC" />
+                        <ComboBoxItem Content="Apple VNC" />
+                        <ComboBoxItem Content="RDP" />
+                    </ComboBox>
+                </settings:SettingsCard>
+            </settings:SettingsGroup>
+            <TextBlock
+                Margin="1,6,0,0"
+                Style="{StaticResource SheetProblemTextStyle}"
+                Text="{x:Bind app:L.Tr('Enter a name.')}"
+                Visibility="{x:Bind IsNameMissing, Mode=OneWay}" />
+
+            <StackPanel Visibility="{x:Bind IsEditing, Mode=OneWay}">
+                <TextBlock Style="{StaticResource SettingsSectionHeaderTextStyle}" Text="{x:Bind app:L.Tr('Authentication')}" />
+                <settings:SettingsGroup>
+                    <settings:SettingsCard Header="{x:Bind app:L.Tr('Enabled')}">
+                        <ToggleSwitch
+                            AutomationProperties.Name="{x:Bind app:L.Tr('Enabled')}"
+                            IsOn="{x:Bind Authenticates, Mode=TwoWay}"
+                            Style="{StaticResource SettingsToggleSwitchStyle}" />
+                    </settings:SettingsCard>
+                    <settings:SettingsCard Header="{x:Bind app:L.Tr('User Name')}" Visibility="{x:Bind Authenticates, Mode=OneWay}">
+                        <TextBox
+                            x:Name="UsernameBox"
+                            AutomationProperties.Name="{x:Bind app:L.Tr('User Name')}"
+                            IsSpellCheckEnabled="False"
+                            IsTextPredictionEnabled="False"
+                            KeyDown="OnUsernameKeyDown"
+                            PlaceholderText="{x:Bind app:L.Tr('Required')}"
+                            Style="{StaticResource SettingsTextBoxStyle}"
+                            Text="{x:Bind Username, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    </settings:SettingsCard>
+                    <settings:SettingsCard Header="{x:Bind app:L.Tr('Password')}" Visibility="{x:Bind Authenticates, Mode=OneWay}">
+                        <PasswordBox
+                            x:Name="PasswordField"
+                            AutomationProperties.Name="{x:Bind app:L.Tr('Password')}"
+                            GotFocus="OnPasswordGotFocus"
+                            LostFocus="OnPasswordLostFocus"
+                            Password="{x:Bind Password, Mode=TwoWay}"
+                            PasswordRevealMode="Hidden"
+                            PlaceholderText="{x:Bind app:L.Tr('Optional')}"
+                            Style="{StaticResource SettingsPasswordBoxStyle}" />
+                    </settings:SettingsCard>
+                </settings:SettingsGroup>
+            </StackPanel>
+
+            <StackPanel Visibility="{x:Bind ShowsConnectionSection, Mode=OneWay}">
+                <TextBlock Style="{StaticResource SettingsSectionHeaderTextStyle}" Text="{x:Bind app:L.Tr('Connection')}" />
+                <settings:SettingsGroup>
+                    <settings:SettingsCard Header="{x:Bind app:L.Tr('Disable UDP')}" Visibility="{x:Bind IsRdp, Mode=OneWay}">
+                        <ToggleSwitch
+                            AutomationProperties.Name="{x:Bind app:L.Tr('Disable UDP')}"
+                            IsOn="{x:Bind DisablesUdp, Mode=TwoWay}"
+                            Style="{StaticResource SettingsToggleSwitchStyle}" />
+                    </settings:SettingsCard>
+                    <settings:SettingsCard Header="{x:Bind app:L.Tr('Keep Alive')}">
+                        <ToggleSwitch
+                            AutomationProperties.Name="{x:Bind app:L.Tr('Keep Alive')}"
+                            IsOn="{x:Bind KeepsAlive, Mode=TwoWay}"
+                            Style="{StaticResource SettingsToggleSwitchStyle}" />
+                    </settings:SettingsCard>
+                </settings:SettingsGroup>
+            </StackPanel>
+
+            <StackPanel Visibility="{x:Bind ShowsControlSection, Mode=OneWay}">
+                <TextBlock Style="{StaticResource SettingsSectionHeaderTextStyle}" Text="{x:Bind app:L.Tr('Control')}" />
+                <settings:SettingsGroup>
+                    <settings:SettingsCard Header="{x:Bind app:L.Tr('Reverse Scroll Direction')}">
+                        <ToggleSwitch
+                            AutomationProperties.Name="{x:Bind app:L.Tr('Reverse Scroll Direction')}"
+                            IsOn="{x:Bind ReversesScrolling, Mode=TwoWay}"
+                            Style="{StaticResource SettingsToggleSwitchStyle}" />
+                    </settings:SettingsCard>
+                </settings:SettingsGroup>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</local:SheetPage>

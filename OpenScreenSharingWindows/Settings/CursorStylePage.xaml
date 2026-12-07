@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="utf-8"?>
+<local:SettingsPage
+    x:Class="Io.Nekohasekai.ScreenSharing.Settings.CursorStylePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:app="using:Io.Nekohasekai.ScreenSharing.App"
+    xmlns:local="using:Io.Nekohasekai.ScreenSharing.Settings">
+
+    <ScrollViewer>
+        <StackPanel Style="{StaticResource SettingsPageContentStyle}">
+            <Border Margin="0,0,0,16"
+                    Padding="16,6,16,6"
+                    Style="{StaticResource SettingsGroupBorderStyle}"
+                    Visibility="{x:Bind app:XamlBind.VisibleIfAny(Previews.Count), Mode=OneWay}">
+                <ItemsRepeater Height="64" ItemsSource="{x:Bind Previews, Mode=OneWay}">
+                    <ItemsRepeater.Layout>
+                        <UniformGridLayout x:Name="PreviewLayout"
+                                           ItemsStretch="Fill"
+                                           MinItemHeight="64"
+                                           MinItemWidth="1" />
+                    </ItemsRepeater.Layout>
+                    <ItemsRepeater.ItemTemplate>
+                        <DataTemplate x:DataType="local:CursorPreviewItem">
+                            <Image Width="{x:Bind Width}"
+                                   Height="{x:Bind Height}"
+                                   Source="{x:Bind Image}"
+                                   Stretch="Uniform" />
+                        </DataTemplate>
+                    </ItemsRepeater.ItemTemplate>
+                </ItemsRepeater>
+            </Border>
+
+            <local:SettingsGroup>
+                <local:SettingsCard Header="{x:Bind app:L.Tr('System Style')}"
+                                    IsClickEnabled="True"
+                                    Click="OnSystemStyleClick">
+                    <FontIcon FontSize="16"
+                              Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                              Glyph="&#xE73E;"
+                              Visibility="{x:Bind SystemCheckVisibility(SelectedStyle), Mode=OneWay}" />
+                </local:SettingsCard>
+                <local:SettingsCard Header="{x:Bind app:L.Tr('Remote Style')}"
+                                    IsClickEnabled="True"
+                                    Click="OnRemoteStyleClick">
+                    <FontIcon FontSize="16"
+                              Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                              Glyph="&#xE73E;"
+                              Visibility="{x:Bind RemoteCheckVisibility(SelectedStyle), Mode=OneWay}" />
+                </local:SettingsCard>
+            </local:SettingsGroup>
+
+            <TextBlock Style="{StaticResource SettingsSectionHeaderTextStyle}" Text="{x:Bind app:L.Tr('Custom')}" />
+            <local:SettingsGroup>
+                <local:SettingsCard Style="{StaticResource SettingsActionCardStyle}"
+                                    Header="{x:Bind app:L.Tr('Import')}"
+                                    Glyph="&#xE8E5;"
+                                    IsBusy="{x:Bind IsImporting, Mode=OneWay}"
+                                    IsEnabled="{x:Bind app:XamlBind.Not(IsImporting), Mode=OneWay}">
+                    <local:SettingsCard.Flyout>
+                        <MenuFlyout Placement="BottomEdgeAlignedLeft">
+                            <MenuFlyoutItem Text="{x:Bind app:L.Tr('Files…')}" Click="OnImportFilesClick">
+                                <MenuFlyoutItem.Icon>
+                                    <FontIcon Glyph="&#xE8A5;" />
+                                </MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem Text="{x:Bind app:L.Tr('Folder…')}" Click="OnImportFolderClick">
+                                <MenuFlyoutItem.Icon>
+                                    <FontIcon Glyph="&#xE8B7;" />
+                                </MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                        </MenuFlyout>
+                    </local:SettingsCard.Flyout>
+                </local:SettingsCard>
+                <local:SettingsGroup Style="{StaticResource SettingsNestedGroupStyle}"
+                                     ItemsSource="{x:Bind Themes}"
+                                     Visibility="{x:Bind app:XamlBind.VisibleIfAny(Themes.Count), Mode=OneWay}">
+                    <local:SettingsGroup.ItemTemplate>
+                        <DataTemplate x:DataType="local:CursorThemeRow">
+                            <local:SettingsCard Header="{x:Bind Theme.Name}"
+                                                IsClickEnabled="True"
+                                                Tag="{x:Bind Theme}"
+                                                Click="OnThemeClick">
+                                <FontIcon FontSize="16"
+                                          Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
+                                          Glyph="&#xE73E;"
+                                          Visibility="{x:Bind IsSelected, Mode=OneWay}" />
+                                <local:SettingsCard.ContextFlyout>
+                                    <MenuFlyout>
+                                        <MenuFlyoutItem Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                                                        Tag="{x:Bind Theme}"
+                                                        Text="{x:Bind app:L.Tr('Delete')}"
+                                                        Click="OnDeleteThemeClick">
+                                            <MenuFlyoutItem.Icon>
+                                                <FontIcon Glyph="&#xE74D;" />
+                                            </MenuFlyoutItem.Icon>
+                                        </MenuFlyoutItem>
+                                    </MenuFlyout>
+                                </local:SettingsCard.ContextFlyout>
+                            </local:SettingsCard>
+                        </DataTemplate>
+                    </local:SettingsGroup.ItemTemplate>
+                </local:SettingsGroup>
+            </local:SettingsGroup>
+        </StackPanel>
+    </ScrollViewer>
+</local:SettingsPage>

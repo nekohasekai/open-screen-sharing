@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<local:SheetPage
+    x:Class="Io.Nekohasekai.ScreenSharing.Home.AddressEditorPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:app="using:Io.Nekohasekai.ScreenSharing.App"
+    xmlns:local="using:Io.Nekohasekai.ScreenSharing.Home"
+    xmlns:settings="using:Io.Nekohasekai.ScreenSharing.Settings">
+
+    <ScrollViewer Padding="0,0,12,0" VerticalScrollBarVisibility="Auto">
+        <StackPanel Padding="0,0,0,12">
+            <settings:SettingsGroup>
+                <settings:SettingsCard Header="{x:Bind app:L.Tr('Server Address')}">
+                    <TextBox
+                        x:Name="AddressBox"
+                        AutomationProperties.Name="{x:Bind app:L.Tr('Server Address')}"
+                        IsSpellCheckEnabled="False"
+                        IsTextPredictionEnabled="False"
+                        PlaceholderText="{x:Bind app:L.Tr('Hostname')}"
+                        Style="{StaticResource SettingsTextBoxStyle}"
+                        Text="{x:Bind AddressText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                </settings:SettingsCard>
+                <settings:SettingsCard Header="{x:Bind app:L.Tr('Network Quality')}" Visibility="{x:Bind UsesHighPerformance, Mode=OneWay}">
+                    <ComboBox
+                        AutomationProperties.Name="{x:Bind app:L.Tr('Network Quality')}"
+                        SelectedIndex="{x:Bind QualityIndex, Mode=TwoWay}"
+                        Style="{StaticResource SettingsComboBoxStyle}">
+                        <ComboBoxItem Content="{x:Bind app:L.Tr('Local Network')}" />
+                        <ComboBoxItem Content="{x:Bind app:L.Tr('Internet')}" />
+                    </ComboBox>
+                </settings:SettingsCard>
+                <settings:SettingsCard Header="{x:Bind app:L.Tr('High Definition')}" Visibility="{x:Bind ShowsHighDefinition, Mode=OneWay}">
+                    <ToggleSwitch
+                        AutomationProperties.Name="{x:Bind app:L.Tr('High Definition')}"
+                        IsOn="{x:Bind HighDefinition, Mode=TwoWay}"
+                        Style="{StaticResource SettingsToggleSwitchStyle}" />
+                </settings:SettingsCard>
+                <StackPanel
+                    Padding="16,10,16,6"
+                    Spacing="2"
+                    Visibility="{x:Bind ShowsBandwidth, Mode=OneWay}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="{x:Bind app:L.Tr('Network Bandwidth')}" />
+                        <TextBlock
+                            Grid.Column="1"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Style="{StaticResource BodyTextBlockStyle}"
+                            Text="{x:Bind BandwidthText, Mode=OneWay}"
+                            Typography.NumeralAlignment="Tabular" />
+                    </Grid>
+                    <Grid ColumnSpacing="12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock
+                            VerticalAlignment="Center"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Text="{x:Bind MinimumBandwidthText}"
+                            Typography.NumeralAlignment="Tabular" />
+                        <Slider
+                            x:Name="BandwidthSlider"
+                            Grid.Column="1"
+                            AutomationProperties.Name="{x:Bind app:L.Tr('Network Bandwidth')}"
+                            IsThumbToolTipEnabled="False"
+                            StepFrequency="1"
+                            Value="{x:Bind Bandwidth, Mode=TwoWay}" />
+                        <TextBlock
+                            Grid.Column="2"
+                            VerticalAlignment="Center"
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Text="{x:Bind MaximumBandwidthText}"
+                            Typography.NumeralAlignment="Tabular" />
+                    </Grid>
+                </StackPanel>
+            </settings:SettingsGroup>
+            <TextBlock
+                Margin="1,6,0,0"
+                Style="{StaticResource SheetProblemTextStyle}"
+                Text="{x:Bind app:L.Tr('Enter a valid server address.')}"
+                Visibility="{x:Bind IsInvalid, Mode=OneWay}" />
+
+            <settings:SettingsGroup Margin="0,24,0,0" Visibility="{x:Bind CanDelete, Mode=OneWay}">
+                <settings:SettingsCard
+                    Click="OnDeleteClick"
+                    Header="{x:Bind app:L.Tr('Delete Address')}"
+                    Style="{StaticResource SettingsDestructiveCardStyle}" />
+            </settings:SettingsGroup>
+        </StackPanel>
+    </ScrollViewer>
+</local:SheetPage>

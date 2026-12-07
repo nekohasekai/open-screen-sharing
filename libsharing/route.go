@@ -121,12 +121,6 @@ func (r *ProbeRequest) ResolveRoute(remoteProtocol int32, targets string, truste
 		go func(entry candidate) {
 			var probe *ServerProbe
 			if remoteProtocol == ProtocolRDP {
-				if r.CheckOwnScreen {
-					if err := checkOwnScreen(ctx, entry.host, entry.port); err != nil {
-						results <- outcome{index: entry.index, probe: failedProbe(entry.port, err)}
-						return
-					}
-				}
 				probe = r.probeRDP(ctx, entry.host, entry.port, false)
 			} else {
 				probe = r.probeServer(ctx, entry.host, entry.port)

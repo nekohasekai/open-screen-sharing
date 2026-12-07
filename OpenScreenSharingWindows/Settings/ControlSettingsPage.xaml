@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<local:SettingsPage
+    x:Class="Io.Nekohasekai.ScreenSharing.Settings.ControlSettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:app="using:Io.Nekohasekai.ScreenSharing.App"
+    xmlns:local="using:Io.Nekohasekai.ScreenSharing.Settings">
+
+    <ScrollViewer>
+        <StackPanel Style="{StaticResource SettingsPageContentStyle}">
+            <TextBlock Style="{StaticResource SettingsSectionHeaderTextStyle}"
+                       Margin="1,0,0,6"
+                       Text="{x:Bind app:L.Tr('Customization')}" />
+            <local:SettingsGroup>
+                <local:SettingsCard Style="{StaticResource SettingsNavigationCardStyle}"
+                                    Header="{x:Bind app:L.Tr('Cursor Style')}"
+                                    Glyph="&#xE962;"
+                                    Click="OnCursorStyleClick">
+                    <TextBlock Style="{StaticResource SettingsValueTextStyle}" Text="{x:Bind CursorStyleSummary, Mode=OneWay}" />
+                </local:SettingsCard>
+            </local:SettingsGroup>
+        </StackPanel>
+    </ScrollViewer>
+</local:SettingsPage>

@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<local:SettingsPage
+    x:Class="Io.Nekohasekai.ScreenSharing.Settings.AppSettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:app="using:Io.Nekohasekai.ScreenSharing.App"
+    xmlns:local="using:Io.Nekohasekai.ScreenSharing.Settings"
+    xmlns:update="using:Io.Nekohasekai.ScreenSharing.Update">
+
+    <ScrollViewer>
+        <StackPanel Style="{StaticResource SettingsPageContentStyle}">
+            <local:SettingsGroup>
+                <local:SettingsCard Header="{x:Bind app:L.Tr('Language')}" Glyph="&#xE774;">
+                    <ComboBox x:Name="LanguageBox"
+                              Style="{StaticResource SettingsComboBoxStyle}"
+                              AutomationProperties.Name="{x:Bind app:L.Tr('Language')}">
+                        <ComboBox.ItemTemplate>
+                            <DataTemplate x:DataType="local:LanguageOption">
+                                <TextBlock Text="{x:Bind Name, Mode=OneWay}" />
+                            </DataTemplate>
+                        </ComboBox.ItemTemplate>
+                    </ComboBox>
+                </local:SettingsCard>
+            </local:SettingsGroup>
+
+            <TextBlock Style="{StaticResource SettingsSectionHeaderTextStyle}" Text="{x:Bind app:L.Tr('Cache')}" />
+            <local:SettingsGroup>
+                <local:SettingsCard Header="{x:Bind app:L.Tr('Cache Size')}" Glyph="&#xEDA2;">
+                    <TextBlock Style="{StaticResource SettingsValueTextStyle}" Text="{x:Bind CacheSizeText(CacheSize), Mode=OneWay}" />
+                </local:SettingsCard>
+                <local:SettingsCard Style="{StaticResource SettingsDestructiveCardStyle}"
+                                    Header="{x:Bind app:L.Tr('Clear Cache')}"
+                                    Glyph="&#xE74D;"
+                                    Visibility="{x:Bind ClearCacheVisibility(CacheSize), Mode=OneWay}"
+                                    Click="OnClearCacheClick" />
+            </local:SettingsGroup>
+
+            <TextBlock Style="{StaticResource SettingsSectionHeaderTextStyle}" Text="{x:Bind app:L.Tr('Updates')}" />
+            <local:SettingsGroup>
+                <local:SettingsCard Header="{x:Bind app:L.Tr('Check for Updates Automatically')}" Glyph="&#xE823;">
+                    <ToggleSwitch Style="{StaticResource SettingsToggleSwitchStyle}"
+                                  AutomationProperties.Name="{x:Bind app:L.Tr('Check for Updates Automatically')}"
+                                  IsOn="{x:Bind update:UpdateManager.Shared.ChecksAutomatically, Mode=TwoWay}" />
+                </local:SettingsCard>
+                <local:SettingsCard Header="{x:Bind app:L.Tr('Update Track')}" Glyph="&#xE8AD;">
+                    <ComboBox Style="{StaticResource SettingsComboBoxStyle}"
+                              AutomationProperties.Name="{x:Bind app:L.Tr('Update Track')}"
+                              SelectedIndex="{x:Bind TrackIndex(update:UpdateManager.Shared.Track), BindBack=SetTrackIndex, Mode=TwoWay}">
+                        <ComboBoxItem Content="{x:Bind app:L.Tr('Stable')}" />
+                        <ComboBoxItem Content="{x:Bind app:L.Tr('Nightly')}" />
+                    </ComboBox>
+                </local:SettingsCard>
+                <local:SettingsCard Header="{x:Bind app:L.Tr('GitHub Token')}" Glyph="&#xE8D7;">
+                    <Button Content="{x:Bind app:L.Tr('Set')}"
+                            Click="OnSetTokenClick" />
+                </local:SettingsCard>
+                <local:SettingsCard Style="{StaticResource SettingsActionCardStyle}"
+                                    Header="{x:Bind CheckUpdatesHeader(update:UpdateManager.Shared.IsChecking), Mode=OneWay}"
+                                    Glyph="&#xE72C;"
+                                    IsBusy="{x:Bind update:UpdateManager.Shared.IsChecking, Mode=OneWay}"
+                                    IsEnabled="{x:Bind app:XamlBind.Not(update:UpdateManager.Shared.IsChecking), Mode=OneWay}"
+                                    Click="OnCheckUpdatesClick" />
+            </local:SettingsGroup>
+        </StackPanel>
+    </ScrollViewer>
+</local:SettingsPage>

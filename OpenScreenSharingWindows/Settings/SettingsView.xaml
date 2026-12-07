@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Io.Nekohasekai.ScreenSharing.Settings.SettingsView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Frame x:Name="ContentFrame" Navigated="OnFrameNavigated" />
+</UserControl>

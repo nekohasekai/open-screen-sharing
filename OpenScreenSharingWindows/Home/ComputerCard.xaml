@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Io.Nekohasekai.ScreenSharing.Home.ComputerCard"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:app="using:Io.Nekohasekai.ScreenSharing.App"
+    xmlns:local="using:Io.Nekohasekai.ScreenSharing.Home"
+    AutomationProperties.Name="{x:Bind Title, Mode=OneWay}">
+
+    <StackPanel
+        VerticalAlignment="Top"
+        Background="Transparent"
+        Spacing="8">
+        <Grid x:Name="Screen" SizeChanged="OnScreenSizeChanged">
+            <Path x:Name="ScreenFill" Fill="{ThemeResource SubtleFillColorSecondaryBrush}" />
+            <Path
+                x:Name="ThumbnailShape"
+                Opacity="{x:Bind local:ComputerSymbol.Opacity(Availability), Mode=OneWay}"
+                Visibility="{x:Bind app:XamlBind.VisibleIfSet(Thumbnail), Mode=OneWay}">
+                <Path.Fill>
+                    <ImageBrush
+                        AlignmentX="Center"
+                        AlignmentY="Top"
+                        ImageSource="{x:Bind local:ComputerCard.ThumbnailImage(Thumbnail, Availability), Mode=OneWay}"
+                        Stretch="{x:Bind local:ComputerCard.ThumbnailStretch(Thumbnail), Mode=OneWay}" />
+                </Path.Fill>
+            </Path>
+            <Grid AutomationProperties.AccessibilityView="Raw" Visibility="{x:Bind local:ComputerCard.SymbolVisibility(Thumbnail), Mode=OneWay}">
+                <FontIcon
+                    x:Name="NeutralSymbol"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Glyph="{x:Bind Device.Glyph, Mode=OneWay}"
+                    Opacity="{x:Bind local:ComputerSymbol.Opacity(Availability), Mode=OneWay}"
+                    Visibility="{x:Bind local:ComputerSymbol.NeutralVisibility(Device, Availability), Mode=OneWay}" />
+                <FontIcon
+                    x:Name="TintedSymbol"
+                    Foreground="{x:Bind local:ComputerSymbol.Tint(Device), Mode=OneWay}"
+                    Glyph="{x:Bind Device.Glyph, Mode=OneWay}"
+                    Visibility="{x:Bind local:ComputerSymbol.TintedVisibility(Device, Availability), Mode=OneWay}" />
+            </Grid>
+            <Ellipse
+                Width="12"
+                Height="12"
+                Margin="0,0,-0.73,-0.73"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Bottom"
+                AutomationProperties.Name="{x:Bind app:L.Tr('Available')}"
+                Fill="{ThemeResource SystemFillColorSuccessBrush}"
+                Visibility="{x:Bind local:ComputerSymbol.AvailableVisibility(Availability), Mode=OneWay}" />
+            <Ellipse
+                Width="12"
+                Height="12"
+                Margin="0,0,-0.73,-0.73"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Bottom"
+                AutomationProperties.Name="{x:Bind app:L.Tr('Not Available')}"
+                Fill="{ThemeResource SystemFillColorNeutralBrush}"
+                Visibility="{x:Bind local:ComputerSymbol.UnavailableVisibility(Availability), Mode=OneWay}" />
+        </Grid>
+
+        <StackPanel Spacing="2">
+            <TextBlock
+                Foreground="{ThemeResource TextFillColorPrimaryBrush}"
+                Style="{StaticResource ComputerCardNameTextStyle}"
+                Text="{x:Bind Title, Mode=OneWay}" />
+            <TextBlock
+                Style="{StaticResource ComputerCardDetailTextStyle}"
+                Text="{x:Bind Detail, Mode=OneWay}"
+                Visibility="{x:Bind app:XamlBind.VisibleIfText(Detail), Mode=OneWay}" />
+        </StackPanel>
+    </StackPanel>
+</UserControl>

@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ContentDialog
+    x:Class="Io.Nekohasekai.ScreenSharing.Update.UpdateDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:app="using:Io.Nekohasekai.ScreenSharing.App"
+    xmlns:local="using:Io.Nekohasekai.ScreenSharing.Update"
+    Title="{x:Bind DialogTitle}"
+    Opened="OnOpened"
+    Closing="OnClosing">
+
+    <ContentDialog.Resources>
+        <Thickness x:Key="ContentDialogTitleMargin">0,0,0,2</Thickness>
+        <Thickness x:Key="ContentDialogSeparatorThickness">0</Thickness>
+    </ContentDialog.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Width="500" Spacing="16">
+            <TextBlock
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                Text="{x:Bind VersionDescription}" />
+
+            <ScrollViewer
+                x:Name="NotesScroll"
+                VerticalScrollBarVisibility="Auto"
+                Visibility="{x:Bind NotesVisibility}">
+                <RichTextBlock x:Name="NotesBlock" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+            </ScrollViewer>
+
+            <ProgressBar
+                Maximum="1"
+                Minimum="0"
+                IsIndeterminate="{x:Bind IsInstalling(local:UpdateManager.Shared.Phase), Mode=OneWay}"
+                Value="{x:Bind local:UpdateManager.Shared.Progress, Mode=OneWay}"
+                Visibility="{x:Bind ProgressVisibility(local:UpdateManager.Shared.Phase), Mode=OneWay}" />
+        </StackPanel>
+
+        <Grid Grid.Row="1" Style="{StaticResource DialogFooterStyle}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Button MinWidth="96"
+                    Content="{x:Bind app:L.Tr('View Release')}"
+                    Click="OnViewReleaseClick"
+                    Visibility="{x:Bind ViewReleaseVisibility}" />
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+                <Button x:Name="UpdateButton"
+                        MinWidth="96"
+                        Style="{StaticResource AccentButtonStyle}"
+                        Content="{x:Bind app:L.Tr('Update')}"
+                        Click="OnUpdateClick"
+                        IsEnabled="{x:Bind IsIdle(local:UpdateManager.Shared.Phase), Mode=OneWay}" />
+                <Button MinWidth="96"
+                        Content="{x:Bind app:L.Tr('Cancel')}"
+                        Click="OnCancelClick"
+                        IsEnabled="{x:Bind IsIdle(local:UpdateManager.Shared.Phase), Mode=OneWay}" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</ContentDialog>

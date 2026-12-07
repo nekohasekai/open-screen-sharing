@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Io.Nekohasekai.ScreenSharing.SessionUI.RemoteScreenControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    IsTabStop="True"
+    UseSystemFocusVisuals="False"
+    Loaded="OnLoaded"
+    Unloaded="OnUnloaded"
+    SizeChanged="OnSizeChanged"
+    PointerEntered="OnPointerEntered"
+    PointerMoved="OnPointerMoved"
+    PointerExited="OnPointerExited"
+    PointerPressed="OnPointerPressed"
+    PointerReleased="OnPointerReleased"
+    PointerCanceled="OnPointerCanceled"
+    PointerCaptureLost="OnPointerCaptureLost"
+    PointerWheelChanged="OnPointerWheelChanged">
+
+    <Grid Background="Black" AllowDrop="True">
+        <SwapChainPanel x:Name="SwapChain"
+                        IsHitTestVisible="False"
+                        CompositionScaleChanged="OnCompositionScaleChanged" />
+    </Grid>
+</UserControl>

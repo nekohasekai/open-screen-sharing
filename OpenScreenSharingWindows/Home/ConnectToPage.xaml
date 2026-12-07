@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<local:SheetPage
+    x:Class="Io.Nekohasekai.ScreenSharing.Home.ConnectToPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:app="using:Io.Nekohasekai.ScreenSharing.App"
+    xmlns:local="using:Io.Nekohasekai.ScreenSharing.Home"
+    xmlns:settings="using:Io.Nekohasekai.ScreenSharing.Settings"
+    NavigationCacheMode="Required">
+
+    <ScrollViewer Padding="0,0,12,0" VerticalScrollBarVisibility="Auto">
+        <StackPanel Padding="0,0,0,12">
+            <settings:SettingsGroup>
+                <settings:SettingsCard Header="{x:Bind app:L.Tr('Server Address')}">
+                    <TextBox
+                        x:Name="AddressBox"
+                        AutomationProperties.Name="{x:Bind app:L.Tr('Server Address')}"
+                        IsEnabled="{x:Bind IsIdle, Mode=OneWay}"
+                        IsSpellCheckEnabled="False"
+                        IsTextPredictionEnabled="False"
+                        PlaceholderText="{x:Bind app:L.Tr('Hostname')}"
+                        Style="{StaticResource SettingsTextBoxStyle}"
+                        Text="{x:Bind Text, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                </settings:SettingsCard>
+            </settings:SettingsGroup>
+            <local:InlineProgress
+                Margin="1,6,0,0"
+                FontSize="12"
+                IsActive="{x:Bind IsConnecting, Mode=OneWay}"
+                Text="{x:Bind app:L.Tr('Connecting…')}" />
+            <local:SetupProblemView Problem="{x:Bind Problem, Mode=OneWay}" />
+
+            <TextBlock Style="{StaticResource SettingsSectionHeaderTextStyle}" Text="{x:Bind app:L.Tr('Network')}" />
+            <Border Style="{StaticResource SettingsGroupBorderStyle}">
+                <Grid>
+                    <FlyoutBase.AttachedFlyout>
+                        <MenuFlyout x:Name="NearbyMenu">
+                            <MenuFlyoutItem Click="OnViewDetailsClick" Text="{x:Bind app:L.Tr('View Details')}">
+                                <MenuFlyoutItem.Icon>
+                                    <FontIcon Glyph="&#xE946;" />
+                                </MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                        </MenuFlyout>
+                    </FlyoutBase.AttachedFlyout>
+
+                    <ListView
+                        x:Name="NearbyList"
+                        Padding="0,4"
+                        ContainerContentChanging="OnNearbyContainerContentChanging"
+                        ContextRequested="OnNearbyContextRequested"
+                        IsItemClickEnabled="{x:Bind IsIdle, Mode=OneWay}"
+                        ItemClick="OnNearbyItemClick"
+                        ItemContainerStyle="{StaticResource SheetListViewItemStyle}"
+                        ItemsSource="{x:Bind Nearby}"
+                        SelectionMode="None"
+                        Visibility="{x:Bind HasNearby, Mode=OneWay}">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="local:NearbyItem">
+                                <Grid
+                                    AutomationProperties.Name="{x:Bind Name, Mode=OneWay}"
+                                    Background="Transparent"
+                                    ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <local:ComputerRow
+                                        Availability="Available"
+                                        Detail="{x:Bind Detail, Mode=OneWay}"
+                                        Device="{x:Bind Device, Mode=OneWay}"
+                                        Title="{x:Bind Name, Mode=OneWay}" />
+                                    <ProgressRing
+                                        Grid.Column="1"
+                                        Width="16"
+                                        Height="16"
+                                        IsActive="{x:Bind IsChecking, Mode=OneWay}"
+                                        Visibility="{x:Bind IsChecking, Mode=OneWay}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+
+                    <StackPanel
+                        Padding="16,12"
+                        Spacing="4"
+                        Visibility="{x:Bind IsSearchFailed, Mode=OneWay}">
+                        <TextBlock Style="{StaticResource BodyTextBlockStyle}" Text="{x:Bind app:L.Tr('Search Failed')}" />
+                        <TextBlock
+                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                            Style="{StaticResource CaptionTextBlockStyle}"
+                            Text="{x:Bind SearchFailureMessage, Mode=OneWay}"
+                            TextWrapping="Wrap" />
+                    </StackPanel>
+                    <TextBlock
+                        Padding="16,12"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        Style="{StaticResource BodyTextBlockStyle}"
+                        Text="{x:Bind app:L.Tr('No Computers Found')}"
+                        Visibility="{x:Bind IsNothingFound, Mode=OneWay}" />
+                    <local:InlineProgress
+                        Margin="16,12"
+                        IsActive="{x:Bind IsSearching, Mode=OneWay}"
+                        Text="{x:Bind app:L.Tr('Looking for Computers…')}" />
+                </Grid>
+            </Border>
+            <local:SetupProblemView Problem="{x:Bind NearbyProblem, Mode=OneWay}" />
+        </StackPanel>
+    </ScrollViewer>
+</local:SheetPage>

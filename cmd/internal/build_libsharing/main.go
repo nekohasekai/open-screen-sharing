@@ -25,6 +25,7 @@ const (
 	androidAPI        = 24
 	appleOutputPath   = "Frameworks/Libsharing.xcframework"
 	androidOutputPath = "OpenScreenSharingAndroid/libs/libsharing.aar"
+	windowsOutputPath = "build/libsharing-windows"
 	androidProguard   = "-keep class go.** { *; }\n-keep class io.nekohasekai.libsharing.** { *; }\n"
 )
 
@@ -32,28 +33,38 @@ func main() {
 	target := flag.String("target", "ios,iossimulator,macos", "gomobile bind target")
 	flag.Parse()
 	binDirectory := filepath.Join(filepath.SplitList(build.Default.GOPATH)[0], "bin")
-	gomobileVersion := pinnedGomobileVersion()
-	var missingTools []string
-	for _, tool := range []string{"gomobile", "gobind"} {
-		if !toolInstalled(filepath.Join(binDirectory, tool), gomobileModule+"/cmd/"+tool, gomobileVersion) {
-			missingTools = append(missingTools, gomobileModule+"/cmd/"+tool+"@"+gomobileVersion)
+	gomobile := gomobileDependency()
+	if gomobile.Replace != nil {
+		build := exec.Command("go", "build", "-v", "-o", binDirectory+string(filepath.Separator), "./cmd/gomobile", "./cmd/gobind")
+		build.Dir = gomobile.Replace.Path
+		run(build)
+	} else {
+		var missingTools []string
+		for _, tool := range []string{"gomobile", "gobind"} {
+			if !toolInstalled(filepath.Join(binDirectory, tool), gomobileModule+"/cmd/"+tool, gomobile.Version) {
+				missingTools = append(missingTools, gomobileModule+"/cmd/"+tool+"@"+gomobile.Version)
+			}
 		}
-	}
-	if len(missingTools) > 0 {
-		install := exec.Command("go", append([]string{"install", "-v"}, missingTools...)...)
-		install.Env = append(os.Environ(), "GOBIN="+binDirectory)
-		run(install)
+		if len(missingTools) > 0 {
+			install := exec.Command("go", append([]string{"install", "-v"}, missingTools...)...)
+			install.Env = append(os.Environ(), "GOBIN="+binDirectory)
+			run(install)
+		}
 	}
 
 	arguments := []string{"bind", "-v", "-target", *target}
 	outputPath := appleOutputPath
 	ldflags := "-s -w -buildid= -checklinkname=0"
 	android := strings.HasPrefix(*target, "android")
-	if android {
+	switch {
+	case android:
 		outputPath = androidOutputPath
 		ldflags += " -extldflags=-Wl,-z,max-page-size=16384"
 		arguments = append(arguments, "-androidapi", strconv.Itoa(androidAPI), "-javapkg", "io.nekohasekai")
-	} else {
+	case strings.HasPrefix(*target, "windows"):
+		outputPath = windowsOutputPath
+		arguments = append(arguments, "-namespace", "Io.Nekohasekai")
+	default:
 		arguments = append(arguments, "-iosversion", iosVersion, "-macosversion", macOSVersion)
 	}
 	err := os.MkdirAll(filepath.Dir(outputPath), 0o755)
@@ -118,7 +129,7 @@ func replaceProguardRules(path string) {
 	}
 }
 
-func pinnedGomobileVersion() string {
+func gomobileDependency() *debug.Module {
 	info, loaded := debug.ReadBuildInfo()
 	if !loaded {
 		log.Fatal("missing build info")
@@ -129,7 +140,7 @@ func pinnedGomobileVersion() string {
 	if module == nil {
 		log.Fatal("missing ", gomobileModule, " in build info")
 	}
-	return module.Version
+	return module
 }
 
 func toolInstalled(path string, packagePath string, version string) bool {

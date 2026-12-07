@@ -1,0 +1,223 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Io.Nekohasekai.ScreenSharing.Home.ComputersView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:app="using:Io.Nekohasekai.ScreenSharing.App"
+    xmlns:local="using:Io.Nekohasekai.ScreenSharing.Home"
+    xmlns:root="using:Io.Nekohasekai.ScreenSharing">
+
+    <root:PageHeader.Actions>
+        <StackPanel Orientation="Horizontal" Spacing="4">
+            <Button
+                AutomationProperties.Name="{x:Bind app:L.Tr('New Connection')}"
+                Click="OnNewConnectionClick"
+                ToolTipService.ToolTip="{x:Bind app:L.Tr('New Connection')}">
+                <FontIcon FontSize="16" Glyph="&#xE710;" />
+            </Button>
+            <DropDownButton
+                AutomationProperties.Name="{x:Bind app:L.Tr('View As')}"
+                ToolTipService.ToolTip="{x:Bind app:L.Tr('View As')}">
+                <FontIcon FontSize="16" Glyph="{x:Bind LayoutGlyph, Mode=OneWay}" />
+                <DropDownButton.Flyout>
+                    <MenuFlyout Placement="BottomEdgeAlignedRight">
+                        <RadioMenuFlyoutItem
+                            Click="OnIconsLayoutClick"
+                            GroupName="ComputerLayout"
+                            IsChecked="{x:Bind IsGridLayout, Mode=OneWay}"
+                            Text="{x:Bind app:L.Tr('Icons')}">
+                            <RadioMenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xECA5;" />
+                            </RadioMenuFlyoutItem.Icon>
+                        </RadioMenuFlyoutItem>
+                        <RadioMenuFlyoutItem
+                            Click="OnListLayoutClick"
+                            GroupName="ComputerLayout"
+                            IsChecked="{x:Bind IsListLayout, Mode=OneWay}"
+                            Text="{x:Bind app:L.Tr('List')}">
+                            <RadioMenuFlyoutItem.Icon>
+                                <FontIcon Glyph="&#xE8FD;" />
+                            </RadioMenuFlyoutItem.Icon>
+                        </RadioMenuFlyoutItem>
+                    </MenuFlyout>
+                </DropDownButton.Flyout>
+            </DropDownButton>
+        </StackPanel>
+    </root:PageHeader.Actions>
+
+    <UserControl.Resources>
+        <Style
+            x:Key="ComputerCardContainerStyle"
+            BasedOn="{StaticResource DefaultGridViewItemStyle}"
+            TargetType="GridViewItem">
+            <Setter Property="Margin" Value="0,0,4,8" />
+            <Setter Property="Padding" Value="8" />
+            <Setter Property="CornerRadius" Value="26" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Top" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+        </Style>
+
+        <Style
+            x:Key="ComputerListItemStyle"
+            BasedOn="{StaticResource SheetListViewItemStyle}"
+            TargetType="ListViewItem">
+            <Setter Property="Padding" Value="12,0" />
+            <Setter Property="MinHeight" Value="52" />
+            <Setter Property="VerticalContentAlignment" Value="Stretch" />
+        </Style>
+
+        <DataTemplate x:Key="ComputerCardTemplate" x:DataType="local:ComputerItem">
+            <local:ComputerCard
+                Availability="{x:Bind Availability, Mode=OneWay}"
+                Detail="{x:Bind Detail, Mode=OneWay}"
+                Device="{x:Bind Device, Mode=OneWay}"
+                Thumbnail="{x:Bind Thumbnail, Mode=OneWay}"
+                Title="{x:Bind Name, Mode=OneWay}" />
+        </DataTemplate>
+
+        <DataTemplate x:Key="ComputerRowTemplate" x:DataType="local:ComputerItem">
+            <local:ComputerRow
+                Availability="{x:Bind Availability, Mode=OneWay}"
+                Detail="{x:Bind Detail, Mode=OneWay}"
+                Device="{x:Bind Device, Mode=OneWay}"
+                IsFirst="{x:Bind IsFirst, Mode=OneWay}"
+                Title="{x:Bind Name, Mode=OneWay}" />
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid>
+        <FlyoutBase.AttachedFlyout>
+            <MenuFlyout x:Name="ComputerMenu">
+                <MenuFlyoutItem Click="OnConnectMenuClick" Text="{x:Bind app:L.Tr('Connect')}" />
+                <MenuFlyoutSeparator />
+                <MenuFlyoutItem
+                    Click="OnEditMenuClick"
+                    Text="{x:Bind app:L.Tr('Edit…')}">
+                    <MenuFlyoutItem.Icon>
+                        <FontIcon Glyph="&#xE70F;" />
+                    </MenuFlyoutItem.Icon>
+                </MenuFlyoutItem>
+                <MenuFlyoutSeparator />
+                <MenuFlyoutItem
+                    Click="OnDeleteMenuClick"
+                    Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                    Text="{x:Bind app:L.Tr('Delete')}">
+                    <MenuFlyoutItem.Icon>
+                        <FontIcon Foreground="{ThemeResource SystemFillColorCriticalBrush}" Glyph="&#xE74D;" />
+                    </MenuFlyoutItem.Icon>
+                </MenuFlyoutItem>
+            </MenuFlyout>
+        </FlyoutBase.AttachedFlyout>
+
+        <Grid x:Name="ContentRoot" SizeChanged="OnContentSizeChanged">
+            <StackPanel
+                x:Name="LabelProbe"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Top"
+                AutomationProperties.AccessibilityView="Raw"
+                IsHitTestVisible="False"
+                Opacity="0"
+                SizeChanged="OnLabelProbeSizeChanged"
+                Spacing="2">
+                <TextBlock Style="{StaticResource ComputerCardNameTextStyle}" Text="Ag" />
+                <TextBlock Style="{StaticResource ComputerCardDetailTextStyle}" Text="Ag" />
+            </StackPanel>
+
+            <StackPanel
+                Padding="32"
+                HorizontalAlignment="Center"
+                VerticalAlignment="Center"
+                Spacing="8"
+                Visibility="{x:Bind IsEmpty, Mode=OneWay}">
+                <FontIcon
+                    Margin="0,0,0,8"
+                    FontSize="48"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    Glyph="&#xE7F4;" />
+                <TextBlock
+                    HorizontalAlignment="Center"
+                    Style="{StaticResource SubtitleTextBlockStyle}"
+                    Text="{x:Bind app:L.Tr('No Connections')}"
+                    TextAlignment="Center" />
+                <RichTextBlock
+                    x:Name="EmptyMessageBlock"
+                    HorizontalAlignment="Center"
+                    FontSize="14"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                    IsTextSelectionEnabled="False"
+                    TextAlignment="Center">
+                    <Paragraph><Run x:Name="EmptyMessagePrefix" /><InlineUIContainer>
+                            <PathIcon
+                                Width="12"
+                                Height="12"
+                                Margin="1,0,1,-1"
+                                AutomationProperties.AccessibilityView="Raw"
+                                Data="M5.375,1 L6.625,1 L6.625,5.375 L11,5.375 L11,6.625 L6.625,6.625 L6.625,11 L5.375,11 L5.375,6.625 L1,6.625 L1,5.375 L5.375,5.375 Z" />
+                        </InlineUIContainer><Run x:Name="EmptyMessageSuffix" /></Paragraph>
+                </RichTextBlock>
+            </StackPanel>
+
+            <GridView
+                x:Name="CardsGrid"
+                Padding="12,4"
+                AllowDrop="True"
+                CanDragItems="True"
+                CanReorderItems="True"
+                ContextRequested="OnCollectionContextRequested"
+                DoubleTapped="OnCollectionDoubleTapped"
+                DragItemsCompleted="OnDragItemsCompleted"
+                ItemContainerStyle="{StaticResource ComputerCardContainerStyle}"
+                ItemTemplate="{StaticResource ComputerCardTemplate}"
+                ItemsSource="{x:Bind Items}"
+                PreviewKeyDown="OnCollectionPreviewKeyDown"
+                SelectionChanged="OnCollectionSelectionChanged"
+                SelectionMode="Single"
+                Tapped="OnCollectionTapped"
+                Visibility="{x:Bind ShowsGrid, Mode=OneWay}">
+                <GridView.Resources>
+                    <ResourceDictionary>
+                        <CornerRadius x:Key="GridViewItemCornerRadius">26</CornerRadius>
+                        <ResourceDictionary.ThemeDictionaries>
+                            <ResourceDictionary x:Key="Default">
+                                <Thickness x:Key="GridViewItemSelectedBorderThickness">0</Thickness>
+                                <SolidColorBrush x:Key="GridViewItemPointerOverBorderBrush" Color="Transparent" />
+                                <SolidColorBrush x:Key="GridViewItemBackgroundSelected" Opacity="0.2" Color="{ThemeResource SystemAccentColor}" />
+                                <SolidColorBrush x:Key="GridViewItemBackgroundSelectedPointerOver" Opacity="0.24" Color="{ThemeResource SystemAccentColor}" />
+                                <SolidColorBrush x:Key="GridViewItemBackgroundSelectedPressed" Opacity="0.28" Color="{ThemeResource SystemAccentColor}" />
+                            </ResourceDictionary>
+                            <ResourceDictionary x:Key="HighContrast" />
+                        </ResourceDictionary.ThemeDictionaries>
+                    </ResourceDictionary>
+                </GridView.Resources>
+                <GridView.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <ItemsWrapGrid
+                            Margin="0,0,-4,-8"
+                            Loaded="OnCardsPanelLoaded"
+                            Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                </GridView.ItemsPanel>
+            </GridView>
+
+            <ListView
+                x:Name="RowsList"
+                Padding="8,4,8,12"
+                AllowDrop="True"
+                CanDragItems="True"
+                CanReorderItems="True"
+                ContextRequested="OnCollectionContextRequested"
+                DoubleTapped="OnCollectionDoubleTapped"
+                DragItemsCompleted="OnDragItemsCompleted"
+                ItemContainerStyle="{StaticResource ComputerListItemStyle}"
+                ItemTemplate="{StaticResource ComputerRowTemplate}"
+                ItemsSource="{x:Bind Items}"
+                PreviewKeyDown="OnCollectionPreviewKeyDown"
+                SelectionChanged="OnCollectionSelectionChanged"
+                SelectionMode="Extended"
+                Tapped="OnCollectionTapped"
+                Visibility="{x:Bind ShowsList, Mode=OneWay}" />
+        </Grid>
+    </Grid>
+</UserControl>

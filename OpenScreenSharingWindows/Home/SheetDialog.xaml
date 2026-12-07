@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ContentDialog
+    x:Class="Io.Nekohasekai.ScreenSharing.Home.SheetDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:app="using:Io.Nekohasekai.ScreenSharing.App"
+    Title="{x:Bind CurrentPage.SheetTitle, Mode=OneWay}"
+    Closing="OnClosing"
+    KeyDown="OnDialogKeyDown">
+
+    <ContentDialog.Resources>
+        <x:Double x:Key="ContentDialogMaxWidth">600</x:Double>
+    </ContentDialog.Resources>
+
+    <Grid
+        x:Name="RootGrid"
+        Width="500"
+        RowSpacing="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Frame
+            x:Name="PageFrame"
+            MaxHeight="480"
+            IsNavigationStackEnabled="True"
+            Navigated="OnFrameNavigated" />
+
+        <Grid Grid.Row="1" Margin="0,4,0,0" ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Button
+                MinWidth="96"
+                Click="OnBackActionClick"
+                Content="{x:Bind app:L.Tr('Back')}"
+                Visibility="{x:Bind CurrentPage.ShowsBackButton, Mode=OneWay}" />
+            <StackPanel
+                Grid.Column="2"
+                Orientation="Horizontal"
+                Spacing="8">
+                <Button
+                    MinWidth="96"
+                    Click="OnPrimaryActionClick"
+                    Content="{x:Bind CurrentPage.PrimaryButtonText, Mode=OneWay}"
+                    IsEnabled="{x:Bind CurrentPage.IsPrimaryButtonEnabled, Mode=OneWay}"
+                    Style="{StaticResource AccentButtonStyle}"
+                    Visibility="{x:Bind app:XamlBind.VisibleIfText(CurrentPage.PrimaryButtonText), Mode=OneWay}" />
+                <Button
+                    MinWidth="96"
+                    Click="OnCloseActionClick"
+                    Content="{x:Bind CurrentPage.CloseButtonText, Mode=OneWay}"
+                    Visibility="{x:Bind app:XamlBind.VisibleIfText(CurrentPage.CloseButtonText), Mode=OneWay}" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</ContentDialog>

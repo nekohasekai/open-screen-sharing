@@ -16,12 +16,6 @@ const (
 
 func (r *ProbeRequest) ProbeProtocol(host string, port int32) *ServerProbe {
 	if port != 0 {
-		if r.CheckOwnScreen {
-			err := checkOwnScreen(r.ctx, host, port)
-			if err != nil {
-				return failedProbe(port, err)
-			}
-		}
 		return r.probeRDP(r.ctx, host, port, true)
 	}
 	ctx, cancel := context.WithCancel(r.ctx)
@@ -59,6 +53,12 @@ func (r *ProbeRequest) ProbeProtocol(host string, port int32) *ServerProbe {
 }
 
 func (r *ProbeRequest) probeRDP(ctx context.Context, host string, port int32, rfbFallback bool) *ServerProbe {
+	if r.CheckOwnScreen {
+		err := checkOwnScreen(ctx, host, port)
+		if err != nil {
+			return failedProbe(port, err)
+		}
+	}
 	dialHost := resolveDialHost(ctx, host)
 	conn, err := new(net.Dialer).DialContext(ctx, "tcp", net.JoinHostPort(dialHost, strconv.Itoa(int(port))))
 	if err != nil {

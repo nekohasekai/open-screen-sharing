@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Io.Nekohasekai.ScreenSharing.SessionUI.SessionCommandBar"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:app="using:Io.Nekohasekai.ScreenSharing.App"
+    xmlns:local="using:Io.Nekohasekai.ScreenSharing.SessionUI">
+
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <local:SessionBarResources />
+            </ResourceDictionary.MergedDictionaries>
+
+            <DataTemplate x:Key="ToggleItemTemplate" x:DataType="local:SessionCommandItem">
+                <local:SessionCommandToggleButton Style="{StaticResource SessionBarToggleStyle}"
+                                                  Width="{x:Bind ItemWidth}"
+                                                  Height="{x:Bind ItemHeight}"
+                                                  IsChecked="{x:Bind IsSelected, Mode=OneWay}"
+                                                  IsEnabled="{x:Bind IsEnabled, Mode=OneWay}"
+                                                  Click="{x:Bind Invoke}"
+                                                  ToolTipService.ToolTip="{x:Bind ToolTip}"
+                                                  AutomationProperties.Name="{x:Bind Title, Mode=OneWay}">
+                    <FontIcon Glyph="{x:Bind Glyph, Mode=OneWay}" FontSize="{x:Bind IconSize}" />
+                </local:SessionCommandToggleButton>
+            </DataTemplate>
+
+            <DataTemplate x:Key="ActionItemTemplate" x:DataType="local:SessionCommandItem">
+                <Button Style="{StaticResource SessionBarButtonStyle}"
+                        Width="{x:Bind ItemWidth}"
+                        Height="{x:Bind ItemHeight}"
+                        IsEnabled="{x:Bind IsEnabled, Mode=OneWay}"
+                        Click="{x:Bind Invoke}"
+                        ToolTipService.ToolTip="{x:Bind ToolTip}"
+                        AutomationProperties.Name="{x:Bind Title, Mode=OneWay}">
+                    <FontIcon Glyph="{x:Bind Glyph, Mode=OneWay}" FontSize="{x:Bind IconSize}" />
+                </Button>
+            </DataTemplate>
+
+            <local:SessionCommandItemTemplateSelector x:Key="ItemTemplateSelector"
+                                                      ToggleTemplate="{StaticResource ToggleItemTemplate}"
+                                                      ActionTemplate="{StaticResource ActionItemTemplate}" />
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <StackPanel x:Name="Strip"
+                Orientation="Horizontal"
+                Spacing="2"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Center">
+        <ItemsControl ItemsSource="{x:Bind Items}"
+                      ItemTemplateSelector="{StaticResource ItemTemplateSelector}"
+                      IsTabStop="False">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" Spacing="2" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+        </ItemsControl>
+
+        <Button x:Name="MoreButton"
+                Style="{StaticResource SessionBarButtonStyle}"
+                Width="40"
+                Height="32"
+                ToolTipService.ToolTip="{x:Bind app:L.Tr('More')}"
+                AutomationProperties.Name="{x:Bind app:L.Tr('More')}">
+            <FontIcon x:Name="MoreIcon" Glyph="&#xE712;" FontSize="16" />
+        </Button>
+    </StackPanel>
+</UserControl>

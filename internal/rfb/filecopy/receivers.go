@@ -56,7 +56,11 @@ func (r *directoryReceiver) Item(item Item) (io.WriteCloser, error) {
 		})
 		return nil, nil
 	case Link:
-		return nil, r.root.Symlink(item.LinkTarget, localPath)
+		err = r.root.Symlink(localNames(item.LinkTarget), localPath)
+		if localPath != r.localName && errors.Is(err, errSymlinkPrivilege) {
+			return nil, nil
+		}
+		return nil, err
 	default:
 		var file *os.File
 		file, err = r.root.OpenFile(localPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
@@ -80,7 +84,7 @@ func (r *directoryReceiver) localPath(item Item) (string, error) {
 		if r.localName != "" {
 			return "", E.New("filecopy: a second top-level item ", strconv.Quote(item.Path))
 		}
-		name, err := r.freeName(first, item.Kind)
+		name, err := r.freeName(localNames(first), item.Kind)
 		if err != nil {
 			return "", err
 		}
@@ -90,7 +94,7 @@ func (r *directoryReceiver) localPath(item Item) (string, error) {
 	if first != r.originalName {
 		return "", E.New("filecopy: item ", strconv.Quote(item.Path), " outside the transfer")
 	}
-	return r.localName + "/" + rest, nil
+	return r.localName + "/" + localNames(rest), nil
 }
 
 func (r *directoryReceiver) freeName(name string, kind Kind) (string, error) {

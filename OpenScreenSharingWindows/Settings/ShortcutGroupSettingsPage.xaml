@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<local:SettingsPage
+    x:Class="Io.Nekohasekai.ScreenSharing.Settings.ShortcutGroupSettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:app="using:Io.Nekohasekai.ScreenSharing.App"
+    xmlns:local="using:Io.Nekohasekai.ScreenSharing.Settings">
+
+    <ScrollViewer>
+        <StackPanel Style="{StaticResource SettingsPageContentStyle}">
+            <local:SettingsGroup ItemsSource="{x:Bind Rows}">
+                <local:SettingsGroup.ItemTemplate>
+                    <DataTemplate x:DataType="local:ShortcutRow">
+                        <local:SettingsCard Header="{x:Bind Title}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Button Style="{StaticResource SettingsIconButtonStyle}"
+                                        AutomationProperties.Name="{x:Bind app:L.Tr('Clear Shortcut')}"
+                                        Visibility="{x:Bind ClearVisibility, Mode=OneWay}"
+                                        Click="{x:Bind Clear}">
+                                    <FontIcon FontSize="12" Glyph="&#xE711;" />
+                                </Button>
+                                <ToggleButton Style="{StaticResource SettingsShortcutButtonStyle}"
+                                              AutomationProperties.Name="{x:Bind Title}"
+                                              IsChecked="{x:Bind IsRecording, Mode=TwoWay}">
+                                    <Grid>
+                                        <TextBlock Text="{x:Bind ShortcutText, Mode=OneWay}" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Style="{StaticResource SettingsNoneTextStyle}"
+                                                   Text="{x:Bind app:L.Tr('None')}"
+                                                   Visibility="{x:Bind NoneVisibility, Mode=OneWay}" />
+                                    </Grid>
+                                </ToggleButton>
+                            </StackPanel>
+                        </local:SettingsCard>
+                    </DataTemplate>
+                </local:SettingsGroup.ItemTemplate>
+            </local:SettingsGroup>
+        </StackPanel>
+    </ScrollViewer>
+</local:SettingsPage>

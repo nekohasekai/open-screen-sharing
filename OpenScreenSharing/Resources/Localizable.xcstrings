@@ -1056,7 +1056,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "새로운 릴리즈 사용 가능"
+            "value" : "새로운 릴리스 사용 가능"
           }
         },
         "lt" : {
@@ -1670,7 +1670,7 @@
         "lt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Šios programos prieiga išjungta programoje „Nustatymai”."
+            "value" : "Šios programos prieiga išjungta programoje „Nustatymai“."
           }
         },
         "ml" : {
@@ -2350,7 +2350,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Настроенное"
+            "value" : "Адаптивное"
           }
         },
         "sk" : {
@@ -2654,7 +2654,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Настроенное качество"
+            "value" : "Адаптивное качество"
           }
         },
         "sk" : {
@@ -8180,7 +8180,7 @@
         "ur" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ایپ"
+            "value" : "ایپس"
           }
         },
         "vi" : {
@@ -8918,7 +8918,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Autorizacija"
+            "value" : "Provjera autentičnosti"
           }
         },
         "hu" : {
@@ -15028,7 +15028,7 @@
         "kk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Қосылым жасау үшін %@ түймесін басыңыз."
+            "value" : "Қосылым қосу үшін %@ түймесін басыңыз."
           }
         },
         "kn" : {
@@ -15088,13 +15088,13 @@
         "pa" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ਕਨੈਕਸ਼ਨ ਜੋੜਨ ਲਈ %@ 'ਤੇ ਕਲਿੱਕ ਕਰੋ।"
+            "value" : "ਕਨੈਕਸ਼ਨ ਜੋੜਨ ਲਈ %@ ’ਤੇ ਕਲਿੱਕ ਕਰੋ।"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kliknij w %@, aby dodać połączenie"
+            "value" : "Kliknij w %@, aby dodać połączenie."
           }
         },
         "pt-BR" : {
@@ -15552,7 +15552,7 @@
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ο συγχρονισμός Πρόχειρου απέτυχε"
+            "value" : "Ο συγχρονισμός του Πρόχειρου απέτυχε"
           }
         },
         "es" : {
@@ -15702,7 +15702,7 @@
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Synchronizacja Schowka nie powiodła się"
+            "value" : "Synchronizacja schowka nie powiodła się"
           }
         },
         "pt-BR" : {
@@ -20416,7 +20416,7 @@
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Control"
+            "value" : "Έλεγχος"
           }
         },
         "es" : {
@@ -27648,7 +27648,7 @@
         "zh-HK" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "禁用 UDP"
+            "value" : "停用 UDP"
           }
         },
         "zh-Hans" : {
@@ -27660,7 +27660,7 @@
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "禁用 UDP"
+            "value" : "停用 UDP"
           }
         }
       }
@@ -30580,7 +30580,7 @@
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bewerk adres"
+            "value" : "Wijzig adres"
           }
         },
         "or" : {
@@ -61749,7 +61749,7 @@
         "ca" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Obre la configuració"
+            "value" : "Obre Configuració"
           }
         },
         "cs" : {
@@ -68403,7 +68403,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "通过裁切实现的分辨率增加将降低清晰度、增加带宽使用和画面延迟。"
+            "value" : "通过缩放提高分辨率会降低清晰度，并增加带宽使用和画面延迟。"
           }
         },
         "zh-Hant" : {
@@ -69595,7 +69595,7 @@
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Підʼєднування знову…"
+            "value" : "Повторне підʼєднання…"
           }
         },
         "ur" : {
@@ -77331,7 +77331,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Šalji memorijski pretinac"
+            "value" : "Pošalji memorijski pretinac"
           }
         },
         "hu" : {
@@ -77499,7 +77499,7 @@
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Відправити вміст буфера обміну"
+            "value" : "Надіслати вміст буфера обміну"
           }
         },
         "ur" : {
@@ -86671,7 +86671,7 @@
         "bn" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ক্লিপবোর্ড সিঙ্ক"
+            "value" : "ক্লিপবোর্ড সিঙ্ক করুন"
           }
         },
         "ca" : {
@@ -86683,7 +86683,7 @@
         "cs" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Synchronizace schránky"
+            "value" : "Synchronizovat schránku"
           }
         },
         "da" : {
@@ -86737,7 +86737,7 @@
         "gu" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ક્લિપબોર્ડ સિંક"
+            "value" : "ક્લિપબોર્ડ સિંક કરો"
           }
         },
         "he" : {
@@ -86755,7 +86755,7 @@
         "hr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sinkronizacija memorijskog pretinca"
+            "value" : "Sinkroniziraj memorijski pretinac"
           }
         },
         "hu" : {
@@ -86809,7 +86809,7 @@
         "ml" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ക്ലിപ്പ്ബോർഡ് സിങ്ക്"
+            "value" : "ക്ലിപ്പ്ബോർഡ് സിങ്ക് ചെയ്യുക"
           }
         },
         "mr" : {
@@ -86875,7 +86875,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Синхронизация буфера обмена"
+            "value" : "Синхронизировать буфер обмена"
           }
         },
         "sk" : {
@@ -86887,7 +86887,7 @@
         "sl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sinhronizacija odložišča"
+            "value" : "Sinhroniziraj odložišče"
           }
         },
         "sv" : {
@@ -86899,13 +86899,13 @@
         "ta" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "கிளிப்போர்டு ஒத்திசைவு"
+            "value" : "கிளிப்போர்டை ஒத்திசை"
           }
         },
         "te" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "క్లిప్‌బోర్డ్ సింక్"
+            "value" : "క్లిప్‌బోర్డ్‌ను సింక్ చేయండి"
           }
         },
         "th" : {
@@ -87531,7 +87531,7 @@
         "uk" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Основна системна"
+            "value" : "Як у системі"
           }
         },
         "ur" : {
@@ -88657,7 +88657,7 @@
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wordt van kracht nadat je de app opnieuw hebt opgestart."
+            "value" : "Wordt van kracht nadat je de app opnieuw hebt gestart."
           }
         },
         "or" : {
@@ -96829,7 +96829,7 @@
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "릴리즈 보기"
+            "value" : "릴리스 보기"
           }
         },
         "lt" : {
@@ -97271,7 +97271,7 @@
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Xem dưới dạng Biểu tượng"
+            "value" : "Xem dưới dạng biểu tượng"
           }
         },
         "zh-HK" : {
@@ -97575,7 +97575,7 @@
         "vi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Xem dưới dạng Danh sách"
+            "value" : "Xem dưới dạng danh sách"
           }
         },
         "zh-HK" : {
@@ -100841,7 +100841,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ajustar à Página"
+            "value" : "Ajustar à Janela"
           }
         },
         "pt-PT" : {
@@ -101145,7 +101145,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ajustar à Página / Tamanho Real"
+            "value" : "Ajustar à Janela / Tamanho Real"
           }
         },
         "pt-PT" : {

@@ -17,10 +17,12 @@ jobs:
     outputs:
       apple_changed: ${{ steps.outputs.outputs.apple_changed }}
       android_changed: ${{ steps.outputs.outputs.android_changed }}
+      windows_changed: ${{ steps.outputs.outputs.windows_changed }}
       version: ${{ steps.outputs.outputs.version }}
       build_number: ${{ steps.outputs.outputs.build_number }}
       play_version_code: ${{ steps.outputs.outputs.play_version_code }}
       library_hash: ${{ steps.outputs.outputs.library_hash }}
+      windows_av_hash: ${{ steps.outputs.outputs.windows_av_hash }}
       app_store: ${{ secrets.APPLE_DISTRIBUTION_CERTIFICATES_P12 != '' }}
       developer_id: ${{ secrets.DEVELOPER_ID_CERTIFICATES_P12 != '' }}
       android: ${{ secrets.LOCAL_PROPERTIES != '' }}
@@ -53,26 +55,35 @@ jobs:
           PREVIOUS=0
           APPLE_CHANGED=true
           ANDROID_CHANGED=true
+          WINDOWS_CHANGED=true
           if git fetch --depth=1 origin tag nightly; then
             PREVIOUS=$(git tag -l --format='%(contents:subject)' nightly)
             RELEASED=$(curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/nightly/metadata.json" | jq -r '"\(.version) \(.nightly)"' || true)
             if [ "$GITHUB_EVENT_NAME" = push ] && [ "$RELEASED" = "$VERSION $PREVIOUS" ]; then
               UNBUILT_PATHS=(':!.github' ':!assets' ':!*.md' ':!LICENSE' ':!.gitignore' ':!*_test.go' ':!cmd/internal/app_store_connect' ':!cmd/internal/build_android_strings'
-                ':!cmd/internal/format_xcstrings' ':!cmd/internal/google_play' ':!cmd/internal/screenshots*')
-              if git diff --quiet 'nightly^{commit}' HEAD -- . "${UNBUILT_PATHS[@]}" ':!OpenScreenSharingAndroid' ':!*.gradle.kts' ':!gradle*'; then
+                ':!cmd/internal/build_windows_strings' ':!cmd/internal/format_xcstrings' ':!cmd/internal/google_play' ':!cmd/internal/screenshots*' ':!cmd/internal/xcstrings')
+              APPLE_PATHS=(':!OpenScreenSharing' ':!OpenScreenSharing.xcodeproj' ':!cmd/internal/build_altstore_source')
+              ANDROID_PATHS=(':!OpenScreenSharingAndroid' ':!*.gradle.kts' ':!gradle*')
+              WINDOWS_PATHS=(':!OpenScreenSharingWindows' ':!cmd/internal/build_windows_av')
+              if git diff --quiet 'nightly^{commit}' HEAD -- . "${UNBUILT_PATHS[@]}" "${ANDROID_PATHS[@]}" "${WINDOWS_PATHS[@]}"; then
                 APPLE_CHANGED=false
               fi
-              if git diff --quiet 'nightly^{commit}' HEAD -- . "${UNBUILT_PATHS[@]}" ':!OpenScreenSharing' ':!OpenScreenSharing.xcodeproj' ':!cmd/internal/build_altstore_source'; then
+              if git diff --quiet 'nightly^{commit}' HEAD -- . "${UNBUILT_PATHS[@]}" "${APPLE_PATHS[@]}" "${WINDOWS_PATHS[@]}"; then
                 ANDROID_CHANGED=false
+              fi
+              if git diff --quiet 'nightly^{commit}' HEAD -- . "${UNBUILT_PATHS[@]}" "${APPLE_PATHS[@]}" "${ANDROID_PATHS[@]}"; then
+                WINDOWS_CHANGED=false
               fi
             fi
           fi
-          echo "apple_changed=$APPLE_CHANGED android_changed=$ANDROID_CHANGED"
+          echo "apple_changed=$APPLE_CHANGED android_changed=$ANDROID_CHANGED windows_changed=$WINDOWS_CHANGED"
           echo "apple_changed=$APPLE_CHANGED" >> "$GITHUB_OUTPUT"
           echo "android_changed=$ANDROID_CHANGED" >> "$GITHUB_OUTPUT"
+          echo "windows_changed=$WINDOWS_CHANGED" >> "$GITHUB_OUTPUT"
           echo "build_number=$((PREVIOUS + 1))"
           echo "build_number=$((PREVIOUS + 1))" >> "$GITHUB_OUTPUT"
           echo "library_hash=${{ hashFiles('go.mod', 'go.sum', 'libsharing/**', 'internal/**', 'cmd/internal/build_libsharing/**') }}" >> "$GITHUB_OUTPUT"
+          echo "windows_av_hash=${{ hashFiles('cmd/internal/build_windows_av/**', 'OpenScreenSharingWindows/Native/screensharing_av/**') }}" >> "$GITHUB_OUTPUT"
         env:
           ASC_KEY: ${{ secrets.ASC_KEY }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -455,11 +466,182 @@ jobs:
           GRADLE_FLAGS: ${{ needs.calculate_version.outputs.version && format('-PversionName={0} ', needs.calculate_version.outputs.version) }}-PversionCode=${{ needs.calculate_version.outputs.play_version_code }}
           LOCAL_PROPERTIES: ${{ secrets.LOCAL_PROPERTIES }}
           ANDROID_PUBLISHER_CREDENTIALS: ${{ secrets.ANDROID_PUBLISHER_CREDENTIALS }}
+  build_windows_library:
+    name: Build Windows library
+    if: needs.calculate_version.outputs.windows_changed == 'true'
+    runs-on: ubuntu-latest
+    needs:
+      - calculate_version
+    steps:
+      - name: Cache library
+        id: library
+        uses: actions/cache@v4
+        with:
+          path: build/libsharing-windows
+          key: libsharing-windows-${{ needs.calculate_version.outputs.library_hash }}
+          lookup-only: true
+          enableCrossOsArchive: true
+      - name: Checkout
+        if: steps.library.outputs.cache-hit != 'true'
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
+        with:
+          fetch-depth: 1
+      - name: Setup Go
+        if: steps.library.outputs.cache-hit != 'true'
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Setup Zig
+        if: steps.library.outputs.cache-hit != 'true'
+        uses: mlugg/setup-zig@v2
+      - name: Cache Go modules
+        if: steps.library.outputs.cache-hit != 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/go/pkg/mod
+          key: go-mod-${{ hashFiles('go.sum') }}
+          restore-keys: go-mod-
+      - name: Cache Go build
+        if: steps.library.outputs.cache-hit != 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/go-build
+          key: go-build-libsharing-windows-${{ needs.calculate_version.outputs.library_hash }}
+          restore-keys: go-build-libsharing-windows-
+      - name: Build library
+        if: steps.library.outputs.cache-hit != 'true'
+        run: go run ./cmd/internal/build_libsharing -target windows
+  build_windows_av:
+    name: Build Windows media library
+    if: needs.calculate_version.outputs.windows_changed == 'true'
+    runs-on: ubuntu-latest
+    needs:
+      - calculate_version
+    steps:
+      - name: Cache media library
+        id: av
+        uses: actions/cache@v4
+        with:
+          path: build/screensharing_av-windows
+          key: screensharing-av-windows-${{ needs.calculate_version.outputs.windows_av_hash }}
+          lookup-only: true
+          enableCrossOsArchive: true
+      - name: Checkout
+        if: steps.av.outputs.cache-hit != 'true'
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
+        with:
+          fetch-depth: 1
+      - name: Setup Go
+        if: steps.av.outputs.cache-hit != 'true'
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Setup Zig
+        if: steps.av.outputs.cache-hit != 'true'
+        uses: mlugg/setup-zig@v2
+      - name: Install NASM
+        if: steps.av.outputs.cache-hit != 'true'
+        run: sudo apt-get update && sudo apt-get install -y nasm
+      - name: Restore Go modules
+        if: steps.av.outputs.cache-hit != 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/go/pkg/mod
+          key: go-mod-${{ hashFiles('go.sum') }}
+          restore-keys: go-mod-
+      - name: Build media library
+        if: steps.av.outputs.cache-hit != 'true'
+        run: go run ./cmd/internal/build_windows_av
+  build_windows:
+    name: Build Windows (${{ matrix.arch }})
+    runs-on: windows-latest
+    needs:
+      - calculate_version
+      - build_windows_library
+      - build_windows_av
+    strategy:
+      matrix:
+        arch:
+          - x64
+          - arm64
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
+        with:
+          fetch-depth: 1
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-windows-${{ matrix.arch }}-${{ hashFiles('OpenScreenSharingWindows/OpenScreenSharingWindows.csproj') }}
+          restore-keys: nuget-windows-${{ matrix.arch }}-
+      - name: Install tools
+        run: |-
+          choco install make nsis -y --no-progress
+          echo "C:\Program Files (x86)\NSIS" >> "$GITHUB_PATH"
+      - name: Restore library
+        uses: actions/cache/restore@v4
+        with:
+          path: build/libsharing-windows
+          key: libsharing-windows-${{ needs.calculate_version.outputs.library_hash }}
+          fail-on-cache-miss: true
+          enableCrossOsArchive: true
+      - name: Restore media library
+        uses: actions/cache/restore@v4
+        with:
+          path: build/screensharing_av-windows
+          key: screensharing-av-windows-${{ needs.calculate_version.outputs.windows_av_hash }}
+          fail-on-cache-miss: true
+          enableCrossOsArchive: true
+      - name: Build
+        run: make publish_windows_${{ matrix.arch }} build_windows_installer_${{ matrix.arch }} build_windows_portable_${{ matrix.arch }}
+        env:
+          WINDOWS_VERSION: ${{ needs.calculate_version.outputs.version }}
+          WINDOWS_BUILD_NUMBER: ${{ needs.calculate_version.outputs.build_number }}
+      - name: Package PDB
+        run: |-
+          TFM=$(dotnet msbuild OpenScreenSharingWindows/OpenScreenSharingWindows.csproj -getProperty:TargetFramework | tr -d '\r')
+          "${SYSTEMROOT:-$SystemRoot}/System32/tar.exe" -a -cf "build/OpenScreenSharing-Windows-${{ matrix.arch }}.pdb.zip" \
+            -C "OpenScreenSharingWindows/bin/Release/$TFM/win-${{ matrix.arch }}/native" OpenScreenSharing.pdb
+      - name: Write metadata
+        if: matrix.arch == 'x64'
+        run: |-
+          VERSION="${WINDOWS_VERSION:-$(dotnet msbuild OpenScreenSharingWindows/OpenScreenSharingWindows.csproj -getProperty:Version | tr -d '\r')}"
+          printf '{"windows":{"version":"%s","build":%s}}\n' "$VERSION" "$WINDOWS_BUILD_NUMBER" > build/metadata-windows.json
+        env:
+          WINDOWS_VERSION: ${{ needs.calculate_version.outputs.version }}
+          WINDOWS_BUILD_NUMBER: ${{ needs.calculate_version.outputs.build_number }}
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenScreenSharing-Windows-${{ matrix.arch }}
+          path: |-
+            build/OpenScreenSharing-${{ matrix.arch }}-setup.exe
+            build/OpenScreenSharing-${{ matrix.arch }}-portable.zip
+            build/OpenScreenSharing-Windows-${{ matrix.arch }}.pdb.zip
+          if-no-files-found: error
+      - name: Upload metadata
+        if: matrix.arch == 'x64'
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenScreenSharing-Windows-metadata
+          path: build/metadata-windows.json
+          if-no-files-found: error
   publish_nightly:
     name: Publish nightly
     if: >-
       github.ref == 'refs/heads/main' && !cancelled() && !failure()
-      && (needs.calculate_version.outputs.apple_changed == 'true' || needs.calculate_version.outputs.android_changed == 'true')
+      && (needs.calculate_version.outputs.apple_changed == 'true' || needs.calculate_version.outputs.android_changed == 'true'
+        || needs.calculate_version.outputs.windows_changed == 'true')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -468,6 +650,7 @@ jobs:
       - build_ios_ipa
       - build_macos
       - build_android
+      - build_windows
     steps:
       - name: Checkout
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5
@@ -488,18 +671,22 @@ jobs:
           fi
           UNCHANGED=()
           if [ "$APPLE_CHANGED" = false ]; then
-            UNCHANGED+=(-p OpenScreenSharing.ipa -p OpenScreenSharing.pkg -p 'OpenScreenSharing-*.dSYMs.zip' -p altstore.json -p icon.png -p metadata.json)
+            UNCHANGED+=(-p OpenScreenSharing.ipa -p OpenScreenSharing.pkg -p 'OpenScreenSharing-*.dSYMs.zip' -p altstore.json -p icon.png)
           fi
           if [ "$ANDROID_CHANGED" = false ]; then
             UNCHANGED+=(-p 'OpenScreenSharing-*.apk')
           fi
+          if [ "$WINDOWS_CHANGED" = false ]; then
+            UNCHANGED+=(-p 'OpenScreenSharing-*-setup.exe' -p 'OpenScreenSharing-*-portable.zip' -p 'OpenScreenSharing-Windows-*.pdb.zip')
+          fi
           if [ ${#UNCHANGED[@]} -gt 0 ]; then
             gh release download nightly -D dist "${UNCHANGED[@]}"
           fi
-          if [ -f dist/metadata.json ]; then
-            METADATA=$(jq -c --argjson nightly "$BUILD_NUMBER" '.nightly = $nightly' dist/metadata.json)
-            echo "$METADATA" > dist/metadata.json
-          fi
+          gh release download nightly -p metadata.json -O "$RUNNER_TEMP/metadata.json" || echo '{}' > "$RUNNER_TEMP/metadata.json"
+          shopt -s nullglob
+          METADATA=$(jq -c -s --argjson nightly "$BUILD_NUMBER" 'add | .nightly = $nightly' "$RUNNER_TEMP/metadata.json" dist/metadata*.json)
+          rm -f dist/metadata*.json
+          echo "$METADATA" > dist/metadata.json
           mapfile -t ASSETS < <(find dist -type f)
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" tag -a -f nightly -m "$BUILD_NUMBER" "$GITHUB_SHA"
           git push -f origin refs/tags/nightly
@@ -512,11 +699,14 @@ jobs:
         env:
           APPLE_CHANGED: ${{ needs.calculate_version.outputs.apple_changed }}
           ANDROID_CHANGED: ${{ needs.calculate_version.outputs.android_changed }}
+          WINDOWS_CHANGED: ${{ needs.calculate_version.outputs.windows_changed }}
           BUILD_NUMBER: ${{ needs.calculate_version.outputs.build_number }}
           GH_TOKEN: ${{ github.token }}
   move_nightly:
     name: Move nightly
-    if: github.ref == 'refs/heads/main' && needs.calculate_version.outputs.apple_changed == 'false' && needs.calculate_version.outputs.android_changed == 'false'
+    if: >-
+      github.ref == 'refs/heads/main' && needs.calculate_version.outputs.apple_changed == 'false'
+      && needs.calculate_version.outputs.android_changed == 'false' && needs.calculate_version.outputs.windows_changed == 'false'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -536,7 +726,8 @@ jobs:
     name: Prune caches
     if: >-
       github.ref == 'refs/heads/main' && !cancelled()
-      && (needs.calculate_version.outputs.apple_changed == 'true' || needs.calculate_version.outputs.android_changed == 'true')
+      && (needs.calculate_version.outputs.apple_changed == 'true' || needs.calculate_version.outputs.android_changed == 'true'
+        || needs.calculate_version.outputs.windows_changed == 'true')
     runs-on: ubuntu-latest
     permissions:
       actions: write
@@ -546,6 +737,7 @@ jobs:
       - build_ios_ipa
       - build_macos
       - build_android
+      - build_windows
     steps:
       - name: Delete superseded caches
         run: |-

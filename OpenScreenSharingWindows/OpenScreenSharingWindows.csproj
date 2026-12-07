@@ -1,0 +1,69 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.22621.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
+    <RootNamespace>Io.Nekohasekai.ScreenSharing</RootNamespace>
+    <AssemblyName>OpenScreenSharing</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
+    <Platforms>x64;ARM64</Platforms>
+    <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
+    <UseWinUI>true</UseWinUI>
+    <EnableMsixTooling>true</EnableMsixTooling>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
+    <PublishAot>true</PublishAot>
+    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+    <Product>Open Screen Sharing</Product>
+    <AssemblyTitle>Open Screen Sharing</AssemblyTitle>
+    <Description>Connect to Macs and PCs with VNC and RDP.</Description>
+    <Company>nekohasekai</Company>
+    <Authors>nekohasekai</Authors>
+    <Copyright>Copyright © nekohasekai</Copyright>
+    <Version>1.0.12</Version>
+    <BuildNumber>0</BuildNumber>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <InformationalVersion>$(Version)+$(BuildNumber)</InformationalVersion>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectCapability Include="WindowsAppSDK" />
+    <AssemblyMetadata Include="MarketingVersion" Value="$(Version)" />
+    <AssemblyMetadata Include="BuildNumber" Value="$(BuildNumber)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="Assets\**" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.0" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.DWrite" Version="2.7.0" />
+    <PackageReference Include="Microsoft.WindowsAppSDK.Runtime" Version="2.7.0" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.15" />
+    <PackageReference Include="Vortice.Direct3D11" Version="3.8.3" />
+    <PackageReference Include="Vortice.DXGI" Version="3.8.3" />
+  </ItemGroup>
+
+  <Target Name="RemoveUnusedPublishFiles" AfterTargets="Publish">
+    <ItemGroup>
+      <UnusedPublishFile Include="$(PublishDir)**\*WebView2*" />
+      <UnusedPublishFile Include="$(PublishDir)**\*.winmd" />
+      <UnusedPublishFile Include="$(PublishDir)**\Microsoft.UI.Designer.dll" />
+      <UnusedPublishFile Include="$(PublishDir)**\Microsoft.WindowsAppRuntime.Bootstrap.dll" />
+      <UnusedPublishFile Include="$(PublishDir)**\RestartAgent.exe" />
+      <UnusedPublishFile Include="$(PublishDir)**\map.html" />
+    </ItemGroup>
+    <Delete Files="@(UnusedPublishFile)" />
+  </Target>
+
+  <Import Project="..\build\libsharing-windows\Libsharing.props" />
+  <Import Project="..\build\screensharing_av-windows\ScreensharingAv.props" />
+
+</Project>
