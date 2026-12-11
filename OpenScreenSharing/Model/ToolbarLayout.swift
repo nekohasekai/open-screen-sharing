@@ -113,11 +113,6 @@ final class ToolbarLayout {
         capsuleSlots(width: width - tabStripMinimumWidth, itemWidth: itemWidth)
     }
 
-    static func floatingSlots(length: CGFloat, itemWidth: CGFloat, closes: Bool) -> Int {
-        let fixed = itemWidth + (closes ? itemWidth + capsuleGroupSpacing : 0) + 2 * capsuleGroupPadding + capsuleGroupSpacing
-        return slots(for: length - fixed, itemWidth: itemWidth)
-    }
-
     private static func slots(for width: CGFloat, itemWidth: CGFloat) -> Int {
         guard width > 0, itemWidth > 0 else { return 0 }
         return min(maximumSlots, Int((width / itemWidth).rounded(.down)))
@@ -449,7 +444,14 @@ struct FloatingToolbarPlacement: Equatable {
     let direction: FloatingToolbarDirection
     let slots: Int
 
-    init(size: CGSize, anchor: FloatingToolbarAnchor, itemWidth: CGFloat, closes: Bool, obstructions: ScreenObstructions) {
+    init(
+        size: CGSize,
+        anchor: FloatingToolbarAnchor,
+        itemWidth: CGFloat,
+        closes: Bool,
+        commandCount: Int = ToolbarLayout.maximumSlots,
+        obstructions: ScreenObstructions
+    ) {
         let center = anchor.point(in: size, ballSize: itemWidth, obstructions: obstructions)
         ballCenter = center
         let half = itemWidth / 2
@@ -458,7 +460,7 @@ struct FloatingToolbarPlacement: Equatable {
         let clearance = ToolbarLayout.dockClearance
         let corners = FloatingToolbarAnchor.effectiveCorners(in: size, obstructions: obstructions)
 
-        func metrics(_ direction: FloatingToolbarDirection) -> (available: CGFloat, occluded: Bool) {
+        func availableLength(_ direction: FloatingToolbarDirection) -> CGFloat {
             switch direction {
             case .right:
                 let start = center.x + half + gap
@@ -475,15 +477,14 @@ struct FloatingToolbarPlacement: Equatable {
                         size.width - FloatingToolbarAnchor.cornerSpanInset(
                             radius: corners.bottomRight, crossOffset: size.height - center.y, ballRadius: half, clearance: clearance))
                 }
-                let unoccluded = maxCenter + half
-                var limit = unoccluded
+                var limit = maxCenter + half
                 for occlusion in obstructions.occlusions
                 where occlusion.maxY + clearance - 0.01 > center.y - half && occlusion.minY - clearance + 0.01 < center.y + half
                     && occlusion.maxX > center.x
                 {
                     limit = min(limit, occlusion.minX - clearance)
                 }
-                return (max(0, limit - start), limit < unoccluded - 0.5)
+                return max(0, limit - start)
             case .left:
                 let start = center.x - half - gap
                 var minCenter = margin + half
@@ -499,15 +500,14 @@ struct FloatingToolbarPlacement: Equatable {
                         FloatingToolbarAnchor.cornerSpanInset(
                             radius: corners.bottomLeft, crossOffset: size.height - center.y, ballRadius: half, clearance: clearance))
                 }
-                let unoccluded = minCenter - half
-                var limit = unoccluded
+                var limit = minCenter - half
                 for occlusion in obstructions.occlusions
                 where occlusion.maxY + clearance - 0.01 > center.y - half && occlusion.minY - clearance + 0.01 < center.y + half
                     && occlusion.minX < center.x
                 {
                     limit = max(limit, occlusion.maxX + clearance)
                 }
-                return (max(0, start - limit), limit > unoccluded + 0.5)
+                return max(0, start - limit)
             case .down:
                 let start = center.y + half + gap
                 var maxCenter = size.height - margin - half
@@ -523,15 +523,14 @@ struct FloatingToolbarPlacement: Equatable {
                         size.height - FloatingToolbarAnchor.cornerSpanInset(
                             radius: corners.bottomRight, crossOffset: size.width - center.x, ballRadius: half, clearance: clearance))
                 }
-                let unoccluded = maxCenter + half
-                var limit = unoccluded
+                var limit = maxCenter + half
                 for occlusion in obstructions.occlusions
                 where occlusion.maxX + clearance - 0.01 > center.x - half && occlusion.minX - clearance + 0.01 < center.x + half
                     && occlusion.maxY > center.y
                 {
                     limit = min(limit, occlusion.minY - clearance)
                 }
-                return (max(0, limit - start), limit < unoccluded - 0.5)
+                return max(0, limit - start)
             case .up:
                 let start = center.y - half - gap
                 var minCenter = margin + half
@@ -547,57 +546,49 @@ struct FloatingToolbarPlacement: Equatable {
                         FloatingToolbarAnchor.cornerSpanInset(
                             radius: corners.topRight, crossOffset: size.width - center.x, ballRadius: half, clearance: clearance))
                 }
-                let unoccluded = minCenter - half
-                var limit = unoccluded
+                var limit = minCenter - half
                 for occlusion in obstructions.occlusions
                 where occlusion.maxX + clearance - 0.01 > center.x - half && occlusion.minX - clearance + 0.01 < center.x + half
                     && occlusion.minY < center.y
                 {
                     limit = max(limit, occlusion.maxY + clearance)
                 }
-                return (max(0, start - limit), limit > unoccluded + 0.5)
+                return max(0, start - limit)
             }
         }
 
         let primary: FloatingToolbarDirection
-        let alongOpposite: FloatingToolbarDirection
-        let inwardPerpendicular: FloatingToolbarDirection
+        let opposite: FloatingToolbarDirection
+        let inward: FloatingToolbarDirection
         switch anchor.edge {
-        case .left:
+        case .left, .right:
             primary = center.y <= size.height / 2 ? .down : .up
-            alongOpposite = primary == .down ? .up : .down
-            inwardPerpendicular = .right
-        case .right:
-            primary = center.y <= size.height / 2 ? .down : .up
-            alongOpposite = primary == .down ? .up : .down
-            inwardPerpendicular = .left
-        case .top:
+            opposite = primary == .down ? .up : .down
+            inward = anchor.edge == .left ? .right : .left
+        case .top, .bottom:
             primary = center.x <= size.width / 2 ? .right : .left
-            alongOpposite = primary == .right ? .left : .right
-            inwardPerpendicular = .down
-        case .bottom:
-            primary = center.x <= size.width / 2 ? .right : .left
-            alongOpposite = primary == .right ? .left : .right
-            inwardPerpendicular = .up
+            opposite = primary == .right ? .left : .right
+            inward = anchor.edge == .top ? .down : .up
         }
 
-        let primaryMetrics = metrics(primary)
-        let chosen: FloatingToolbarDirection
-        if !primaryMetrics.occluded {
-            chosen = primary
-        } else {
-            let oppositeMetrics = metrics(alongOpposite)
-            let perpMetrics = metrics(inwardPerpendicular)
-            let bestAlong = oppositeMetrics.available > primaryMetrics.available ? alongOpposite : primary
-            let bestAlongSpace = max(oppositeMetrics.available, primaryMetrics.available)
-            if ToolbarLayout.floatingSlots(length: bestAlongSpace, itemWidth: itemWidth, closes: closes) > 0 {
-                chosen = bestAlong
-            } else {
-                chosen = perpMetrics.available > bestAlongSpace ? inwardPerpendicular : bestAlong
+        let fixed = itemWidth + (closes ? itemWidth + gap : 0)
+        func requiredLength(_ count: Int) -> CGFloat {
+            count == 0 ? fixed : fixed + gap + 2 * ToolbarLayout.capsuleGroupPadding + CGFloat(count) * itemWidth
+        }
+
+        let needed = requiredLength(min(commandCount, ToolbarLayout.maximumSlots))
+        var chosen = primary
+        var longest: CGFloat = 0
+        for candidate in [primary, opposite, inward] {
+            let length = availableLength(candidate)
+            if length > longest {
+                chosen = candidate
+                longest = length
             }
+            if longest >= needed { break }
         }
         direction = chosen
-        slots = ToolbarLayout.floatingSlots(length: metrics(chosen).available, itemWidth: itemWidth, closes: closes)
+        slots = (0...ToolbarLayout.maximumSlots).last { requiredLength($0) <= longest } ?? 0
     }
 }
 

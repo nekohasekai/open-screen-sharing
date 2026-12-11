@@ -148,7 +148,7 @@ final class KeyInputProxy: UIView, UITextInput {
     override var editingInteractionConfiguration: UIEditingInteractionConfiguration { .none }
 
     override var inputAccessoryView: UIView? {
-        guard !isSystemInput, let controller else { return nil }
+        guard !isSystemInput, !KeyboardAccessoryBar.showsInSession, let controller else { return nil }
         if let accessoryHost { return accessoryHost.view }
         let host = UIHostingController(rootView: KeyboardAccessoryBar(controller: controller))
         if #available(iOS 16, *) {
@@ -157,7 +157,7 @@ final class KeyInputProxy: UIView, UITextInput {
         host.view.backgroundColor = .clear
         host.view.autoresizingMask = [.flexibleHeight]
         host.view.translatesAutoresizingMaskIntoConstraints = true
-        host.view.frame = CGRect(x: 0, y: 0, width: 320, height: 64)
+        host.view.frame = CGRect(x: 0, y: 0, width: 320, height: KeyboardAccessoryBar.height)
         accessoryHost = host
         return host.view
     }
@@ -387,8 +387,8 @@ final class KeyInputProxy: UIView, UITextInput {
     }
 
     private var caretRect: CGRect {
-        guard let screen, let controller else { return .zero }
-        let point = screen.convert(screen.viewPoint(for: controller.pointerPosition), to: self)
+        guard let screen, controller != nil else { return .zero }
+        let point = screen.convert(screen.viewPoint(for: screen.textInputPosition), to: self)
         let height = UIFont.preferredFont(forTextStyle: .body).lineHeight
         return CGRect(x: point.x, y: point.y - height / 2, width: 2, height: height)
     }

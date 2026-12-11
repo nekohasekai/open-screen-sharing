@@ -5,7 +5,8 @@ struct DisplayShape {
     // Portrait shapes keyed by the model identifiers of the CoreSimulator device type profiles. width is the profile's
     // canvasWidth, or width where it has none, / scale. cutout is UIKitCore __UIScreenNativeDisplayExclusionRectForType
     // (iOS 27.2 24B5110a, UUID 56EB6C8F-D489-378F-AABA-81975A6D213E, 0x184913404) and, for iPhone19,x, SpringBoard
-    // sb_displayShapeForScreenType: (iOS 27.2 24B5110a, UUID DC16B497-8B4A-323B-BA45-84E3A4DC5307, 0x226ff8580);
+    // sb_displayShapeForScreenType: (iOS 27.2 24B5110a, UUID DC16B497-8B4A-323B-BA45-84E3A4DC5307, 0x226ff8580;
+    // iOS 27.2 24B91020, UUID E74087EF-D446-33EA-A357-ED6DFB2E4F2D, 0x2256ab154);
     // iPhone10,x and iPhone11,x share the ArtworkDeviceSubType of the iPhone12,x with their cutout. cornerRadius is the
     // profile's DeviceCornerRadius MobileGestalt answer, which UIKitCore -[UIScreen _displayCornerRadius] returns (block
     // 0x18485c2d8), for the profiles with a minRuntimeVersion below 26, except iPad Air (3rd generation), which answers
@@ -49,6 +50,7 @@ struct DisplayShape {
         "iPhone18,5": (390, CGRect(x: 343.0 / 3, y: 0, width: 484.0 / 3, height: 101.0 / 3), nil),
         "iPhone19,2": (402, CGRect(x: 461.0 / 3, y: 14, width: 284.0 / 3, height: 110.0 / 3), nil),
         "iPhone19,3": (440, CGRect(x: 518.0 / 3, y: 14, width: 284.0 / 3, height: 110.0 / 3), nil),
+        "iPhone19,4": (466, CGRect(x: 399, y: 30, width: 37, height: 37), nil),
         "iPhone19,7": (440, CGRect(x: 518.0 / 3, y: 14, width: 284.0 / 3, height: 110.0 / 3), nil),
         "iPad8,1": (834, nil, 18),
         "iPad8,2": (834, nil, 18),
@@ -108,7 +110,15 @@ struct DisplayShape {
     let cornerRadius: CGFloat?
 
     init?(screen: UIScreen, orientation: UIInterfaceOrientation) {
-        guard screen == UIScreen.main, let shape = Self.portraitShapes[DeviceModel.identifier] else { return nil }
+        guard let shape = Self.portraitShapes[DeviceModel.identifier] else { return nil }
+        if DeviceModel.identifier == "iPhone19,4" {
+            let native = screen.nativeBounds.size
+            guard Int(min(native.width, native.height).rounded()) == 1398,
+                Int(max(native.width, native.height).rounded()) == 2034
+            else { return nil }
+        } else {
+            guard screen == UIScreen.main else { return nil }
+        }
         let size = screen.bounds.size
         let width = min(size.width, size.height)
         let height = max(size.width, size.height)

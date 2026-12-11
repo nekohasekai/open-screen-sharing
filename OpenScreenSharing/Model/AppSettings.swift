@@ -97,7 +97,7 @@ final class AppSettings {
         cursorStyle = store.value(CursorStyle.self, for: Key.cursorStyle) ?? .system
         pictureFillsScreen = store.value(Bool.self, for: Key.pictureFillsScreen) ?? true
         #if os(iOS)
-        pinchZooms = store.value(Bool.self, for: Key.pinchZooms) ?? (UIDevice.current.userInterfaceIdiom == .phone)
+        pinchZooms = store.value(Bool.self, for: Key.pinchZooms) ?? (UIDevice.current.userInterfaceIdiom == .phone && DeviceModel.identifier != "iPhone19,4")
         followsDeviceOrientation = store.value(Bool.self, for: Key.followsDeviceOrientation) ?? false
         usesTabBar = store.value(Bool.self, for: Key.usesTabBar) ?? false
         #else

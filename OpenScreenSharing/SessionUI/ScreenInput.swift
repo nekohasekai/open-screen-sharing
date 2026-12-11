@@ -35,6 +35,7 @@ final class ScreenInput: NSObject, UIGestureRecognizerDelegate, UIPointerInterac
     }
     private var holdTask: Task<Void, Never>?
     private var nativeTouches: [UITouch: Int64] = [:]
+    private var nativeTap: (start: CGPoint, time: TimeInterval)?
     private var nextNativeTouchID: Int64 = 0
 
     private var pointerTouches: Set<UITouch> = []
@@ -262,12 +263,26 @@ final class ScreenInput: NSObject, UIGestureRecognizerDelegate, UIPointerInterac
 
 
     private func nativeTouch(_ touch: UITouch, phase: TouchPhase) -> RemoteTouch {
-        RemoteTouch(id: nativeTouches[touch] ?? 0, phase: phase, location: view.imagePoint(for: touch.location(in: view)))
+        let location = touch.location(in: view)
+        if phase == .began {
+            nativeTap = nativeTouches.count == 1 ? (location, touch.timestamp) : nil
+        } else if let tap = nativeTap,
+            touch.timestamp - tap.time > Self.tapDuration || hypot(location.x - tap.start.x, location.y - tap.start.y) > Self.tapSlop
+        {
+            nativeTap = nil
+        }
+        return RemoteTouch(id: nativeTouches[touch] ?? 0, phase: phase, location: view.imagePoint(for: location))
     }
 
     private func liftNativeTouches(_ touches: Set<UITouch>, phase: TouchPhase) {
-        controller.sendTouches(touches.map { nativeTouch($0, phase: phase) })
+        guard !touches.isEmpty else { return }
+        let lifted = touches.map { nativeTouch($0, phase: phase) }
+        controller.sendTouches(lifted)
         for touch in touches { nativeTouches[touch] = nil }
+        if phase == .ended, nativeTap != nil, controller.touchesNatively, let tap = lifted.first {
+            view.lastNativeTap = tap.location
+        }
+        nativeTap = nil
     }
 
 

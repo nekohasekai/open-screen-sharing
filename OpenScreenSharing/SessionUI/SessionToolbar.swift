@@ -124,8 +124,7 @@ struct FloatingToolbar: View {
 
     #if os(iOS)
     private var floating: some View {
-        let isFullScreen = controller.isFullScreen
-        return GeometryReader { proxy in
+        GeometryReader { proxy in
             let frame = proxy.frame(in: .global)
             let touchesEdges = EdgeTouches(
                 left: windowFrame.width > 0 && frame.minX - windowFrame.minX < 1,
@@ -138,7 +137,6 @@ struct FloatingToolbar: View {
             }
         }
         .coordinateSpace(name: Self.coordinateSpaceName)
-        .ignoresSafeArea(isFullScreen ? .container : [])
         .background {
             Color.clear
                 .onGeometryChangeCompat(for: CGRect.self) { $0.frame(in: .global) } action: { windowFrame = $0 }
@@ -184,6 +182,7 @@ struct FloatingToolbar: View {
             anchor: anchor,
             itemWidth: itemSize,
             closes: closes,
+            commandCount: plan.inBar.count + plan.overflow.count,
             obstructions: obstructions
         )
         let floatingPlan = ToolbarLayout.layout(for: controller).plan(for: controller, slots: placement.slots)

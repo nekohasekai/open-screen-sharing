@@ -1764,9 +1764,13 @@ final class SessionController: Identifiable {
         setKeyboardVisible(!isKeyboardVisible)
     }
 
+    #if os(iOS)
     func keyboardVisibilityDidChange(_ visible: Bool) {
+        let wasNative = touchesNatively
         isKeyboardVisible = visible
+        if wasNative != touchesNatively { updatePointerForTouchMode() }
     }
+    #endif
 
     func setUsesHardwareKeyboard(_ uses: Bool) {
         usesHardwareKeyboard = uses
@@ -1834,17 +1838,20 @@ final class SessionController: Identifiable {
         guard on != isNativeTouchOn else { return }
         isNativeTouchOn = on
         #if os(iOS)
-        if on {
-            if touchesNatively, !isSystemPointerOverPicture, !isPointerLocked {
-                hidePointerForTouch()
-            }
-        } else if isControlling, !remotePointerVisible {
-            remotePointerVisible = true
-            pipeline.setCursorPosition(pointerPosition, visible: true)
-        }
+        if !isKeyboardVisible { updatePointerForTouchMode() }
         #endif
         rememberState()
     }
+
+    #if os(iOS)
+    private func updatePointerForTouchMode() {
+        if touchesNatively {
+            if !isSystemPointerOverPicture, !isPointerLocked { hidePointerForTouch() }
+        } else if isControlling {
+            updateLocalPointer(to: screen?.lastNativeTap ?? pointerPosition)
+        }
+    }
+    #endif
 
     func setZoomMode(_ on: Bool) {
         guard on != isZoomModeOn else { return }
@@ -1862,12 +1869,18 @@ final class SessionController: Identifiable {
     }
 
 
-    func movePointer(to point: CGPoint) {
-        let clamped = clampToImage(point)
-        pointerPosition = clamped
+    private func updateLocalPointer(to point: CGPoint) {
+        #if os(iOS)
+        screen?.lastNativeTap = nil
+        #endif
+        pointerPosition = clampToImage(point)
         lastPointerMoveTime = CACurrentMediaTime()
         remotePointerVisible = true
-        pipeline.setCursorPosition(clamped, visible: true)
+        pipeline.setCursorPosition(pointerPosition, visible: true)
+    }
+
+    func movePointer(to point: CGPoint) {
+        updateLocalPointer(to: point)
         guard isControlling else {
             updateAssistCursor()
             return
@@ -1876,7 +1889,7 @@ final class SessionController: Identifiable {
     }
 
     var touchesNatively: Bool {
-        isNativeTouchOn && capabilities.contains(.touch) && isControlling
+        isNativeTouchOn && !isKeyboardVisible && capabilities.contains(.touch) && isControlling
     }
 
     func hidePointerForTouch() {

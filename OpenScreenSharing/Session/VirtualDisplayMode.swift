@@ -1,5 +1,10 @@
 import CoreGraphics
 import Foundation
+#if os(iOS)
+import UIKit
+#else
+import AppKit
+#endif
 
 nonisolated struct VirtualDisplayMode: Hashable, Sendable {
     var width: Int
@@ -42,12 +47,33 @@ nonisolated struct VirtualDisplayMode: Hashable, Sendable {
         )
     }
 
+    @MainActor
     static func largestSide(onScreen screen: CGSize, screenScale: CGFloat) -> Int {
-        guard
-            let mode = VirtualDisplayMode(
-                matching: screen, screenScale: screenScale, resolutionScale: resolutionScaleRange.upperBound)
-        else { return 0 }
-        return max(mode.pixelWidth, mode.pixelHeight)
+        var displays = [(size: screen, scale: screenScale)]
+        #if os(iOS)
+        for scene in UIApplication.shared.connectedScenes {
+            if let windowScene = scene as? UIWindowScene {
+                displays.append((windowScene.screen.bounds.size, windowScene.screen.scale))
+            }
+        }
+        // CoreSimulator iPhone Duo.simdevicetype capabilities.plist displays[1]: 2007×2853 at 3x.
+        if DeviceModel.identifier == "iPhone19,4" {
+            displays.append((CGSize(width: 669, height: 951), 3))
+        }
+        #else
+        for screen in NSScreen.screens {
+            displays.append((screen.frame.size, screen.backingScaleFactor))
+        }
+        #endif
+        var largest = 0
+        for display in displays {
+            if let mode = VirtualDisplayMode(
+                matching: display.size, screenScale: display.scale, resolutionScale: resolutionScaleRange.upperBound)
+            {
+                largest = max(largest, mode.pixelWidth, mode.pixelHeight)
+            }
+        }
+        return largest
     }
 
     func aligned(toWidthMultiple multiple: Int) -> VirtualDisplayMode {

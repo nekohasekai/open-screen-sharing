@@ -32,6 +32,38 @@ struct RemoteScreenView: UIViewRepresentable {
     }
 }
 
+// UIHostingController takes its interface orientation lock preference from its last child view controller
+// (SwiftUI's override of childViewControllerForInterfaceOrientationLock).
+@available(iOS 26, *)
+struct SessionOrientationLock: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Controller {
+        Controller()
+    }
+
+    func updateUIViewController(_ controller: Controller, context: Context) {}
+
+    final class Controller: UIViewController {
+        private var isTransitioning = false
+
+        override var prefersInterfaceOrientationLocked: Bool {
+            !isTransitioning && SessionOrientation.prefersLock(in: viewIfLoaded?.window?.windowScene)
+        }
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            setNeedsUpdateOfPrefersInterfaceOrientationLocked()
+        }
+
+        override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
+            super.viewWillTransition(to: size, with: coordinator)
+            isTransitioning = coordinator.animate(alongsideTransition: nil) { [weak self] _ in
+                self?.isTransitioning = false
+                self?.setNeedsUpdateOfPrefersInterfaceOrientationLocked()
+            }
+        }
+    }
+}
+
 final class RemoteScreenUIView: UIView, RemoteScreen {
     override class var layerClass: AnyClass { CAMetalLayer.self }
 
@@ -52,6 +84,7 @@ final class RemoteScreenUIView: UIView, RemoteScreen {
     private var viewportCenter: CGPoint?
     private var keyboardLift: CGFloat = 0
     private var keyboardTop: CGFloat?
+    var lastNativeTap: CGPoint?
 
     private var metalLayer: CAMetalLayer { layer as! CAMetalLayer }
 
@@ -227,6 +260,7 @@ final class RemoteScreenUIView: UIView, RemoteScreen {
     }
 
     func imageSizeDidChange() {
+        lastNativeTap = nil
         if controller.scaleMode == .actualSize {
             applyScale(.actualSize)
         } else if controller.scaleMode == .fit {
@@ -250,9 +284,16 @@ final class RemoteScreenUIView: UIView, RemoteScreen {
 
     private var coveredKeyboardTop: CGFloat? {
         guard keyInput.isFirstResponder else { return nil }
-        let top = keyboardLayoutGuide.layoutFrame.minY
+        var top = keyboardLayoutGuide.layoutFrame.minY
+        if KeyboardAccessoryBar.showsInSession {
+            top = min(top, safeAreaLayoutGuide.layoutFrame.maxY) - KeyboardAccessoryBar.height
+        }
         let area = fitArea
         return top > area.minY && top < area.maxY ? top : nil
+    }
+
+    var textInputPosition: CGPoint {
+        lastNativeTap ?? controller.pointerPosition
     }
 
     private func liftAboveKeyboard() {
@@ -261,16 +302,15 @@ final class RemoteScreenUIView: UIView, RemoteScreen {
             return
         }
         let margin: CGFloat = 48
-        let unlifted = imageRect.offsetBy(dx: 0, dy: keyboardLift)
-        let pointerY = unlifted.minY + controller.pointerPosition.y * displayScale
-        let highest = max(0, unlifted.maxY - keyboardTop)
-        var lift = keyboardLift
-        if pointerY - lift > keyboardTop - margin {
-            lift = pointerY - (keyboardTop - margin)
-        } else if pointerY - lift < fitArea.minY + margin {
-            lift = pointerY - (fitArea.minY + margin)
+        let rect = imageRect
+        let inputY = rect.minY + textInputPosition.y * displayScale
+        let highest = max(0, rect.maxY + keyboardLift - keyboardTop)
+        if inputY > keyboardTop - margin {
+            keyboardLift += inputY - (keyboardTop - margin)
+        } else if inputY < fitArea.minY + margin {
+            keyboardLift += inputY - (fitArea.minY + margin)
         }
-        keyboardLift = min(max(lift, 0), highest)
+        keyboardLift = min(max(keyboardLift, 0), highest)
     }
 
     private var fitScale: CGFloat {
@@ -486,7 +526,7 @@ final class RemoteScreenUIView: UIView, RemoteScreen {
     private func beginSystemInput() -> Bool {
         guard window != nil, !systemInput.isFirstResponder else { return false }
         systemInputReturnsToKeyboard = keyInput.isFirstResponder
-        systemInput.frame = CGRect(origin: viewPoint(for: controller.pointerPosition), size: CGSize(width: 1, height: 1))
+        systemInput.frame = CGRect(origin: viewPoint(for: textInputPosition), size: CGSize(width: 1, height: 1))
         return systemInput.beginSystemInput()
     }
 

@@ -64,7 +64,7 @@ struct ScreenObstructions: Equatable {
 
     func topCornerInset(left: Bool, in area: CGRect) -> CGFloat? {
         let radius = left ? topLeft : topRight
-        let side = CGRect(x: left ? area.minX : area.midX, y: area.minY, width: area.width / 2, height: area.height)
+        let side = CGRect(x: left ? area.minX : area.midX, y: area.minY, width: area.width / 2, height: area.height / 2)
         guard radius > 0, !occlusions.contains(where: { $0.intersects(side) }) else { return nil }
         return Self.cornerInset(radius: radius)
     }
@@ -102,7 +102,17 @@ struct ScreenObstructions: Equatable {
             let source = CGRect(
                 x: left ? area.minX : area.maxX - radius, y: top ? area.minY : area.maxY - radius, width: radius, height: radius)
             let inset = Self.cornerInset(radius: radius) + LoupeSpot.borderWidth
-            return LoupeSpot(source: source, frame: source.offsetBy(dx: left ? inset : -inset, dy: top ? inset : -inset))
+            var frame = source.offsetBy(dx: left ? inset : -inset, dy: top ? inset : -inset)
+            for occlusion in occlusions where frame.insetBy(dx: -offset, dy: -offset).intersects(occlusion) {
+                let shiftedX = left ? occlusion.maxX + offset : occlusion.minX - offset - frame.width
+                let shiftedY = top ? occlusion.maxY + offset : occlusion.minY - offset - frame.height
+                if abs(shiftedX - frame.minX) <= abs(shiftedY - frame.minY) {
+                    frame.origin.x = shiftedX
+                } else {
+                    frame.origin.y = shiftedY
+                }
+            }
+            return LoupeSpot(source: source, frame: frame)
         }
         return nil
     }

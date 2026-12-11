@@ -106,6 +106,7 @@ struct SessionView: View {
     var body: some View {
         WithPerceptionTracking {
             let dock = dock
+            let showsKeyboardBar = KeyboardAccessoryBar.showsInSession && controller.isKeyboardVisible
             let plan = ToolbarLayout.layout(for: controller).plan(for: controller, slots: toolbarSlots)
             screen
                 .ignoresSafeArea()
@@ -113,6 +114,9 @@ struct SessionView: View {
                     Color.black.ignoresSafeArea()
                     FullScreenReader(isFullScreen: $controller.isFullScreen)
                         .ignoresSafeArea()
+                    if #available(iOS 26, *) {
+                        SessionOrientationLock()
+                    }
                 }
                 .overlay(alignment: .topTrailing) {
                     if settings.showsDebugInfo, controller.phase.isActive {
@@ -126,6 +130,11 @@ struct SessionView: View {
                 .overlay {
                     if isSelectedTab == nil {
                         FloatingToolbar(controller: controller, plan: plan, dock: dock, closes: closesToolbar, onClose: controller.close)
+                            .onGeometryChangeCompat(for: CGSize.self) { $0.size } action: { toolbarArea = $0 }
+                            .ignoresSafeArea(
+                                controller.isFullScreen ? .container : [],
+                                edges: showsKeyboardBar ? [.top, .horizontal] : .all
+                            )
                     }
                 }
                 .onGeometryChangeCompat(for: CGFloat.self) { proxy in
@@ -133,10 +142,10 @@ struct SessionView: View {
                 } action: { width in
                     tabBarWidth = width
                 }
-                .background {
-                    Color.clear
-                        .onGeometryChangeCompat(for: CGSize.self) { $0.size } action: { toolbarArea = $0 }
-                        .ignoresSafeArea(controller.isFullScreen ? .container : [])
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if showsKeyboardBar {
+                        KeyboardAccessoryBar(controller: controller)
+                    }
                 }
                 .preferredColorScheme(isActive ? colorScheme : nil)
                 .statusBarHidden(controller.isFullScreen)

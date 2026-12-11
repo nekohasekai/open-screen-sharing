@@ -3,6 +3,11 @@ import Perception
 import SwiftUI
 
 struct KeyboardAccessoryBar: View {
+    // On iPhone Duo, UITextEffectsWindow can keep its portrait bounds after the session rotates.
+    // iPad's floating keyboard carries its own accessory with it.
+    static var showsInSession: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+    static let height: CGFloat = 56
+
     let controller: SessionController
 
     var body: some View {
@@ -47,7 +52,7 @@ struct KeyboardAccessoryBar: View {
             .buttonStyle(.plain)
             .font(.body.weight(.medium))
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-            .frame(height: 64)
+            .frame(height: Self.height)
         }
     }
 
