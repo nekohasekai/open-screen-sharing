@@ -6,7 +6,6 @@ import (
 	"io/fs"
 	"net"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	"github.com/nekohasekai/open-screen-sharing/internal/rfb/filecopy"
@@ -74,44 +73,30 @@ func classifyFileError(err error) int32 {
 	return FileErrorFailed
 }
 
-type FileTransfer struct {
-	transfer *filecopy.Transfer
-	cancel   context.CancelFunc
-}
-
-func (t *FileTransfer) TransferID() int64 {
-	return int64(t.transfer.ID())
-}
-
-func (t *FileTransfer) Cancel() error {
-	go t.transfer.Cancel()
-	t.cancel()
-	return nil
-}
-
-func (s *Session) UploadFile(localPath string, remoteFolder string) (*FileTransfer, error) {
+func (s *Session) UploadFile(localPath string, remoteFolder string) (int64, error) {
 	client, err := s.connected()
 	if err != nil {
-		return nil, err
+		return 0, err
 	}
 	if remoteFolder == "" {
 		remoteFolder = defaultUploadFolder
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	transferID := new(atomic.Int64)
-	transfer, err := client.FileCopy().Upload(ctx, filecopy.PathSource(localPath), remoteFolder, s.fileProgress(transferID))
-	return s.startTransfer(transfer, transferID, cancel, err)
+	return s.startTransfer(client.FileCopy().Upload(context.Background(), filecopy.PathSource(localPath), remoteFolder, s.fileProgress))
 }
 
-func (s *Session) DownloadFile(remotePath string, localFolder string) (*FileTransfer, error) {
+func (s *Session) DownloadFile(remotePath string, localFolder string) (int64, error) {
 	client, err := s.connected()
 	if err != nil {
-		return nil, err
+		return 0, err
 	}
-	ctx, cancel := context.WithCancel(context.Background())
-	transferID := new(atomic.Int64)
-	transfer, err := client.FileCopy().Download(ctx, remotePath, localFolder, s.fileProgress(transferID))
-	return s.startTransfer(transfer, transferID, cancel, err)
+	return s.startTransfer(client.FileCopy().Download(context.Background(), remotePath, localFolder, s.fileProgress))
+}
+
+func (s *Session) CancelTransfer(id int64) {
+	client, err := s.connected()
+	if err == nil {
+		client.FileCopy().Cancel(uint32(id))
+	}
 }
 
 const downloadFilesIdleTimeout = 30 * time.Second
@@ -142,29 +127,22 @@ func (s *Session) DownloadFiles(remotePaths string, localFolder string) error {
 	return nil
 }
 
-func (s *Session) fileProgress(transferID *atomic.Int64) func(filecopy.Progress) {
-	return func(progress filecopy.Progress) {
-		id := transferID.Load()
-		if id != 0 {
-			s.handler.OnFileTransferProgress(id, progress.Transferred, progress.Total)
-		}
-	}
+func (s *Session) fileProgress(progress filecopy.Progress) {
+	s.handler.OnFileTransferProgress(int64(progress.TransferID), progress.Transferred, progress.Total)
 }
 
-func (s *Session) startTransfer(transfer *filecopy.Transfer, transferID *atomic.Int64, cancel context.CancelFunc, err error) (*FileTransfer, error) {
+func (s *Session) startTransfer(transfer *filecopy.Transfer, err error) (int64, error) {
 	if err != nil {
-		cancel()
-		return nil, err
+		return 0, err
 	}
-	transferID.Store(int64(transfer.ID()))
+	id := int64(transfer.ID())
 	go func() {
 		result, waitErr := transfer.Wait(context.Background())
-		cancel()
 		message := ""
 		if waitErr != nil {
 			message = waitErr.Error()
 		}
-		s.handler.OnFileTransferFinished(int64(transfer.ID()), result.Name, classifyFileError(waitErr), message)
+		s.handler.OnFileTransferFinished(id, result.Name, classifyFileError(waitErr), message)
 	}()
-	return &FileTransfer{transfer: transfer, cancel: cancel}, nil
+	return id, nil
 }

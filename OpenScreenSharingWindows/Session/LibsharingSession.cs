@@ -8,7 +8,6 @@ using GoClipboard = Io.Nekohasekai.Libsharing.Clipboard;
 using GoClipboardItem = Io.Nekohasekai.Libsharing.ClipboardItem;
 using GoCursorImage = Io.Nekohasekai.Libsharing.CursorImage;
 using GoDisplayList = Io.Nekohasekai.Libsharing.DisplayList;
-using GoFileTransfer = Io.Nekohasekai.Libsharing.FileTransfer;
 using GoFramebufferUpdate = Io.Nekohasekai.Libsharing.FramebufferUpdate;
 using GoHighPerformanceOptions = Io.Nekohasekai.Libsharing.HighPerformanceOptions;
 using GoLibsharing = Io.Nekohasekai.Libsharing.Libsharing;
@@ -29,7 +28,6 @@ public sealed class LibsharingSession
     private readonly SessionEventSink _sink;
     private readonly Handler _handler;
     private readonly Lock _gate = new();
-    private readonly Dictionary<long, GoFileTransfer> _transfers = [];
     private volatile GoSession? _session;
 
     private bool _receivesAudio;
@@ -489,39 +487,15 @@ public sealed class LibsharingSession
     }
 
     public long UploadFile(string localPath, string remoteFolder) =>
-        Track(Require(session => session.UploadFile(localPath, remoteFolder)));
+        Require(session => session.UploadFile(localPath, remoteFolder));
 
     public long DownloadFile(string remotePath, string localFolder) =>
-        Track(Require(session => session.DownloadFile(remotePath, localFolder)));
-
-    private long Track(GoFileTransfer transfer)
-    {
-        var id = transfer.TransferID();
-        lock (_gate)
-        {
-            _transfers[id] = transfer;
-        }
-        return id;
-    }
+        Require(session => session.DownloadFile(remotePath, localFolder));
 
     public void DownloadFiles(IReadOnlyList<string> remotePaths, string localFolder) =>
         Require(session => session.DownloadFiles(string.Join('\n', remotePaths), localFolder));
 
-    public void CancelTransfer(long id)
-    {
-        GoFileTransfer? transfer;
-        lock (_gate)
-        {
-            _transfers.TryGetValue(id, out transfer);
-        }
-        try
-        {
-            transfer?.Cancel();
-        }
-        catch
-        {
-        }
-    }
+    public void CancelTransfer(long id) => Call(session => session.CancelTransfer(id));
 
     public long StartDrop(IReadOnlyList<string> names) =>
         Require(session => session.StartDrop(string.Join('\n', names)));
@@ -554,30 +528,6 @@ public sealed class LibsharingSession
             {
                 _highPerformanceRunning = false;
             }
-        }
-    }
-
-    private void TransferFinished(long id)
-    {
-        GoFileTransfer? transfer;
-        lock (_gate)
-        {
-            _transfers.Remove(id, out transfer);
-        }
-        transfer?.Dispose();
-    }
-
-    private void Disconnected()
-    {
-        GoFileTransfer[] transfers;
-        lock (_gate)
-        {
-            transfers = [.. _transfers.Values];
-            _transfers.Clear();
-        }
-        foreach (var transfer in transfers)
-        {
-            transfer.Dispose();
         }
     }
 
@@ -709,10 +659,6 @@ public sealed class LibsharingSession
                         fingerprint = _info.Fingerprint;
                     }
                     framebuffer?.Release();
-                    if (_owner.TryGetTarget(out var owner))
-                    {
-                        owner.Disconnected();
-                    }
                     var failure = LibsharingValues.Failure(errorCode, text, fingerprint, started);
                     Sink()?.PhaseChanged(failure is null ? SessionPhase.Disconnected : SessionPhase.Failed(failure));
                     break;
@@ -1228,10 +1174,6 @@ public sealed class LibsharingSession
 
         public void OnFileTransferFinished(long transferID, string name, int errorCode, string message)
         {
-            if (_owner.TryGetTarget(out var owner))
-            {
-                owner.TransferFinished(transferID);
-            }
             Sink()?.FileTransferFinished(
                 transferID,
                 string.IsNullOrEmpty(name) ? null : name,

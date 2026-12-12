@@ -10,7 +10,6 @@ nonisolated final class LibsharingRemoteSession: RemoteSession, @unchecked Senda
     private let lock = NSLock()
     private let session: LibsharingSession?
     private let handler: LibsharingHandler
-    private var transfers: [Int64: LibsharingFileTransfer] = [:]
     private var receivesAudio: Bool
     private var highPerformanceRunning = false
     private var restartingHighPerformance = false
@@ -61,9 +60,6 @@ nonisolated final class LibsharingRemoteSession: RemoteSession, @unchecked Senda
         handler.session = session
         handler.onConnected = { [weak self] supportsHighPerformance in
             self?.connected(supportsHighPerformance: supportsHighPerformance)
-        }
-        handler.onTransferFinished = { [weak self] id in
-            self?.transferFinished(id)
         }
         handler.onMediaStopped = { [weak self] in
             guard let self else { return }
@@ -309,21 +305,15 @@ nonisolated final class LibsharingRemoteSession: RemoteSession, @unchecked Senda
 
     func uploadFile(_ localURL: URL, remoteFolder: String) throws -> Int64 {
         guard let session else { throw MessageError("not connected") }
-        let transfer = try session.uploadFile(localURL.path, remoteFolder: remoteFolder)
-        let id = transfer.transferID()
-        lock.lock()
-        transfers[id] = transfer
-        lock.unlock()
+        var id: Int64 = 0
+        try session.uploadFile(localURL.path, remoteFolder: remoteFolder, ret0_: &id)
         return id
     }
 
     func downloadFile(_ remotePath: String, localFolder: URL) throws -> Int64 {
         guard let session else { throw MessageError("not connected") }
-        let transfer = try session.downloadFile(remotePath, localFolder: localFolder.path)
-        let id = transfer.transferID()
-        lock.lock()
-        transfers[id] = transfer
-        lock.unlock()
+        var id: Int64 = 0
+        try session.downloadFile(remotePath, localFolder: localFolder.path, ret0_: &id)
         return id
     }
 
@@ -353,16 +343,7 @@ nonisolated final class LibsharingRemoteSession: RemoteSession, @unchecked Senda
     }
 
     func cancelTransfer(_ id: Int64) {
-        lock.lock()
-        let transfer = transfers[id]
-        lock.unlock()
-        try? transfer?.cancel()
-    }
-
-    fileprivate func transferFinished(_ id: Int64) {
-        lock.lock()
-        transfers[id] = nil
-        lock.unlock()
+        session?.cancelTransfer(id)
     }
 
     func setReceivesAudio(_ receivesAudio: Bool) {
@@ -488,7 +469,6 @@ nonisolated private final class LibsharingHandler: NSObject, LibsharingSessionHa
     private var screenPointsPerPixel = 0.5
     var onConnected: (@Sendable (Bool) -> Void)?
     var onMediaStopped: (@Sendable () -> Void)?
-    var onTransferFinished: (@Sendable (Int64) -> Void)?
     private let cursorLock = NSRecursiveLock()
     private var cursorAssets: MacCursorAssets?
     private var lastCursor: LibsharingCursorImage?
@@ -905,7 +885,6 @@ nonisolated private final class LibsharingHandler: NSObject, LibsharingSessionHa
     }
 
     func onFileTransferFinished(_ transferID: Int64, name: String?, errorCode: Int32, message: String?) {
-        onTransferFinished?(transferID)
         let kind: FileTransferError.Kind? =
             switch errorCode {
             case LibsharingFileErrorNone: nil

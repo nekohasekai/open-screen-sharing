@@ -111,6 +111,15 @@ func (m *Manager) Close(err error) {
 	}
 }
 
+func (m *Manager) Cancel(id uint32) {
+	m.access.Lock()
+	transfer := m.transfers[id]
+	m.access.Unlock()
+	if transfer != nil {
+		go transfer.Cancel()
+	}
+}
+
 func (m *Manager) register(transfer *Transfer) error {
 	m.access.Lock()
 	defer m.access.Unlock()
@@ -128,6 +137,7 @@ func (m *Manager) register(transfer *Transfer) error {
 		m.nextSession++
 	}
 	transfer.session = m.nextSession
+	transfer.progress.TransferID = transfer.session
 	m.transfers[transfer.session] = transfer
 	if transfer.direction == FromMac {
 		m.downloads++

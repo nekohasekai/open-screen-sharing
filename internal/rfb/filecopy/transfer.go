@@ -16,6 +16,7 @@ const (
 )
 
 type Progress struct {
+	TransferID  uint32
 	Total       int64
 	Transferred int64
 	Item        string

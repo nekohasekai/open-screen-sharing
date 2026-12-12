@@ -749,6 +749,7 @@ class SessionController(
             sink.setSceneInBackground(true)
         }
         this.keepsAlive = keepsAlive
+        transfers = emptyList()
         this.session = session
         this.sink = sink
         updateRemoteWakefulness()
@@ -1655,6 +1656,7 @@ class SessionController(
         name: String?,
         error: FileTransferError?,
     ) {
+        val promised = promisedFiles.remove(id)
         update(id) { transfer ->
             transfer.temporaryFiles.forEach(::removeTemporary)
             transfer.copy(
@@ -1669,7 +1671,7 @@ class SessionController(
                 temporaryFiles = emptyList(),
             )
         }
-        promisedFiles.remove(id)?.let { promised ->
+        if (promised != null) {
             when {
                 error != null -> promised.completion(Result.failure(error))
                 !name.isNullOrEmpty() -> promised.completion(Result.success(File(promised.folder, name)))

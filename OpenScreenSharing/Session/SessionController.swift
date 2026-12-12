@@ -604,6 +604,7 @@ final class SessionController: Identifiable {
             sink.setSceneInBackground(true)
         }
         self.keepsAlive = keepsAlive
+        transfers = []
         self.session = session
         self.sink = sink
         updateRemoteWakefulness()
@@ -1276,8 +1277,8 @@ final class SessionController: Identifiable {
             return
         }
         transfers.append(FileTransfer(id: id, direction: .download, name: name))
-        progress.cancellationHandler = { [weak self] in
-            Task { @MainActor in self?.session?.cancelTransfer(id) }
+        progress.cancellationHandler = { [weak session] in
+            Task { @MainActor in session?.cancelTransfer(id) }
         }
         promisedFiles[id] = PromisedFile(folder: folder, progress: progress, completion: completion)
     }
@@ -1397,6 +1398,7 @@ final class SessionController: Identifiable {
     }
 
     fileprivate func handleTransferFinished(id: Int64, name: String?, error: FileTransferError?) {
+        let promised = promisedFiles.removeValue(forKey: id)
         update(id) { transfer in
             if let name, !name.isEmpty { transfer.name = name }
             switch error {
@@ -1413,7 +1415,7 @@ final class SessionController: Identifiable {
             transfer.temporaryURLs.forEach { try? FileManager.default.removeItem(at: $0) }
             transfer.temporaryURLs = []
         }
-        if let promised = promisedFiles.removeValue(forKey: id) {
+        if let promised {
             if let error {
                 promised.completion(.failure(error))
             } else if let name, !name.isEmpty {

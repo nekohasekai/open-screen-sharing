@@ -7,7 +7,6 @@ import androidx.compose.ui.geometry.Rect
 import io.nekohasekai.libsharing.AudioPacket
 import io.nekohasekai.libsharing.CursorImage
 import io.nekohasekai.libsharing.DisplayList
-import io.nekohasekai.libsharing.FileTransfer
 import io.nekohasekai.libsharing.FramebufferUpdate
 import io.nekohasekai.libsharing.HighPerformanceOptions
 import io.nekohasekai.libsharing.Libsharing
@@ -39,7 +38,6 @@ class LibsharingRemoteSession(private val configuration: SessionConfiguration, d
     private val lock = Any()
     private val session: Session?
     private val handler: LibsharingHandler
-    private val transfers = HashMap<Long, FileTransfer>()
     private var receivesAudio: Boolean
     private var highPerformanceRunning = false
     private var restartingHighPerformance = false
@@ -88,7 +86,6 @@ class LibsharingRemoteSession(private val configuration: SessionConfiguration, d
         handler.session = WeakReference(session)
         val owner = WeakReference(this)
         handler.connected = { supportsHighPerformance -> owner.get()?.connected(supportsHighPerformance) }
-        handler.transferFinished = { id -> owner.get()?.transferFinished(id) }
         handler.mediaStopped = {
             owner.get()?.let { self ->
                 synchronized(self.lock) {
@@ -306,18 +303,12 @@ class LibsharingRemoteSession(private val configuration: SessionConfiguration, d
 
     override fun uploadFile(localFile: File, remoteFolder: String): Long {
         val session = session ?: throw MessageError("not connected")
-        val transfer = session.uploadFile(localFile.path, remoteFolder)
-        val id = transfer.transferID()
-        synchronized(lock) { transfers[id] = transfer }
-        return id
+        return session.uploadFile(localFile.path, remoteFolder)
     }
 
     override fun downloadFile(remotePath: String, localFolder: File): Long {
         val session = session ?: throw MessageError("not connected")
-        val transfer = session.downloadFile(remotePath, localFolder.path)
-        val id = transfer.transferID()
-        synchronized(lock) { transfers[id] = transfer }
-        return id
+        return session.downloadFile(remotePath, localFolder.path)
     }
 
     override fun downloadFiles(remotePaths: List<String>, localFolder: File) {
@@ -344,12 +335,7 @@ class LibsharingRemoteSession(private val configuration: SessionConfiguration, d
     }
 
     override fun cancelTransfer(id: Long) {
-        val transfer = synchronized(lock) { transfers[id] }
-        runCatching { transfer?.cancel() }
-    }
-
-    private fun transferFinished(id: Long) {
-        synchronized(lock) { transfers.remove(id) }
+        session?.cancelTransfer(id)
     }
 
     override fun setReceivesAudio(receivesAudio: Boolean) {
@@ -494,8 +480,6 @@ private class LibsharingHandler(
     @Volatile
     var mediaStopped: (() -> Unit)? = null
 
-    @Volatile
-    var transferFinished: ((Long) -> Unit)? = null
     private val cursorLock = Any()
     private var cursorAssets: MacCursorAssets? = null
     private var lastCursor: CursorImage? = null
@@ -896,7 +880,6 @@ private class LibsharingHandler(
     }
 
     override fun onFileTransferFinished(transferID: Long, name: String?, errorCode: Int, message: String?) {
-        transferFinished?.invoke(transferID)
         val kind = when (errorCode) {
             Libsharing.FileErrorNone -> null
             Libsharing.FileErrorCancelled -> FileTransferError.Kind.Cancelled
