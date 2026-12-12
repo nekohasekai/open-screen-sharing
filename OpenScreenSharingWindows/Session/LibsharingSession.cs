@@ -5,6 +5,7 @@ using Windows.Foundation;
 using GoAudioFormat = Io.Nekohasekai.Libsharing.AudioFormat;
 using GoAudioPacket = Io.Nekohasekai.Libsharing.AudioPacket;
 using GoClipboard = Io.Nekohasekai.Libsharing.Clipboard;
+using GoClipboardFlavor = Io.Nekohasekai.Libsharing.ClipboardFlavor;
 using GoClipboardItem = Io.Nekohasekai.Libsharing.ClipboardItem;
 using GoCursorImage = Io.Nekohasekai.Libsharing.CursorImage;
 using GoDisplayList = Io.Nekohasekai.Libsharing.DisplayList;
@@ -16,7 +17,7 @@ using GoRemoteDrag = Io.Nekohasekai.Libsharing.RemoteDrag;
 using GoServerInfo = Io.Nekohasekai.Libsharing.ServerInfo;
 using GoSession = Io.Nekohasekai.Libsharing.Session;
 using GoSessionHandler = Io.Nekohasekai.Libsharing.ISessionHandler;
-using GoTouchFrame = Io.Nekohasekai.Libsharing.TouchFrame;
+using GoTouch = Io.Nekohasekai.Libsharing.Touch;
 using GoVideoAccessUnit = Io.Nekohasekai.Libsharing.VideoAccessUnit;
 using GoVideoFormat = Io.Nekohasekai.Libsharing.VideoFormat;
 
@@ -47,7 +48,7 @@ public sealed class LibsharingSession
             ForwardsClipboard = configuration.SharesClipboard,
         };
 
-        using var options = GoLibsharing.NewSessionOptions();
+        using var options = GoLibsharing.NewSessionOptions()!;
         options.Protocol = configuration.RemoteProtocol.GoValue();
         options.Platform = configuration.Platform.GoValue();
         options.TrustedFingerprint = configuration.TrustedFingerprint;
@@ -79,9 +80,7 @@ public sealed class LibsharingSession
         catch (Exception ex)
         {
             sink.PhaseChanged(SessionPhase.Failed(new SessionFailure(SessionFailureKind.Other, ex.Message)));
-            return;
         }
-        _handler.Session = new WeakReference<GoSession>(_session);
     }
 
     public int DisplayWidthMultiple
@@ -201,10 +200,11 @@ public sealed class LibsharingSession
     public void SendTouches(IReadOnlyList<RemoteTouch> touches) =>
         Call(session =>
         {
-            using var frame = new GoTouchFrame();
-            foreach (var touch in touches)
+            var frame = new GoTouch[touches.Count];
+            for (var i = 0; i < touches.Count; i++)
             {
-                frame.Add(
+                var touch = touches[i];
+                frame[i] = new GoTouch(
                     touch.Id,
                     touch.Phase.GoValue(),
                     (int)Math.Floor(touch.Location.X),
@@ -272,11 +272,7 @@ public sealed class LibsharingSession
         }
         try
         {
-            using var stats = session.Statistics();
-            if (stats is null)
-            {
-                return null;
-            }
+            var stats = session.Statistics();
             var encoding = stats.Encoding;
             return new SessionStatistics(
                 RoundTripMilliseconds: stats.RoundTripKnown ? stats.RoundTripMilliseconds : null,
@@ -300,29 +296,9 @@ public sealed class LibsharingSession
     public void SendClipboard(ClipboardContent content) =>
         Require(session =>
         {
-            using var clipboard = GoLibsharing.NewClipboard();
-            var items = new List<GoClipboardItem>(content.Items.Count);
-            try
-            {
-                foreach (var item in content.Items)
-                {
-                    var clipboardItem = GoLibsharing.NewClipboardItem();
-                    items.Add(clipboardItem);
-                    foreach (var (type, data) in item)
-                    {
-                        clipboardItem.AddFlavor(type, data);
-                    }
-                    clipboard.AddItem(clipboardItem);
-                }
-                session.SetClipboard(clipboard);
-            }
-            finally
-            {
-                foreach (var item in items)
-                {
-                    item.Dispose();
-                }
-            }
+            var items = content.Items.Select(item => new GoClipboardItem(
+                item.Select(pair => new GoClipboardFlavor(pair.Key, pair.Value, Promise: false)).ToArray()));
+            session.SetClipboard(new GoClipboard(items.ToArray()));
         });
 
     public void RequestClipboard()
@@ -467,7 +443,7 @@ public sealed class LibsharingSession
         }
 
         var network = _configuration.NetworkConfiguration;
-        var options = GoLibsharing.NewHighPerformanceOptions();
+        var options = GoLibsharing.NewHighPerformanceOptions()!;
         options.SupportedCodecs = network.Chroma == ChromaSampling.Yuv444 && capabilities.SupportsFullChroma
             ? GoLibsharing.DecoderCodecHEVC
             : (capabilities.SupportsHEVC ? GoLibsharing.DecoderCodecHEVC : 0) |
@@ -493,12 +469,12 @@ public sealed class LibsharingSession
         Require(session => session.DownloadFile(remotePath, localFolder));
 
     public void DownloadFiles(IReadOnlyList<string> remotePaths, string localFolder) =>
-        Require(session => session.DownloadFiles(string.Join('\n', remotePaths), localFolder));
+        Require(session => session.DownloadFiles(remotePaths.ToArray(), localFolder));
 
     public void CancelTransfer(long id) => Call(session => session.CancelTransfer(id));
 
     public long StartDrop(IReadOnlyList<string> names) =>
-        Require(session => session.StartDrop(string.Join('\n', names)));
+        Require(session => session.StartDrop(names.ToArray()));
 
     public void CancelDrag(long id) => Call(session => session.CancelDrag(id));
 
@@ -564,8 +540,6 @@ public sealed class LibsharingSession
             _remoteProtocol = configuration.RemoteProtocol;
             _info = new SessionInfo(configuration.RemoteProtocol, configuration.Platform);
         }
-
-        public WeakReference<GoSession>? Session { get; set; }
 
         public bool ForwardsClipboard
         {
@@ -654,7 +628,7 @@ public sealed class LibsharingSession
                     {
                         framebuffer = _framebuffer;
                         _framebuffer = null;
-                        text = _framebufferFailure ?? message ?? "";
+                        text = _framebufferFailure ?? message;
                         started = _info.FramebufferWidth > 0;
                         fingerprint = _info.Fingerprint;
                     }
@@ -666,76 +640,69 @@ public sealed class LibsharingSession
             }
         }
 
-        public void OnServerInfo(GoServerInfo? serverInfo)
+        public void OnServerInfo(GoServerInfo serverInfo)
         {
-            if (serverInfo is null)
+            var caps = SessionCapabilities.None;
+            if (!serverInfo.ObserveOnly) caps |= SessionCapabilities.Control;
+            if (serverInfo.SupportsDisplaySelection) caps |= SessionCapabilities.DisplaySelection;
+            if (serverInfo.SupportsClipboard) caps |= SessionCapabilities.Clipboard;
+            if (serverInfo.SupportsVirtualDisplay) caps |= SessionCapabilities.VirtualDisplay;
+            if (serverInfo.SupportsKeyboardSource) caps |= SessionCapabilities.KeyboardSource;
+            if (serverInfo.SupportsKeyCodes) caps |= SessionCapabilities.KeyCodes;
+            if (serverInfo.SupportsHighPerformance) caps |= SessionCapabilities.HighPerformance;
+            if (serverInfo.SupportsFileTransfer) caps |= SessionCapabilities.FileTransfer;
+            if (serverInfo.SupportsDragToRemote) caps |= SessionCapabilities.DragToRemote;
+            if (serverInfo.SupportsDragFromRemote) caps |= SessionCapabilities.DragFromRemote;
+            if (serverInfo.SupportsGestures) caps |= SessionCapabilities.Gestures;
+            if (serverInfo.SupportsAssistCursor) caps |= SessionCapabilities.AssistCursor;
+            if (serverInfo.SupportsMissionControl) caps |= SessionCapabilities.MissionControl;
+            if (serverInfo.SupportsAppWindows) caps |= SessionCapabilities.AppWindows;
+            if (serverInfo.SupportsShowDesktop) caps |= SessionCapabilities.ShowDesktop;
+            if (serverInfo.SupportsLaunchpad) caps |= SessionCapabilities.Launchpad;
+            if (serverInfo.SupportsQuality) caps |= SessionCapabilities.Quality;
+            if (serverInfo.SupportsObserve) caps |= SessionCapabilities.Observe;
+            if (serverInfo.SupportsAudio) caps |= SessionCapabilities.Audio;
+            if (serverInfo.SupportsClipboardRequest) caps |= SessionCapabilities.ClipboardRequest;
+            if (serverInfo.SupportsUnicodeText) caps |= SessionCapabilities.UnicodeText;
+            if (serverInfo.SupportsTouch) caps |= SessionCapabilities.Touch;
+
+            lock (_gate)
             {
-                return;
+                _capabilities = caps;
             }
-            using (serverInfo)
+            Sink()?.CapabilitiesChanged(caps);
+
+            var dialect = serverInfo.Dialect switch
             {
-                var caps = SessionCapabilities.None;
-                if (!serverInfo.ObserveOnly) caps |= SessionCapabilities.Control;
-                if (serverInfo.SupportsDisplaySelection) caps |= SessionCapabilities.DisplaySelection;
-                if (serverInfo.SupportsClipboard) caps |= SessionCapabilities.Clipboard;
-                if (serverInfo.SupportsVirtualDisplay) caps |= SessionCapabilities.VirtualDisplay;
-                if (serverInfo.SupportsKeyboardSource) caps |= SessionCapabilities.KeyboardSource;
-                if (serverInfo.SupportsKeyCodes) caps |= SessionCapabilities.KeyCodes;
-                if (serverInfo.SupportsHighPerformance) caps |= SessionCapabilities.HighPerformance;
-                if (serverInfo.SupportsFileTransfer) caps |= SessionCapabilities.FileTransfer;
-                if (serverInfo.SupportsDragToRemote) caps |= SessionCapabilities.DragToRemote;
-                if (serverInfo.SupportsDragFromRemote) caps |= SessionCapabilities.DragFromRemote;
-                if (serverInfo.SupportsGestures) caps |= SessionCapabilities.Gestures;
-                if (serverInfo.SupportsAssistCursor) caps |= SessionCapabilities.AssistCursor;
-                if (serverInfo.SupportsMissionControl) caps |= SessionCapabilities.MissionControl;
-                if (serverInfo.SupportsAppWindows) caps |= SessionCapabilities.AppWindows;
-                if (serverInfo.SupportsShowDesktop) caps |= SessionCapabilities.ShowDesktop;
-                if (serverInfo.SupportsLaunchpad) caps |= SessionCapabilities.Launchpad;
-                if (serverInfo.SupportsQuality) caps |= SessionCapabilities.Quality;
-                if (serverInfo.SupportsObserve) caps |= SessionCapabilities.Observe;
-                if (serverInfo.SupportsAudio) caps |= SessionCapabilities.Audio;
-                if (serverInfo.SupportsClipboardRequest) caps |= SessionCapabilities.ClipboardRequest;
-                if (serverInfo.SupportsUnicodeText) caps |= SessionCapabilities.UnicodeText;
-                if (serverInfo.SupportsTouch) caps |= SessionCapabilities.Touch;
+                GoLibsharing.DialectApple => ServerDialect.Apple,
+                GoLibsharing.DialectRDP => ServerDialect.Rdp,
+                _ => ServerDialect.Standard,
+            };
+            var platform = serverInfo.Platform == GoLibsharing.PlatformMac ? RemotePlatform.Mac : RemotePlatform.Pc;
+            var cursorPixelsPerPoint = Math.Max(serverInfo.CursorPixelsPerPoint, 1.0);
+            var width = serverInfo.Width;
+            var height = serverInfo.Height;
+            UpdateInfo(info => info with
+            {
+                Dialect = dialect,
+                Platform = platform,
+                CursorPixelsPerPoint = cursorPixelsPerPoint,
+                FramebufferWidth = width,
+                FramebufferHeight = height,
+            });
 
-                lock (_gate)
-                {
-                    _capabilities = caps;
-                }
-                Sink()?.CapabilitiesChanged(caps);
-
-                var dialect = serverInfo.Dialect switch
-                {
-                    GoLibsharing.DialectApple => ServerDialect.Apple,
-                    GoLibsharing.DialectRDP => ServerDialect.Rdp,
-                    _ => ServerDialect.Standard,
-                };
-                var platform = serverInfo.Platform == GoLibsharing.PlatformMac ? RemotePlatform.Mac : RemotePlatform.Pc;
-                var cursorPixelsPerPoint = Math.Max(serverInfo.CursorPixelsPerPoint, 1.0);
-                var width = serverInfo.Width;
-                var height = serverInfo.Height;
-                UpdateInfo(info => info with
-                {
-                    Dialect = dialect,
-                    Platform = platform,
-                    CursorPixelsPerPoint = cursorPixelsPerPoint,
-                    FramebufferWidth = width,
-                    FramebufferHeight = height,
-                });
-
-                if (serverInfo.ObserveOnly)
-                {
-                    Sink()?.ModeChanged(SessionMode.Observe);
-                }
+            if (serverInfo.ObserveOnly)
+            {
+                Sink()?.ModeChanged(SessionMode.Observe);
             }
         }
 
         public void OnServerCertificate(string fingerprint) =>
-            UpdateInfo(info => info with { Fingerprint = fingerprint ?? "" });
+            UpdateInfo(info => info with { Fingerprint = fingerprint });
 
         public void OnFramebufferResize(int width, int height)
         {
-            if (Session is not { } reference || !reference.TryGetTarget(out var session) || Sink() is not { } sink)
+            if (!_owner.TryGetTarget(out var owner) || owner._session is not { } session)
             {
                 return;
             }
@@ -744,7 +711,7 @@ public sealed class LibsharingSession
             string? failure = null;
             try
             {
-                var framebuffer = sink.NeedsFramebuffer(width, height);
+                var framebuffer = owner._sink.NeedsFramebuffer(width, height);
                 if (framebuffer is null)
                 {
                     return;
@@ -774,81 +741,55 @@ public sealed class LibsharingSession
             });
         }
 
-        public void OnFramebufferUpdate(GoFramebufferUpdate? update)
+        public void OnFramebufferUpdate(GoFramebufferUpdate update)
         {
-            if (update is null)
-            {
-                return;
-            }
-            using (update)
-            {
-                var arrival = MonotonicClock.Now - (Math.Max(update.HoldNanoseconds, 0L) / 1_000_000_000.0);
-                Sink()?.FramebufferUpdated(new Rect(update.X, update.Y, update.Width, update.Height), arrival);
-            }
+            var arrival = MonotonicClock.Now - (Math.Max(update.HoldNanoseconds, 0L) / 1_000_000_000.0);
+            Sink()?.FramebufferUpdated(new Rect(update.X, update.Y, update.Width, update.Height), arrival);
         }
 
-        public void OnDisplays(GoDisplayList? displays)
+        public void OnDisplays(GoDisplayList displays)
         {
-            if (displays is null)
+            var items = displays.Displays;
+            var currentId = displays.Current;
+            var framebufferWidth = displays.FramebufferWidth;
+            var selected = items.FirstOrDefault(display => display.DisplayID == currentId);
+            var pointsWide = selected.LogicalWidth > 0 ? selected.LogicalWidth : displays.DesktopWidth;
+            if (framebufferWidth > 0 && pointsWide > 0)
             {
-                return;
+                var ratio = (double)pointsWide / framebufferWidth;
+                lock (_gate)
+                {
+                    _screenPointsPerPixel = ratio;
+                }
+                UpdateInfo(info => info with { FramebufferPixelsPerCursorPixel = 1.0 / ratio });
             }
-            using (displays)
+
+            var result = new List<RemoteDisplay>(items.Length);
+            var physicalIndex = 0;
+            foreach (var d in items)
             {
-                var count = displays.Len();
-                var currentId = displays.Current;
-                var framebufferWidth = displays.FramebufferWidth;
-                var desktopWidth = displays.DesktopWidth;
-
-                var items = new List<(long Id, int LogicalWidth, int LogicalHeight, bool IsMain, bool IsVirtual)>(count);
-                for (var i = 0; i < count; i++)
+                string name;
+                if (d.IsVirtual)
                 {
-                    using var display = displays.Get(i);
-                    if (display is not null)
-                    {
-                        items.Add((display.DisplayID, display.LogicalWidth, display.LogicalHeight, display.IsMain, display.IsVirtual));
-                    }
+                    name = L.Tr("Virtual Display");
                 }
-
-                var selected = items.FirstOrDefault(d => d.Id == currentId);
-                var pointsWide = selected.Id == currentId && selected.LogicalWidth > 0 ? selected.LogicalWidth : desktopWidth;
-                if (framebufferWidth > 0 && pointsWide > 0)
+                else if (d.IsMain)
                 {
-                    var ratio = (double)pointsWide / framebufferWidth;
-                    lock (_gate)
-                    {
-                        _screenPointsPerPixel = ratio;
-                    }
-                    UpdateInfo(info => info with { FramebufferPixelsPerCursorPixel = 1.0 / ratio });
+                    name = L.Tr("Main Display");
                 }
-
-                var result = new List<RemoteDisplay>(items.Count);
-                var physicalIndex = 0;
-                foreach (var d in items)
+                else
                 {
-                    string name;
-                    if (d.IsVirtual)
-                    {
-                        name = L.Tr("Virtual Display");
-                    }
-                    else if (d.IsMain)
-                    {
-                        name = L.Tr("Main Display");
-                    }
-                    else
-                    {
-                        physicalIndex++;
-                        name = L.Tr("Display {0}", physicalIndex + 1);
-                    }
-                    result.Add(new RemoteDisplay(d.Id, name, d.LogicalWidth, d.LogicalHeight, d.IsMain, d.IsVirtual));
+                    physicalIndex++;
+                    name = L.Tr("Display {0}", physicalIndex + 1);
                 }
-
-                var sorted = result.OrderBy(display => !display.IsMain).ToList();
-                var selection = currentId == GoLibsharing.AllDisplays
-                    ? DisplaySelection.All
-                    : new DisplaySelection.SingleDisplay(currentId);
-                Sink()?.DisplaysChanged(sorted, selection);
+                result.Add(new RemoteDisplay(d.DisplayID, name, d.LogicalWidth, d.LogicalHeight, d.IsMain, d.IsVirtual));
             }
+
+            var sorted = result.OrderBy(display => !display.IsMain).ToList();
+            var selection = currentId == GoLibsharing.AllDisplays
+                ? DisplaySelection.All
+                : new DisplaySelection.SingleDisplay(currentId);
+            Sink()?.DisplaysChanged(sorted, selection);
         }
 
         public void SetCursorAssets(MacCursorAssets? assets)
@@ -873,7 +814,7 @@ public sealed class LibsharingSession
                     var width = cursor.Width;
                     var height = cursor.Height;
                     var pixels = cursor.Pixels;
-                    if (width > 0 && height > 0 && pixels is not null && pixels.Length >= width * height * 4)
+                    if (width > 0 && height > 0 && pixels.Length >= width * height * 4)
                     {
                         snapshot = new CachedCursorImage(width, height, cursor.HotspotX, cursor.HotspotY, pixels, cursor.Invert);
                     }
@@ -930,70 +871,47 @@ public sealed class LibsharingSession
 
         public void OnCursorPosition(int x, int y) => Sink()?.CursorMoved(x, y);
 
-        public void OnClipboard(GoClipboard? clipboard)
+        public void OnClipboard(GoClipboard clipboard)
         {
-            if (clipboard is null)
+            lock (_gate)
             {
-                return;
-            }
-            using (clipboard)
-            {
-                lock (_gate)
+                var forwarded = _clipboardForwarded || _clipboardForced;
+                _clipboardForced = false;
+                if (!forwarded)
                 {
-                    var forwarded = _clipboardForwarded || _clipboardForced;
-                    _clipboardForced = false;
-                    if (!forwarded)
-                    {
-                        return;
-                    }
+                    return;
                 }
+            }
 
-                var items = new List<IReadOnlyDictionary<string, byte[]>>();
-                var itemCount = clipboard.Len();
-                for (var i = 0; i < itemCount; i++)
+            var items = new List<IReadOnlyDictionary<string, byte[]>>();
+            foreach (var item in clipboard.Items)
+            {
+                var flavors = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+                foreach (var flavor in item.Flavors)
                 {
-                    using var item = clipboard.Get(i);
-                    if (item is null)
+                    if (!flavor.Promise)
                     {
-                        continue;
-                    }
-                    var flavors = new Dictionary<string, byte[]>(StringComparer.Ordinal);
-                    var flavorCount = item.Len();
-                    for (var f = 0; f < flavorCount; f++)
-                    {
-                        using var flavor = item.Get(f);
-                        if (flavor is null || flavor.Promise || flavor.Data is not { } data)
-                        {
-                            continue;
-                        }
-                        flavors[flavor.Type] = data;
-                    }
-                    if (flavors.Count > 0)
-                    {
-                        items.Add(flavors);
+                        flavors[flavor.Type] = flavor.Data;
                     }
                 }
-                Sink()?.ClipboardReceived(new ClipboardContent(items));
+                if (flavors.Count > 0)
+                {
+                    items.Add(flavors);
+                }
             }
+            Sink()?.ClipboardReceived(new ClipboardContent(items));
         }
 
         public void OnKeyboardSource(string sourceID, bool secureInput) =>
             Sink()?.KeyboardSourceChanged(string.IsNullOrEmpty(sourceID) ? null : sourceID, secureInput);
 
-        public void OnPrompt(GoPrompt? prompt)
+        public void OnPrompt(GoPrompt prompt)
         {
-            if (prompt is null)
-            {
-                return;
-            }
-            using (prompt)
-            {
-                Sink()?.PhaseChanged(SessionPhase.ChoosingSession(new SessionChoicePrompt(
-                    prompt.PromptID,
-                    prompt.ConsoleUser ?? "",
-                    prompt.AllowsShareConsole,
-                    prompt.AllowsOwnSession)));
-            }
+            Sink()?.PhaseChanged(SessionPhase.ChoosingSession(new SessionChoicePrompt(
+                prompt.PromptID,
+                prompt.ConsoleUser,
+                prompt.AllowsShareConsole,
+                prompt.AllowsOwnSession)));
         }
 
         public void OnStatus(int status)
@@ -1036,109 +954,56 @@ public sealed class LibsharingSession
 
         public void OnClipboardProblem(int kind, string message) =>
             Sink()?.EventReceived(kind == GoLibsharing.ClipboardProblemNotRestored
-                ? SessionEvent.ClipboardNotRestored(message ?? "")
-                : SessionEvent.ClipboardUnreadable(message ?? ""));
+                ? SessionEvent.ClipboardNotRestored(message)
+                : SessionEvent.ClipboardUnreadable(message));
 
-        public void OnVideoFormat(GoVideoFormat? format)
+        public void OnVideoFormat(GoVideoFormat format)
         {
-            if (format is null)
+            var h264 = format.Codec == GoLibsharing.CodecH264;
+            var isHdr = format.HDR;
+            var chroma = format.ChromaFormat == 3 ? "4:4:4" : "4:2:0";
+            var summary = $"{(h264 ? "H.264" : "HEVC")} {chroma}{(isHdr ? " HDR" : "")}";
+
+            Sink()?.VideoFormatChanged(new VideoFormat(
+                h264 ? VideoCodec.H264 : VideoCodec.Hevc,
+                format.ParameterSets,
+                Math.Max(1, format.Bands),
+                format.Height,
+                isHdr));
+            UpdateInfo(info => info with { VideoCodec = summary });
+        }
+
+        public void OnVideoAccessUnit(GoVideoAccessUnit unit)
+        {
+            if (Sink() is not { } sink)
             {
                 return;
             }
-            using (format)
-            {
-                var count = format.Len();
-                var parameterSets = new List<byte[]>(count);
-                for (var i = 0; i < count; i++)
-                {
-                    if (format.Get(i) is { } parameterSet)
-                    {
-                        parameterSets.Add(parameterSet);
-                    }
-                }
-
-                var h264 = format.Codec == GoLibsharing.CodecH264;
-                var isHdr = format.HDR;
-                var chroma = format.ChromaFormat == 3 ? "4:4:4" : "4:2:0";
-                var summary = $"{(h264 ? "H.264" : "HEVC")} {chroma}{(isHdr ? " HDR" : "")}";
-
-                Sink()?.VideoFormatChanged(new VideoFormat(
-                    h264 ? VideoCodec.H264 : VideoCodec.Hevc,
-                    parameterSets,
-                    Math.Max(1, format.Bands),
-                    format.Height,
-                    isHdr));
-                UpdateInfo(info => info with { VideoCodec = summary });
-            }
+            var now = MonotonicClock.Now;
+            sink.ReceivedVideo(new VideoAccessUnit(
+                Data: unit.Data,
+                IsSync: unit.Sync,
+                PresentationTime: (double)unit.Timestamp / Math.Max(1, unit.ClockRate),
+                Band: unit.Band,
+                Bands: unit.Bands,
+                FrameID: unit.FrameID,
+                FrameEnd: unit.FrameEnd,
+                ChangedBands: unit.ChangedBands,
+                Discontinuity: unit.Discontinuity,
+                Arrival: now - (Math.Max(unit.HoldNanoseconds, 0L) / 1_000_000_000.0),
+                Composed: unit.Composed ? now - (unit.ComposeNanoseconds / 1_000_000_000.0) : null));
         }
 
-        public void OnVideoAccessUnit(GoVideoAccessUnit? unit)
-        {
-            if (unit is null)
-            {
-                return;
-            }
-            using (unit)
-            {
-                if (unit.Data is not { } data || Sink() is not { } sink)
-                {
-                    return;
-                }
-                var now = MonotonicClock.Now;
-                sink.ReceivedVideo(new VideoAccessUnit(
-                    Data: data,
-                    IsSync: unit.Sync,
-                    PresentationTime: (double)unit.Timestamp / Math.Max(1, unit.ClockRate),
-                    Band: unit.Band,
-                    Bands: unit.Bands,
-                    FrameID: unit.FrameID,
-                    FrameEnd: unit.FrameEnd,
-                    ChangedBands: unit.ChangedBands,
-                    Discontinuity: unit.Discontinuity,
-                    Arrival: now - (Math.Max(unit.HoldNanoseconds, 0L) / 1_000_000_000.0),
-                    Composed: unit.Composed ? now - (unit.ComposeNanoseconds / 1_000_000_000.0) : null));
-            }
-        }
+        public void OnAudioFormat(GoAudioFormat format) =>
+            Sink()?.AudioFormatChanged(ToAudioFormat(format));
 
-        public void OnAudioFormat(GoAudioFormat? format)
-        {
-            if (format is null)
-            {
-                return;
-            }
-            using (format)
-            {
-                Sink()?.AudioFormatChanged(ToAudioFormat(format));
-            }
-        }
+        public void OnAudioPacket(GoAudioPacket packet) =>
+            Sink()?.ReceivedAudio(new AudioAccessUnit(packet.Data, packet.Timestamp, packet.Lost));
 
-        public void OnAudioPacket(GoAudioPacket? packet)
-        {
-            if (packet is null)
-            {
-                return;
-            }
-            using (packet)
-            {
-                if (packet.Data is { } data)
-                {
-                    Sink()?.ReceivedAudio(new AudioAccessUnit(data, packet.Timestamp, packet.Lost));
-                }
-            }
-        }
+        public void OnMicrophoneOpened(GoAudioFormat format) =>
+            Sink()?.MicrophoneChanged(ToAudioFormat(format));
 
-        public void OnMicrophone(GoAudioFormat? format)
-        {
-            AudioFormat? converted = null;
-            if (format is not null)
-            {
-                using (format)
-                {
-                    converted = ToAudioFormat(format);
-                }
-            }
-            Sink()?.MicrophoneChanged(converted);
-        }
+        public void OnMicrophoneClosed() => Sink()?.MicrophoneChanged(null);
 
         public void OnMediaStopped(int errorCode, string message)
         {
@@ -1197,12 +1062,7 @@ public sealed class LibsharingSession
             }
             using (drag)
             {
-                var count = drag.Len();
-                var items = new List<RemoteDragItem>(count);
-                for (var i = 0; i < count; i++)
-                {
-                    items.Add(new RemoteDragItem(drag.Path(i) ?? "", drag.IsFolder(i)));
-                }
+                var items = drag.Items.Select(item => new RemoteDragItem(item.Path, item.Folder)).ToArray();
                 Sink()?.RemoteDragChanged(items, drag.Image);
             }
         }
@@ -1213,6 +1073,6 @@ public sealed class LibsharingSession
                 SampleRate: format.SampleRate,
                 Channels: Math.Max(1, format.Channels),
                 FramesPerPacket: Math.Max(1, format.FramesPerPacket),
-                MagicCookie: format.MagicCookie ?? []);
+                MagicCookie: format.MagicCookie);
     }
 }

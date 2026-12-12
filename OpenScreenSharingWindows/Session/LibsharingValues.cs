@@ -98,14 +98,14 @@ internal static class LibsharingValues
         }
     }
 
-    public static ServerAuthentication Authentication(this GoServerProbe probe) =>
+    public static ServerAuthentication Authentication(this in GoServerProbe probe) =>
         new(
             Account: probe.SupportsAccount,
             RequestPermission: probe.SupportsRequestControl || probe.SupportsRequestObserve,
             VncPassword: probe.SupportsVNCPassword,
             NoPassword: probe.SupportsNoPassword);
 
-    public static SessionFailure? Failure(int errorCode, string? message, string? fingerprint = null, bool started = false)
+    public static SessionFailure? Failure(int errorCode, string message, string fingerprint, bool started = false)
     {
         SessionFailureKind? kind = errorCode switch
         {
@@ -122,10 +122,10 @@ internal static class LibsharingValues
             GoLibsharing.ErrorTakenOver => SessionFailureKind.TakenOver,
             _ => started ? SessionFailureKind.Ended : SessionFailureKind.Other,
         };
-        return kind is { } k ? new SessionFailure(k, message ?? "", fingerprint ?? "") : null;
+        return kind is { } k ? new SessionFailure(k, message, fingerprint) : null;
     }
 
-    public static MediaFailure? MediaFailure(int errorCode, string? message)
+    public static MediaFailure? MediaFailure(int errorCode, string message)
     {
         MediaFailureKind? kind = errorCode switch
         {
@@ -136,10 +136,10 @@ internal static class LibsharingValues
             GoLibsharing.MediaErrorSilent => MediaFailureKind.Silent,
             _ => MediaFailureKind.Other,
         };
-        return kind is { } k ? new MediaFailure(k, message ?? "") : null;
+        return kind is { } k ? new MediaFailure(k, message) : null;
     }
 
-    public static FileTransferError? FileTransferError(int errorCode, string? message)
+    public static FileTransferError? FileTransferError(int errorCode, string message)
     {
         FileTransferErrorKind? kind = errorCode switch
         {
@@ -156,6 +156,6 @@ internal static class LibsharingValues
             GoLibsharing.FileErrorUnsupported => FileTransferErrorKind.Unsupported,
             _ => FileTransferErrorKind.Failed,
         };
-        return kind is { } k ? new FileTransferError(k, message ?? "") : null;
+        return kind is { } k ? new FileTransferError(k, message) : null;
     }
 }

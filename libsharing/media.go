@@ -99,15 +99,7 @@ type VideoFormat struct {
 	ChromaFormat int32
 
 	HDR           bool
-	parameterSets [][]byte
-}
-
-func (f *VideoFormat) Len() int32 {
-	return int32(len(f.parameterSets))
-}
-
-func (f *VideoFormat) Get(index int32) []byte {
-	return f.parameterSets[index]
+	ParameterSets [][]byte
 }
 
 type VideoAccessUnit struct {
@@ -388,8 +380,8 @@ func (s *Session) SetHDR(enabled bool) error {
 	return client.SetHDR(enabled)
 }
 
-func newAudioFormat(format media.AudioFormat) *AudioFormat {
-	return &AudioFormat{
+func newAudioFormat(format media.AudioFormat) AudioFormat {
+	return AudioFormat{
 		FormatID:        int64(format.FormatID),
 		SampleRate:      int32(format.SampleRate),
 		Channels:        int32(format.Channels),
@@ -441,13 +433,13 @@ func (e *mediaEvents) VideoFormat(format media.VideoFormat) {
 	if format.Codec == media.CodecH264 {
 		codec = CodecH264
 	}
-	e.session.handler.OnVideoFormat(&VideoFormat{
+	e.session.handler.OnVideoFormat(VideoFormat{
 		Codec:         codec,
 		Bands:         int32(format.Bands),
 		Height:        int32(format.Height),
 		ChromaFormat:  int32(format.Color.ChromaFormat),
 		HDR:           format.Color.HDR(),
-		parameterSets: format.ParameterSets,
+		ParameterSets: format.ParameterSets,
 	})
 }
 
@@ -460,7 +452,7 @@ func (e *mediaEvents) VideoAccessUnit(unit media.VideoAccessUnit) {
 	if !unit.ComposedAt.IsZero() {
 		composed = time.Since(unit.ComposedAt)
 	}
-	e.session.handler.OnVideoAccessUnit(&VideoAccessUnit{
+	e.session.handler.OnVideoAccessUnit(VideoAccessUnit{
 		Data:               unit.Data,
 		Timestamp:          unit.Timestamp,
 		ClockRate:          int32(unit.ClockRate),
@@ -482,7 +474,7 @@ func (e *mediaEvents) AudioFormat(format media.AudioFormat) {
 }
 
 func (e *mediaEvents) AudioPacket(packet media.AudioPacket) {
-	e.session.handler.OnAudioPacket(&AudioPacket{Data: packet.Data, Timestamp: packet.Timestamp, Lost: int32(packet.Lost)})
+	e.session.handler.OnAudioPacket(AudioPacket{Data: packet.Data, Timestamp: packet.Timestamp, Lost: int32(packet.Lost)})
 }
 
 func (e *mediaEvents) StreamStopped(err error) {

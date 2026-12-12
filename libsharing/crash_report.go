@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/sagernet/sing/common"
 	E "github.com/sagernet/sing/common/exceptions"
 )
 
@@ -133,8 +134,8 @@ func archivePendingCrash(pending string, previousCrashTimeMillis int64) error {
 	if err != nil {
 		return err
 	}
-	if list, err := ListCrashReports(); err == nil && len(list.reports) > crashReportLimit {
-		for _, report := range list.reports[crashReportLimit:] {
+	if reports, err := ListCrashReports(); err == nil && len(reports) > crashReportLimit {
+		for _, report := range reports[crashReportLimit:] {
 			_ = report.Delete()
 		}
 	}
@@ -151,26 +152,19 @@ type CrashReport struct {
 	files     []string
 }
 
-type CrashReportList struct {
-	reports []*CrashReport
+type CrashFile struct {
+	Name     string
+	IsBinary bool
 }
 
-func (l *CrashReportList) Len() int32 {
-	return int32(len(l.reports))
-}
-
-func (l *CrashReportList) Get(index int32) *CrashReport {
-	return l.reports[index]
-}
-
-func ListCrashReports() (*CrashReportList, error) {
-	list := new(CrashReportList)
+func ListCrashReports() ([]*CrashReport, error) {
+	var reports []*CrashReport
 	if crashReportsRoot == "" {
-		return list, nil
+		return reports, nil
 	}
 	entries, err := os.ReadDir(crashReportsRoot)
 	if os.IsNotExist(err) {
-		return list, nil
+		return reports, nil
 	}
 	if err != nil {
 		return nil, E.Cause(err, "libsharing: list crash reports")
@@ -203,17 +197,17 @@ func ListCrashReports() (*CrashReportList, error) {
 			}
 		}
 		report.HasDump = slices.Contains(report.files, "native.dmp")
-		list.reports = append(list.reports, report)
+		reports = append(reports, report)
 	}
-	return list, nil
+	return reports, nil
 }
 
 func DeleteAllCrashReports() error {
-	list, err := ListCrashReports()
+	reports, err := ListCrashReports()
 	if err != nil {
 		return err
 	}
-	for _, report := range list.reports {
+	for _, report := range reports {
 		err = E.Errors(err, report.Delete())
 	}
 	return err
@@ -232,21 +226,21 @@ func (r *CrashReport) Delete() error {
 	return os.RemoveAll(r.directory)
 }
 
-func (r *CrashReport) FileCount() int32 {
-	return int32(len(r.files))
+func (r *CrashReport) Files() []CrashFile {
+	return common.Map(r.files, func(name string) CrashFile {
+		return CrashFile{Name: name, IsBinary: binaryCrashFile(name)}
+	})
 }
 
-func (r *CrashReport) FileName(index int32) string {
-	return r.files[index]
-}
-
-func (r *CrashReport) FileIsBinary(index int32) bool {
-	name := r.files[index]
+func binaryCrashFile(name string) bool {
 	return name != crashMetadataFile && !strings.HasSuffix(name, ".log")
 }
 
 func (r *CrashReport) ReadText(index int32) (string, error) {
-	if r.FileIsBinary(index) {
+	if index < 0 || int(index) >= len(r.files) {
+		return "", E.New("libsharing: invalid crash report file index")
+	}
+	if binaryCrashFile(r.files[index]) {
 		return "", E.New("libsharing: binary crash report file")
 	}
 	data, err := os.ReadFile(filepath.Join(r.directory, r.files[index]))

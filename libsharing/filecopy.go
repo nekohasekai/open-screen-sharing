@@ -5,7 +5,6 @@ import (
 	"errors"
 	"io/fs"
 	"net"
-	"strings"
 	"time"
 
 	"github.com/nekohasekai/open-screen-sharing/internal/rfb/filecopy"
@@ -101,7 +100,7 @@ func (s *Session) CancelTransfer(id int64) {
 
 const downloadFilesIdleTimeout = 30 * time.Second
 
-func (s *Session) DownloadFiles(remotePaths string, localFolder string) error {
+func (s *Session) DownloadFiles(remotePaths []string, localFolder string) error {
 	client, err := s.connected()
 	if err != nil {
 		return err
@@ -112,7 +111,7 @@ func (s *Session) DownloadFiles(remotePaths string, localFolder string) error {
 		cancel(E.New("no data for ", downloadFilesIdleTimeout))
 	})
 	defer idle.Stop()
-	for _, source := range strings.Split(remotePaths, "\n") {
+	for _, source := range remotePaths {
 		var transfer *filecopy.Transfer
 		transfer, err = client.FileCopy().Download(ctx, source, localFolder, func(filecopy.Progress) {
 			idle.Reset(downloadFilesIdleTimeout)

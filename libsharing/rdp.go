@@ -14,6 +14,7 @@ import (
 	"github.com/nekohasekai/open-screen-sharing/internal/bgra"
 	"github.com/nekohasekai/open-screen-sharing/internal/rdp"
 	"github.com/nekohasekai/open-screen-sharing/internal/rfb"
+	"github.com/sagernet/sing/common"
 	E "github.com/sagernet/sing/common/exceptions"
 )
 
@@ -70,8 +71,8 @@ func checkRDPLogin(ctx context.Context, options *SessionOptions) (string, error)
 	return fingerprint, err
 }
 
-func newRDPServerInfo(info rdp.Info) *ServerInfo {
-	return &ServerInfo{
+func newRDPServerInfo(info rdp.Info) ServerInfo {
+	return ServerInfo{
 		Width:                    int32(info.Width),
 		Height:                   int32(info.Height),
 		Dialect:                  DialectRDP,
@@ -87,13 +88,13 @@ func newRDPServerInfo(info rdp.Info) *ServerInfo {
 	}
 }
 
-func newRDPDisplayList(width, height, scale int) *DisplayList {
+func newRDPDisplayList(width, height, scale int) DisplayList {
 	density := float64(scale) / 100
-	return &DisplayList{
+	return DisplayList{
 		Current:          AllDisplays,
 		FramebufferWidth: int32(width),
 		DesktopWidth:     int32(width),
-		displays: []*Display{{
+		Displays: []Display{{
 			DisplayID: 1, IsMain: true,
 			LogicalWidth: int32(math.Round(float64(width) / density)), LogicalHeight: int32(math.Round(float64(height) / density)),
 		}},
@@ -105,7 +106,7 @@ type rdpRemote struct {
 	logger *slog.Logger
 }
 
-func (r *rdpRemote) serverInfo() *ServerInfo {
+func (r *rdpRemote) serverInfo() ServerInfo {
 	return newRDPServerInfo(r.Info())
 }
 
@@ -155,12 +156,18 @@ func (r *rdpRemote) SendKeyCode(keyCode uint16, keyboardType int32, keysym uint3
 	return r.Client.SendKeyCode(keyCode, keyboardType == KeyboardISO, keysym, down)
 }
 
-func (r *rdpRemote) SetClipboard(clipboard *Clipboard) error {
+func (r *rdpRemote) SendTouches(touches []Touch) error {
+	return r.Client.SendTouches(common.Map(touches, func(touch Touch) rdp.Touch {
+		return rdp.Touch{ID: touch.ID, Phase: rdp.TouchPhase(touch.Phase), X: int(touch.X), Y: int(touch.Y)}
+	}))
+}
+
+func (r *rdpRemote) SetClipboard(clipboard Clipboard) error {
 	text, _ := clipboard.text()
 	return r.Client.SetClipboard(text)
 }
 
-func (r *rdpRemote) PasteClipboard(clipboard *Clipboard) error {
+func (r *rdpRemote) PasteClipboard(clipboard Clipboard) error {
 	text, found := clipboard.text()
 	if !found {
 		return E.New("RDP pastes only text, and the clipboard has none")
@@ -212,7 +219,7 @@ func (e *rdpSessionEvents) ResizeFramebuffer(width, height int) (*bgra.Image, er
 }
 
 func (e *rdpSessionEvents) FramebufferUpdated(update rdp.Update) {
-	e.session.handler.OnFramebufferUpdate(&FramebufferUpdate{
+	e.session.handler.OnFramebufferUpdate(FramebufferUpdate{
 		X:               int32(update.Rectangle.Min.X),
 		Y:               int32(update.Rectangle.Min.Y),
 		Width:           int32(update.Rectangle.Dx()),
@@ -251,7 +258,7 @@ func (e *rdpSessionEvents) AudioFormatChanged(format rdp.AudioFormat) {
 	e.audioPending = nil
 	e.audioFrameSize = format.Channels * 2
 	e.audioFrames = format.SampleRate / 100
-	e.session.handler.OnAudioFormat(&AudioFormat{
+	e.session.handler.OnAudioFormat(AudioFormat{
 		FormatID:        0x6c70636d,
 		SampleRate:      int32(format.SampleRate),
 		Channels:        int32(format.Channels),
@@ -272,14 +279,14 @@ func (e *rdpSessionEvents) AudioPacketReceived(data []byte, timestamp uint64) {
 	e.audioPending = append(e.audioPending, data...)
 	size := e.audioFrames * e.audioFrameSize
 	for len(e.audioPending) >= size {
-		e.session.handler.OnAudioPacket(&AudioPacket{Data: e.audioPending[:size:size], Timestamp: e.audioTimestamp})
+		e.session.handler.OnAudioPacket(AudioPacket{Data: e.audioPending[:size:size], Timestamp: e.audioTimestamp})
 		e.audioPending = e.audioPending[size:]
 		e.audioTimestamp += int64(e.audioFrames)
 	}
 }
 
 func (e *rdpSessionEvents) MicrophoneOpened(format rdp.AudioFormat) {
-	e.session.handler.OnMicrophone(&AudioFormat{
+	e.session.handler.OnMicrophoneOpened(AudioFormat{
 		FormatID:   0x6c70636d,
 		SampleRate: int32(format.SampleRate),
 		Channels:   int32(format.Channels),
@@ -287,5 +294,5 @@ func (e *rdpSessionEvents) MicrophoneOpened(format rdp.AudioFormat) {
 }
 
 func (e *rdpSessionEvents) MicrophoneClosed() {
-	e.session.handler.OnMicrophone(nil)
+	e.session.handler.OnMicrophoneClosed()
 }

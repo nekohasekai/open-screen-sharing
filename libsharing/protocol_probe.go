@@ -14,46 +14,47 @@ const (
 	defaultRDPPort = 3389
 )
 
-func (r *ProbeRequest) ProbeProtocol(host string, port int32) *ServerProbe {
+//ffi:async
+func ProbeProtocol(ctx context.Context, host string, port int32, checksOwnScreen bool) (ServerProbe, error) {
 	if port != 0 {
-		return r.probeRDP(r.ctx, host, port, true)
+		return probeRDP(ctx, host, port, checksOwnScreen, true), ctx.Err()
 	}
-	ctx, cancel := context.WithCancel(r.ctx)
+	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	rfbResults, rdpResults := make(chan *ServerProbe, 1), make(chan *ServerProbe, 1)
-	go func() { rfbResults <- r.probeServer(ctx, host, defaultRFBPort) }()
-	go func() { rdpResults <- r.probeRDP(ctx, host, defaultRDPPort, false) }()
-	var rfbResult, rdpResult *ServerProbe
-	for rfbResult == nil || rdpResult == nil {
+	rfbResults, rdpResults := make(chan ServerProbe, 1), make(chan ServerProbe, 1)
+	go func() { rfbResults <- probeServer(ctx, host, defaultRFBPort, checksOwnScreen) }()
+	go func() { rdpResults <- probeRDP(ctx, host, defaultRDPPort, checksOwnScreen, false) }()
+	var rfbResult, rdpResult ServerProbe
+	for range 2 {
 		select {
 		case rfbResult = <-rfbResults:
 			if rfbResult.ErrorCode == ErrorNone {
-				return rfbResult
+				return rfbResult, ctx.Err()
 			}
 		case rdpResult = <-rdpResults:
 			if rdpResult.ErrorCode == ErrorNone {
-				return rdpResult
+				return rdpResult, ctx.Err()
 			}
 		case <-ctx.Done():
-			return failedProbe(port, ctx.Err())
+			return ServerProbe{}, ctx.Err()
 		}
 	}
 	for _, code := range []int32{ErrorOwnScreen, ErrorHostNotFound} {
 		if rfbResult.ErrorCode == code {
-			return rfbResult
+			return rfbResult, ctx.Err()
 		}
 		if rdpResult.ErrorCode == code {
-			return rdpResult
+			return rdpResult, ctx.Err()
 		}
 	}
 	if rfbResult.ErrorCode == ErrorNetwork && rdpResult.ErrorCode != ErrorNetwork {
-		return rdpResult
+		return rdpResult, ctx.Err()
 	}
-	return rfbResult
+	return rfbResult, ctx.Err()
 }
 
-func (r *ProbeRequest) probeRDP(ctx context.Context, host string, port int32, rfbFallback bool) *ServerProbe {
-	if r.CheckOwnScreen {
+func probeRDP(ctx context.Context, host string, port int32, checksOwnScreen, rfbFallback bool) ServerProbe {
+	if checksOwnScreen {
 		err := checkOwnScreen(ctx, host, port)
 		if err != nil {
 			return failedProbe(port, err)
@@ -68,15 +69,15 @@ func (r *ProbeRequest) probeRDP(ctx context.Context, host string, port int32, rf
 	fingerprint, err := rdp.Probe(ctx, conn)
 	if rfbFallback && errors.Is(err, rdp.ErrRFBServer) {
 		_ = conn.Close()
-		return r.probeServer(ctx, host, port)
+		return probeServer(ctx, host, port, checksOwnScreen)
 	}
 	if err != nil {
 		return failedProbe(port, err)
 	}
-	return &ServerProbe{Protocol: ProtocolRDP, Port: port, Fingerprint: fingerprint, SupportsAccount: true}
+	return ServerProbe{Protocol: ProtocolRDP, Port: port, Fingerprint: fingerprint, SupportsAccount: true}
 }
 
-func failedProbe(port int32, err error) *ServerProbe {
+func failedProbe(port int32, err error) ServerProbe {
 	code, message := classifyError(err)
-	return &ServerProbe{Protocol: -1, Port: port, ErrorCode: code, ErrorMessage: message}
+	return ServerProbe{Protocol: -1, Port: port, ErrorCode: code, ErrorMessage: message}
 }

@@ -28,36 +28,22 @@ type ServerProbe struct {
 	ErrorMessage string
 }
 
-type ProbeRequest struct {
-	CheckOwnScreen bool
-
-	ctx    context.Context
-	cancel context.CancelFunc
+//ffi:async
+func ProbeServer(ctx context.Context, host string, port int32, checksOwnScreen bool) (ServerProbe, error) {
+	return probeServer(ctx, host, port, checksOwnScreen), ctx.Err()
 }
 
-func NewProbeRequest() *ProbeRequest {
-	ctx, cancel := context.WithCancel(context.Background())
-	return &ProbeRequest{ctx: ctx, cancel: cancel}
+//ffi:async
+func ProbeRDPServer(ctx context.Context, host string, port int32, checksOwnScreen bool) (ServerProbe, error) {
+	return probeRDP(ctx, host, port, checksOwnScreen, false), ctx.Err()
 }
 
-func (r *ProbeRequest) Cancel() {
-	r.cancel()
-}
-
-func (r *ProbeRequest) ProbeServer(host string, port int32) *ServerProbe {
-	return r.probeServer(r.ctx, host, port)
-}
-
-func (r *ProbeRequest) ProbeRDPServer(host string, port int32) *ServerProbe {
-	return r.probeRDP(r.ctx, host, port, false)
-}
-
-func (r *ProbeRequest) probeServer(ctx context.Context, host string, port int32) *ServerProbe {
-	if r.CheckOwnScreen {
+func probeServer(ctx context.Context, host string, port int32, checksOwnScreen bool) ServerProbe {
+	if checksOwnScreen {
 		err := checkOwnScreen(ctx, host, port)
 		if err != nil {
 			code, message := classifyError(err)
-			return &ServerProbe{ErrorCode: code, ErrorMessage: message}
+			return ServerProbe{ErrorCode: code, ErrorMessage: message}
 		}
 	}
 	dialHost := resolveDialHost(ctx, host)
@@ -67,14 +53,14 @@ func (r *ProbeRequest) probeServer(ctx context.Context, host string, port int32)
 	})
 	if err != nil {
 		code, message := classifyError(err)
-		return &ServerProbe{ErrorCode: code, ErrorMessage: message}
+		return ServerProbe{ErrorCode: code, ErrorMessage: message}
 	}
 	offers := func(preferred []rfb.Method) bool {
 		return slices.ContainsFunc(preferred, func(method rfb.Method) bool {
 			return slices.Contains(methods, method)
 		})
 	}
-	return &ServerProbe{
+	return ServerProbe{
 		Protocol:               ProtocolRFB,
 		Port:                   port,
 		Fingerprint:            fingerprint,
@@ -95,23 +81,24 @@ type LoginCheck struct {
 	ErrorMessage string
 }
 
-func (r *ProbeRequest) CheckLogin(options *SessionOptions) *LoginCheck {
+//ffi:async
+func CheckLogin(ctx context.Context, options *SessionOptions) (LoginCheck, error) {
 	if options.Protocol == ProtocolRDP {
-		fingerprint, err := checkRDPLogin(r.ctx, options)
+		fingerprint, err := checkRDPLogin(ctx, options)
 		code, message := classifyError(err)
-		return &LoginCheck{Fingerprint: fingerprint, ErrorCode: code, ErrorMessage: message}
+		return LoginCheck{Fingerprint: fingerprint, ErrorCode: code, ErrorMessage: message}, ctx.Err()
 	}
 	var fingerprint string
 	rfbOptions, err := rfbOptions(options, func(seen string) { fingerprint = seen })
 	if err != nil {
 		code, message := classifyError(err)
-		return &LoginCheck{ErrorCode: code, ErrorMessage: message}
+		return LoginCheck{ErrorCode: code, ErrorMessage: message}, ctx.Err()
 	}
-	rfbOptions.Address = net.JoinHostPort(resolveDialHost(r.ctx, options.Host), strconv.Itoa(int(options.Port)))
-	info, err := rfb.CheckLogin(r.ctx, rfbOptions)
+	rfbOptions.Address = net.JoinHostPort(resolveDialHost(ctx, options.Host), strconv.Itoa(int(options.Port)))
+	info, err := rfb.CheckLogin(ctx, rfbOptions)
 	if err != nil {
 		code, message := classifyError(err)
-		return &LoginCheck{Fingerprint: fingerprint, ErrorCode: code, ErrorMessage: message}
+		return LoginCheck{Fingerprint: fingerprint, ErrorCode: code, ErrorMessage: message}, ctx.Err()
 	}
-	return &LoginCheck{SupportsHighPerformance: newServerInfo(info, options.Platform).SupportsHighPerformance, Fingerprint: fingerprint}
+	return LoginCheck{SupportsHighPerformance: newServerInfo(info, options.Platform).SupportsHighPerformance, Fingerprint: fingerprint}, ctx.Err()
 }

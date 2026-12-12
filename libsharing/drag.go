@@ -1,35 +1,23 @@
 package libsharing
 
 import (
-	"strings"
-
 	"github.com/nekohasekai/open-screen-sharing/internal/rfb"
 )
 
 type RemoteDrag struct {
 	Image []byte
-	items []rfb.RemoteDragItem
+	Items []RemoteDragItem
 }
 
-func (d *RemoteDrag) Len() int32 {
-	return int32(len(d.items))
-}
+type RemoteDragItem rfb.RemoteDragItem
 
-func (d *RemoteDrag) Path(index int32) string {
-	return d.items[index].Path
-}
-
-func (d *RemoteDrag) IsFolder(index int32) bool {
-	return d.items[index].Folder
-}
-
-func (s *Session) StartDrop(names string) (int64, error) {
+func (s *Session) StartDrop(names []string) (int64, error) {
 	client, err := s.connected()
 	if err != nil {
 		return 0, err
 	}
-	var paths []string
-	for _, name := range strings.Split(names, "\n") {
+	paths := make([]string, 0, len(names))
+	for _, name := range names {
 		if name != "" {
 			paths = append(paths, "/"+name)
 		}

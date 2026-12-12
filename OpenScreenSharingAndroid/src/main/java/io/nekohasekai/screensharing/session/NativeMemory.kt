@@ -4,7 +4,7 @@ import java.nio.ByteBuffer
 
 object NativeMemory {
     init {
-        go.Seq.touch()
+        System.loadLibrary("sharing")
     }
 
     @JvmStatic

@@ -80,22 +80,17 @@ if (Test-Path $bin) {
 
 type RouteProbe struct {
 	Index int32
-	Probe *ServerProbe
+	Probe ServerProbe
 }
 
-func (r *ProbeRequest) ResolveRoute(remoteProtocol int32, targets string, trustedFingerprint string) *RouteProbe {
-	lines := common.FilterNotDefault(strings.Split(targets, "\n"))
-	if len(lines) == 0 {
-		return &RouteProbe{Probe: &ServerProbe{Protocol: -1, ErrorCode: ErrorHostNotFound}}
-	}
-	type candidate struct {
-		index int
-		host  string
-		port  int32
-	}
-	var candidates []candidate
-	for index, line := range lines {
-		host, portString, err := net.SplitHostPort(line)
+//ffi:async
+func ResolveRoute(ctx context.Context, remoteProtocol int32, targets []string, trustedFingerprint string, checksOwnScreen bool) (RouteProbe, error) {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	results := make(chan RouteProbe, len(targets))
+	var pending int
+	for index, target := range targets {
+		host, portString, err := net.SplitHostPort(target)
 		if err != nil {
 			continue
 		}
@@ -103,84 +98,76 @@ func (r *ProbeRequest) ResolveRoute(remoteProtocol int32, targets string, truste
 		if err != nil || port <= 0 || port > 65535 {
 			continue
 		}
-		candidates = append(candidates, candidate{index: index, host: host, port: int32(port)})
+		pending++
+		go func() {
+			probe := probeTarget(ctx, remoteProtocol, host, int32(port), checksOwnScreen)
+			results <- RouteProbe{Index: int32(index), Probe: probe}
+		}()
 	}
-	if len(candidates) == 0 {
-		return &RouteProbe{Probe: &ServerProbe{Protocol: -1, ErrorCode: ErrorHostNotFound}}
-	}
-
-	ctx, cancel := context.WithCancel(r.ctx)
-	defer cancel()
-
-	type outcome struct {
-		index int
-		probe *ServerProbe
-	}
-	results := make(chan outcome, len(candidates))
-	for _, entry := range candidates {
-		go func(entry candidate) {
-			var probe *ServerProbe
-			if remoteProtocol == ProtocolRDP {
-				probe = r.probeRDP(ctx, entry.host, entry.port, false)
-			} else {
-				probe = r.probeServer(ctx, entry.host, entry.port)
-			}
-			results <- outcome{index: entry.index, probe: probe}
-		}(entry)
+	if pending == 0 {
+		return RouteProbe{Probe: ServerProbe{Protocol: -1, ErrorCode: ErrorHostNotFound}}, ctx.Err()
 	}
 
-	var untrustedMatch *outcome
-	var failures []outcome
-	for range len(candidates) {
+	var untrustedMatch *RouteProbe
+	var failures []RouteProbe
+	for range pending {
 		select {
 		case result := <-results:
-			if result.probe.ErrorCode == ErrorNone {
-				if trustedFingerprint == "" || result.probe.Fingerprint == "" || strings.EqualFold(result.probe.Fingerprint, trustedFingerprint) {
-					return &RouteProbe{Index: int32(result.index), Probe: result.probe}
+			if result.Probe.ErrorCode == ErrorNone {
+				if trustedFingerprint == "" || result.Probe.Fingerprint == "" || strings.EqualFold(result.Probe.Fingerprint, trustedFingerprint) {
+					return result, ctx.Err()
 				}
 				if untrustedMatch == nil {
-					copied := *result.probe
-					copied.ErrorCode = ErrorCertificateChanged
-					untrustedMatch = &outcome{index: result.index, probe: &copied}
+					result.Probe.ErrorCode = ErrorCertificateChanged
+					untrustedMatch = &result
 				}
 				continue
 			}
 			failures = append(failures, result)
-		case <-r.ctx.Done():
-			return &RouteProbe{Probe: failedProbe(candidates[0].port, r.ctx.Err())}
+		case <-ctx.Done():
+			return RouteProbe{}, ctx.Err()
 		}
 	}
 	if untrustedMatch != nil {
-		return &RouteProbe{Index: int32(untrustedMatch.index), Probe: untrustedMatch.probe}
+		return *untrustedMatch, ctx.Err()
 	}
-	common.SortBy(failures, func(item outcome) int { return item.index })
+	common.SortBy(failures, func(item RouteProbe) int32 { return item.Index })
 	for _, code := range []int32{ErrorOwnScreen, ErrorCertificateChanged, ErrorUnsupportedServer} {
-		if index := slices.IndexFunc(failures, func(item outcome) bool { return item.probe.ErrorCode == code }); index >= 0 {
-			return &RouteProbe{Index: int32(failures[index].index), Probe: failures[index].probe}
+		if index := slices.IndexFunc(failures, func(item RouteProbe) bool { return item.Probe.ErrorCode == code }); index >= 0 {
+			return failures[index], ctx.Err()
 		}
 	}
-	if index := slices.IndexFunc(failures, func(item outcome) bool {
-		return item.probe.ErrorCode != ErrorNetwork && item.probe.ErrorCode != ErrorHostNotFound
+	if index := slices.IndexFunc(failures, func(item RouteProbe) bool {
+		return item.Probe.ErrorCode != ErrorNetwork && item.Probe.ErrorCode != ErrorHostNotFound
 	}); index >= 0 {
-		return &RouteProbe{Index: int32(failures[index].index), Probe: failures[index].probe}
+		return failures[index], ctx.Err()
 	}
-	return &RouteProbe{Index: int32(failures[0].index), Probe: failures[0].probe}
+	return failures[0], ctx.Err()
 }
 
-func (r *ProbeRequest) SuggestTailscaleAddresses(
+func probeTarget(ctx context.Context, protocol int32, host string, port int32, checksOwnScreen bool) ServerProbe {
+	if protocol == ProtocolRDP {
+		return probeRDP(ctx, host, port, checksOwnScreen, false)
+	}
+	return probeServer(ctx, host, port, checksOwnScreen)
+}
+
+//ffi:async
+func SuggestTailscaleAddresses(
+	parent context.Context,
 	remoteProtocol int32,
 	defaultPort int32,
 	name string,
-	existingHosts string,
+	existingHosts []string,
 	trustedFingerprint string,
 	sshHost string,
 	username string,
 	password string,
-) string {
-	ctx, cancel := context.WithTimeout(r.ctx, suggestTimeout)
+) ([]string, error) {
+	ctx, cancel := context.WithTimeout(parent, suggestTimeout)
 	defer cancel()
 
-	existing := common.FilterNotDefault(strings.Split(existingHosts, "\n"))
+	existing := common.FilterNotDefault(existingHosts)
 	existingNormalized := common.Map(existing, normalizeHost)
 	existingIPs := make(map[netip.Addr]bool)
 	for _, host := range existing {
@@ -245,7 +232,7 @@ func (r *ProbeRequest) SuggestTailscaleAddresses(
 	waitGroup.Add(1)
 	go func() {
 		defer waitGroup.Done()
-		host, ip := r.probeTailscaleViaMagicDNS(ctx, remoteProtocol, defaultPort, name, existing, trustedFingerprint)
+		host, ip := probeTailscaleViaMagicDNS(ctx, remoteProtocol, defaultPort, name, existing, trustedFingerprint)
 		if host != "" {
 			var ips []netip.Addr
 			if ip.IsValid() {
@@ -256,7 +243,7 @@ func (r *ProbeRequest) SuggestTailscaleAddresses(
 	}()
 
 	waitGroup.Wait()
-	return strings.Join(discovered, "\n")
+	return discovered, parent.Err()
 }
 
 type tailscaleStatusJSON struct {
@@ -371,7 +358,7 @@ func parseTailscaleStatusOutput(output []byte) (string, []netip.Addr) {
 	return ipv4, ips
 }
 
-func (r *ProbeRequest) probeTailscaleViaMagicDNS(
+func probeTailscaleViaMagicDNS(
 	ctx context.Context,
 	protocol int32,
 	defaultPort int32,
@@ -418,12 +405,7 @@ func (r *ProbeRequest) probeTailscaleViaMagicDNS(
 
 	fingerprint := trustedFingerprint
 	if fingerprint == "" && len(existingHosts) > 0 {
-		var probe *ServerProbe
-		if protocol == ProtocolRDP {
-			probe = r.probeRDP(ctx, existingHosts[0], defaultPort, false)
-		} else {
-			probe = r.probeServer(ctx, existingHosts[0], defaultPort)
-		}
+		probe := probeTarget(ctx, protocol, existingHosts[0], defaultPort, false)
 		fingerprint = probe.Fingerprint
 	}
 	if fingerprint == "" {
@@ -472,12 +454,7 @@ func (r *ProbeRequest) probeTailscaleViaMagicDNS(
 		probeGroup.Add(1)
 		go func(item resolvedCandidate) {
 			defer probeGroup.Done()
-			var probe *ServerProbe
-			if protocol == ProtocolRDP {
-				probe = r.probeRDP(probeCtx, item.addr.String(), defaultPort, false)
-			} else {
-				probe = r.probeServer(probeCtx, item.addr.String(), defaultPort)
-			}
+			probe := probeTarget(probeCtx, protocol, item.addr.String(), defaultPort, false)
 			if probe.ErrorCode == ErrorNone && probe.Fingerprint != "" && strings.EqualFold(probe.Fingerprint, fingerprint) {
 				select {
 				case matched <- item:

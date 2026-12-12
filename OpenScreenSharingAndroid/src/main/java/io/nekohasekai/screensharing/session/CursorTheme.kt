@@ -11,7 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
-import io.nekohasekai.libsharing.Libsharing
+import io.nekohasekai.libsharing.importCursorTheme
 import io.nekohasekai.screensharing.App
 import io.nekohasekai.screensharing.model.AppDirectory
 import io.nekohasekai.screensharing.model.AppSettings
@@ -168,7 +168,7 @@ object CursorThemeStore {
                 val staging = File(directory, ".import-${UUID.randomUUID()}")
                 val picked = File(AppDirectory.caches, "CursorThemeImports/${UUID.randomUUID()}")
                 try {
-                    Libsharing.importCursorTheme(copyPickedFile(uri, picked).path, staging.path)
+                    importCursorTheme(copyPickedFile(uri, picked).path, staging.path)
                     for (theme in staging.listFiles().orEmpty()) {
                         Files.move(theme.toPath(), File(directory, UUID.randomUUID().toString()).toPath())
                     }

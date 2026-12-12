@@ -1,0 +1,33 @@
+{
+  "version": 2,
+  "name": "Libsharing",
+  "package": "./libsharing",
+  "build": {
+    "trimpath": true,
+    "buildvcs": false,
+    "ldflags": "-s -w -buildid= -checklinkname=0"
+  },
+  "platforms": [
+    {
+      "type": "apple",
+      "targets": ["ios/arm64", "ios/simulator/arm64", "ios/simulator/amd64", "macos/arm64", "macos/amd64"],
+      "macos_version": "14.0",
+      "output": "Frameworks/Libsharing"
+    },
+    {
+      "type": "android",
+      "targets": ["arm64", "amd64", "arm", "386"],
+      "java_package": "io.nekohasekai.libsharing",
+      "lib_name": "sharing",
+      "min_sdk": 24,
+      "output": "OpenScreenSharingAndroid/libs/libsharing.aar"
+    },
+    {
+      "type": "csharp",
+      "targets": ["windows/amd64", "windows/arm64"],
+      "namespace": "Io.Nekohasekai.Libsharing",
+      "entrypoint": "Libsharing",
+      "output": "build/Libsharing"
+    }
+  ]
+}

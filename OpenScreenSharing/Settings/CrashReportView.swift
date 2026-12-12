@@ -20,26 +20,26 @@ struct CrashReportSection: View {
             }
             .task {
                 unreadCount = await Task.detached(priority: .utility) {
-                    (try? CrashReportEntry.list().filter { !$0.source.isRead }.count) ?? 0
+                    (try? listCrashReports().count { $0?.isRead == false }) ?? 0
                 }.value
             }
         }
     }
 }
 
-nonisolated private struct CrashReportEntry: Identifiable, @unchecked Sendable {
-    let source: LibsharingCrashReport
+nonisolated private struct CrashReportEntry: Identifiable, Sendable {
+    let source: CrashReport
+    let files: [CrashFile]
 
     var id: String { source.name }
     var date: Date { Date(timeIntervalSince1970: Double(source.crashedAt) / 1000) }
     var fileName: String { "OpenScreenSharing-\(id).zip" }
 
     static func list() throws -> [Self] {
-        var error: NSError?
-        let reports = LibsharingListCrashReports(&error)
-        if let error { throw error }
-        guard let reports else { return [] }
-        return (0..<reports.len()).compactMap { reports.get($0).map(Self.init) }
+        try listCrashReports().compactMap { report in
+            guard let report else { return nil }
+            return Self(source: report, files: report.files())
+        }
     }
 
     func archive() throws -> URL {
@@ -135,9 +135,7 @@ private struct CrashReportListView: View {
     private func deleteAll() async {
         do {
             try await Task.detached(priority: .userInitiated) {
-                var error: NSError?
-                LibsharingDeleteAllCrashReports(&error)
-                if let error { throw error }
+                try deleteAllCrashReports()
             }.value
             reports = []
         } catch {
@@ -164,12 +162,12 @@ private struct CrashReportDetailView: View {
         let title = report.date.formatted(.dateTime.year().month().day().hour().minute().second().locale(locale))
         Form {
             Section("Files") {
-                ForEach(0..<report.source.fileCount(), id: \.self) { index in
-                    let name = report.source.fileName(index)
-                    if report.source.fileIsBinary(index) {
-                        Text(verbatim: name)
+                ForEach(report.files.indices, id: \.self) { index in
+                    let file = report.files[index]
+                    if file.isBinary {
+                        Text(verbatim: file.name)
                     } else {
-                        let displayName = displayName(for: name)
+                        let displayName = displayName(for: file.name)
                         NavigationLink {
                             CrashReportFileView(report: report, index: index, title: displayName)
                         } label: {
@@ -269,7 +267,7 @@ private struct CrashReportFileView: View {
     }
 
     let report: CrashReportEntry
-    let index: Int32
+    let index: Int
     let title: String
     @Environment(\.dismiss) private var dismiss
     @State private var contents: Contents?
@@ -314,12 +312,9 @@ private struct CrashReportFileView: View {
         .task {
             do {
                 let text = try await Task.detached(priority: .userInitiated) { [report, index] in
-                    var error: NSError?
-                    let contents = report.source.readText(index, error: &error)
-                    if let error { throw error }
-                    return contents
+                    try report.source.readText(Int32(index))
                 }.value
-                if report.source.fileName(index) == "metadata.json" {
+                if report.files[index].name == "metadata.json" {
                     let fields = try JSONDecoder().decode([String: String].self, from: Data(text.utf8))
                     let keys = ["appVersion", "systemVersion", "os", "arch", "goVersion", "startedAt", "crashedAt"]
                     let otherKeys = fields.keys.filter { !keys.contains($0) }.sorted()

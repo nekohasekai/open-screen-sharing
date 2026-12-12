@@ -45,6 +45,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import io.nekohasekai.libsharing.CrashFile
 import io.nekohasekai.screensharing.R
 import io.nekohasekai.screensharing.app.AlertState
 import io.nekohasekai.screensharing.app.CrashReports
@@ -88,7 +89,7 @@ private fun CrashReports.Entry.dateTime(): String {
 }
 
 @Composable
-private fun CrashReports.Attachment.title(): String = when (name) {
+private fun CrashFile.title(): String = when (name) {
     "metadata.json" -> stringResource(R.string.settings_report_metadata)
     "go.log" -> stringResource(R.string.settings_go_crash_log)
     "jvm.log" -> stringResource(R.string.settings_jvm_crash_log)

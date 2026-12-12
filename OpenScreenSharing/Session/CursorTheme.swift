@@ -157,9 +157,7 @@ final class CursorThemeStore {
             let staging = directory.appendingPathComponent(".import-\(UUID().uuidString)", isDirectory: true)
             defer { try? FileManager.default.removeItem(at: staging) }
             try url.withPickedFile(options: .forUploading) { source in
-                var error: NSError?
-                LibsharingImportCursorTheme(source.path, staging.path, &error)
-                if let error { throw error }
+                try importCursorTheme(source.path, staging.path)
             }
             for theme in try FileManager.default.contentsOfDirectory(at: staging, includingPropertiesForKeys: nil) {
                 try FileManager.default.moveItem(at: theme, to: directory.appendingPathComponent(UUID().uuidString, isDirectory: true))

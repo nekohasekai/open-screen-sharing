@@ -7,6 +7,7 @@ using Io.Nekohasekai.ScreenSharing.Interop;
 using Io.Nekohasekai.ScreenSharing.Model;
 using Microsoft.Win32;
 using Microsoft.Win32.SafeHandles;
+using GoCrashFile = Io.Nekohasekai.Libsharing.CrashFile;
 using GoCrashReport = Io.Nekohasekai.Libsharing.CrashReport;
 using GoLibsharing = Io.Nekohasekai.Libsharing.Libsharing;
 
@@ -138,11 +139,8 @@ internal static class CrashReports
         _dump = _log = null;
     }
 
-    public static IReadOnlyList<CrashReport> List()
-    {
-        using var list = GoLibsharing.ListCrashReports();
-        return Enumerable.Range(0, list.Len()).Select(i => new CrashReport(list.Get(i))).ToArray();
-    }
+    public static IReadOnlyList<CrashReport> List() =>
+        GoLibsharing.ListCrashReports().Select(report => new CrashReport(report!)).ToArray();
 
     public static void DeleteAll() => GoLibsharing.DeleteAllCrashReports();
 }
@@ -154,7 +152,7 @@ public sealed partial class CrashReport(GoCrashReport report)
     public bool HasDump { get; } = report.HasDump;
     public string FileName => $"OpenScreenSharing-{report.Name}.zip";
     public IReadOnlyList<CrashReportFile> Files =>
-        Enumerable.Range(0, report.FileCount()).Select(i => new CrashReportFile(report, i)).ToArray();
+        report.Files().Select((file, index) => new CrashReportFile(report, file, index)).ToArray();
 
     public void MarkRead()
     {
@@ -166,9 +164,9 @@ public sealed partial class CrashReport(GoCrashReport report)
     public Task ExportAsync(string path) => Task.Run(() => report.Export(path));
 }
 
-public sealed partial class CrashReportFile(GoCrashReport report, int index)
+public sealed partial class CrashReportFile(GoCrashReport report, GoCrashFile file, int index)
 {
-    public string Name { get; } = report.FileName(index);
-    public bool IsBinary { get; } = report.FileIsBinary(index);
+    public string Name { get; } = file.Name;
+    public bool IsBinary { get; } = file.IsBinary;
     public Task<string> ReadTextAsync() => Task.Run(() => report.ReadText(index));
 }

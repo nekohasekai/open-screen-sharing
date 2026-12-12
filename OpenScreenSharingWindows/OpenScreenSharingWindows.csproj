@@ -43,6 +43,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\build\Libsharing\Libsharing.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.0" />
     <PackageReference Include="Microsoft.WindowsAppSDK.DWrite" Version="2.7.0" />
     <PackageReference Include="Microsoft.WindowsAppSDK.Runtime" Version="2.7.0" />
@@ -64,7 +68,6 @@
     <Delete Files="@(UnusedPublishFile)" />
   </Target>
 
-  <Import Project="..\build\libsharing-windows\Libsharing.props" />
   <Import Project="..\build\screensharing_av-windows\ScreensharingAv.props" />
 
 </Project>

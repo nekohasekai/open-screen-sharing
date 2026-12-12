@@ -4,18 +4,98 @@ import android.graphics.Bitmap
 import android.util.Log
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import io.nekohasekai.libsharing.AllDisplays
 import io.nekohasekai.libsharing.AudioPacket
+import io.nekohasekai.libsharing.ButtonLeft
+import io.nekohasekai.libsharing.ButtonMiddle
+import io.nekohasekai.libsharing.ButtonRight
+import io.nekohasekai.libsharing.ClipboardFlavor
+import io.nekohasekai.libsharing.ClipboardItem
+import io.nekohasekai.libsharing.ClipboardProblemNotRestored
+import io.nekohasekai.libsharing.CodecH264
 import io.nekohasekai.libsharing.CursorImage
+import io.nekohasekai.libsharing.DecoderCodecH264
+import io.nekohasekai.libsharing.DecoderCodecHEVC
+import io.nekohasekai.libsharing.DialectApple
+import io.nekohasekai.libsharing.DialectRDP
 import io.nekohasekai.libsharing.DisplayList
+import io.nekohasekai.libsharing.ErrorAuthentication
+import io.nekohasekai.libsharing.ErrorCancelled
+import io.nekohasekai.libsharing.ErrorCertificateChanged
+import io.nekohasekai.libsharing.ErrorHostNotFound
+import io.nekohasekai.libsharing.ErrorNetwork
+import io.nekohasekai.libsharing.ErrorNone
+import io.nekohasekai.libsharing.ErrorPermissionDenied
+import io.nekohasekai.libsharing.ErrorSessionEnded
+import io.nekohasekai.libsharing.ErrorTakenOver
+import io.nekohasekai.libsharing.ErrorUnsupportedServer
+import io.nekohasekai.libsharing.ErrorUnverifiedServer
+import io.nekohasekai.libsharing.FileErrorCancelled
+import io.nekohasekai.libsharing.FileErrorConnection
+import io.nekohasekai.libsharing.FileErrorDiskFull
+import io.nekohasekai.libsharing.FileErrorLocal
+import io.nekohasekai.libsharing.FileErrorNone
+import io.nekohasekai.libsharing.FileErrorNotAllowed
+import io.nekohasekai.libsharing.FileErrorNotFound
+import io.nekohasekai.libsharing.FileErrorNotWritable
+import io.nekohasekai.libsharing.FileErrorObserveOnly
+import io.nekohasekai.libsharing.FileErrorPermission
+import io.nekohasekai.libsharing.FileErrorUnsupported
 import io.nekohasekai.libsharing.FramebufferUpdate
+import io.nekohasekai.libsharing.GesturePhaseBegan
+import io.nekohasekai.libsharing.GesturePhaseCancelled
+import io.nekohasekai.libsharing.GesturePhaseChanged
+import io.nekohasekai.libsharing.GesturePhaseEnded
+import io.nekohasekai.libsharing.GesturePhaseMayBegin
 import io.nekohasekai.libsharing.HighPerformanceOptions
-import io.nekohasekai.libsharing.Libsharing
+import io.nekohasekai.libsharing.KeyboardANSI
+import io.nekohasekai.libsharing.KeyboardISO
+import io.nekohasekai.libsharing.KeyboardJIS
+import io.nekohasekai.libsharing.MediaErrorBusy
+import io.nekohasekai.libsharing.MediaErrorNetwork
+import io.nekohasekai.libsharing.MediaErrorNone
+import io.nekohasekai.libsharing.MediaErrorRefused
+import io.nekohasekai.libsharing.MediaErrorSilent
+import io.nekohasekai.libsharing.ModeControl
+import io.nekohasekai.libsharing.ModeObserve
+import io.nekohasekai.libsharing.PlatformMac
+import io.nekohasekai.libsharing.PlatformPC
+import io.nekohasekai.libsharing.PlatformUnknown
 import io.nekohasekai.libsharing.Prompt
+import io.nekohasekai.libsharing.QualityAdaptive
+import io.nekohasekai.libsharing.QualityFull
 import io.nekohasekai.libsharing.RemoteDrag
 import io.nekohasekai.libsharing.ServerInfo
 import io.nekohasekai.libsharing.Session
+import io.nekohasekai.libsharing.SessionChoiceCancel
+import io.nekohasekai.libsharing.SessionChoiceOwnSession
+import io.nekohasekai.libsharing.SessionChoiceShareConsole
 import io.nekohasekai.libsharing.SessionHandler
-import io.nekohasekai.libsharing.TouchFrame
+import io.nekohasekai.libsharing.StateAuthenticating
+import io.nekohasekai.libsharing.StateAwaitingDisplay
+import io.nekohasekai.libsharing.StateChoosingSession
+import io.nekohasekai.libsharing.StateConnected
+import io.nekohasekai.libsharing.StateConnecting
+import io.nekohasekai.libsharing.StateDisconnected
+import io.nekohasekai.libsharing.StateWaitingForApproval
+import io.nekohasekai.libsharing.StatusControlAllowed
+import io.nekohasekai.libsharing.StatusObserveOnly
+import io.nekohasekai.libsharing.StatusPointerHidden
+import io.nekohasekai.libsharing.StatusPointerShown
+import io.nekohasekai.libsharing.SystemCommandAppWindows
+import io.nekohasekai.libsharing.SystemCommandLaunchpad
+import io.nekohasekai.libsharing.SystemCommandMissionControl
+import io.nekohasekai.libsharing.SystemCommandShowDesktop
+import io.nekohasekai.libsharing.Touch
+import io.nekohasekai.libsharing.TouchPhaseBegan
+import io.nekohasekai.libsharing.TouchPhaseCancelled
+import io.nekohasekai.libsharing.TouchPhaseEnded
+import io.nekohasekai.libsharing.TouchPhaseMoved
+import io.nekohasekai.libsharing.VideoModeCoreDevice
+import io.nekohasekai.libsharing.VideoModeRemoteDesktop
+import io.nekohasekai.libsharing.newHighPerformanceOptions
+import io.nekohasekai.libsharing.newSession
+import io.nekohasekai.libsharing.newSessionOptions
 import io.nekohasekai.screensharing.App
 import io.nekohasekai.screensharing.R
 import io.nekohasekai.screensharing.app.MessageError
@@ -36,7 +116,9 @@ import io.nekohasekai.libsharing.VideoFormat as LibsharingVideoFormat
 
 class LibsharingRemoteSession(private val configuration: SessionConfiguration, delegate: SessionEventSink) : RemoteSession {
     private val lock = Any()
-    private val session: Session?
+
+    @Volatile
+    private var session: Session?
     private val handler: LibsharingHandler
     private var receivesAudio: Boolean
     private var highPerformanceRunning = false
@@ -47,42 +129,14 @@ class LibsharingRemoteSession(private val configuration: SessionConfiguration, d
     init {
         LibsharingLog.installed
         receivesAudio = configuration.receivesAudio
-        val options = Libsharing.newSessionOptions()
-        options.protocol = if (configuration.remoteProtocol == RemoteProtocol.Rdp) Libsharing.ProtocolRDP else Libsharing.ProtocolRFB
-        options.platform = when (configuration.platform) {
-            RemotePlatform.Mac -> Libsharing.PlatformMac
-            RemotePlatform.Pc -> Libsharing.PlatformPC
-            null -> Libsharing.PlatformUnknown
-        }
-        options.trustedFingerprint = configuration.trustedFingerprint
-        options.allowUnverifiedLogin = configuration.allowsUnverifiedLogin
-        options.keyboardLayout = configuration.keyboardLayout
-        options.audio = configuration.receivesAudio
-        options.microphone = configuration.sendsAudio
-        options.host = configuration.address.host
-        options.port = configuration.address.port
-        configuration.credentials.applyTo(options, observes = configuration.startsInObserveMode)
-        options.quality = quality(configuration.quality)
-        options.mode = if (configuration.startsInObserveMode) Libsharing.ModeObserve else Libsharing.ModeControl
-        options.sharedClipboard = configuration.sharesClipboard
-        options.clientName = configuration.clientName
-        options.decoderMaxPixelRate = DecoderCapabilities.current.maximumPixelRate
-        options.updateRate = configuration.updateRate
-        options.awaitVirtualDisplay = configuration.awaitsVirtualDisplay
-        options.keepAlive = configuration.keepsAlive
-        options.disableUDP = configuration.disablesUDP
-        options.cacheName = configuration.cacheName
-        options.cacheDirectory = AppDirectory.caches.path
-
-        val handler = LibsharingHandler(delegate, configuration.remoteProtocol, configuration.platform)
+        handler = LibsharingHandler(delegate, configuration.remoteProtocol, configuration.platform)
         handler.forwardsClipboard = configuration.sharesClipboard
         session = try {
-            Libsharing.newSession(options, handler)
+            makeSession()
         } catch (error: Exception) {
             delegate.sessionPhaseChanged(SessionPhase.Failed(SessionFailure(SessionFailure.Kind.Other, error.message ?: "libsharing returned no session")))
             null
         }
-        this.handler = handler
         handler.session = WeakReference(session)
         val owner = WeakReference(this)
         handler.connected = { supportsHighPerformance -> owner.get()?.connected(supportsHighPerformance) }
@@ -99,6 +153,35 @@ class LibsharingRemoteSession(private val configuration: SessionConfiguration, d
         }
     }
 
+    private fun makeSession(): Session? = checkNotNull(newSessionOptions()).use { options ->
+        options.protocol = configuration.remoteProtocol.libsharingProtocol
+        options.platform = when (configuration.platform) {
+            RemotePlatform.Mac -> PlatformMac
+            RemotePlatform.Pc -> PlatformPC
+            null -> PlatformUnknown
+        }
+        options.trustedFingerprint = configuration.trustedFingerprint
+        options.allowUnverifiedLogin = configuration.allowsUnverifiedLogin
+        options.keyboardLayout = configuration.keyboardLayout
+        options.audio = configuration.receivesAudio
+        options.microphone = configuration.sendsAudio
+        options.host = configuration.address.host
+        options.port = configuration.address.port
+        configuration.credentials.applyTo(options, observes = configuration.startsInObserveMode)
+        options.quality = quality(configuration.quality)
+        options.mode = if (configuration.startsInObserveMode) ModeObserve else ModeControl
+        options.sharedClipboard = configuration.sharesClipboard
+        options.clientName = configuration.clientName
+        options.decoderMaxPixelRate = DecoderCapabilities.current.maximumPixelRate
+        options.updateRate = configuration.updateRate
+        options.awaitVirtualDisplay = configuration.awaitsVirtualDisplay
+        options.keepAlive = configuration.keepsAlive
+        options.disableUDP = configuration.disablesUDP
+        options.cacheName = configuration.cacheName
+        options.cacheDirectory = AppDirectory.caches.path
+        newSession(options, handler)
+    }
+
     override fun connect() {
         try {
             session?.connect()
@@ -107,34 +190,34 @@ class LibsharingRemoteSession(private val configuration: SessionConfiguration, d
         }
     }
 
-    override fun stop() {
-        if (configuration.remoteProtocol == RemoteProtocol.Vnc) {
-            AvailabilityProbe.noteVncSessionClosed()
-        }
-        session?.disconnect()
-    }
+    override fun stop() = closeSession(Session::disconnect)
 
-    override fun abort() {
+    override fun abort() = closeSession(Session::abort)
+
+    private inline fun closeSession(end: (Session) -> Unit) {
+        val current = session ?: return
+        session = null
+        handler.session.clear()
         if (configuration.remoteProtocol == RemoteProtocol.Vnc) {
             AvailabilityProbe.noteVncSessionClosed()
         }
-        session?.abort()
+        current.use(end)
     }
 
     override fun answerSessionChoice(prompt: SessionChoicePrompt, choice: SessionChoice) {
         val answer = when (choice) {
-            SessionChoice.ShareConsole -> Libsharing.SessionChoiceShareConsole
-            SessionChoice.OwnSession -> Libsharing.SessionChoiceOwnSession
-            SessionChoice.Cancel -> Libsharing.SessionChoiceCancel
+            SessionChoice.ShareConsole -> SessionChoiceShareConsole
+            SessionChoice.OwnSession -> SessionChoiceOwnSession
+            SessionChoice.Cancel -> SessionChoiceCancel
         }
         runCatching { session?.answerPrompt(prompt.id, answer) }
     }
 
     override fun sendPointer(x: Int, y: Int, buttons: PointerButtons, clickCount: Int) {
         var mask = 0
-        if (PointerButtons.Primary in buttons) mask = mask or Libsharing.ButtonLeft
-        if (PointerButtons.Middle in buttons) mask = mask or Libsharing.ButtonMiddle
-        if (PointerButtons.Secondary in buttons) mask = mask or Libsharing.ButtonRight
+        if (PointerButtons.Primary in buttons) mask = mask or ButtonLeft
+        if (PointerButtons.Middle in buttons) mask = mask or ButtonMiddle
+        if (PointerButtons.Secondary in buttons) mask = mask or ButtonRight
         runCatching { session?.sendPointer(x, y, mask, clickCount) }
     }
 
@@ -144,15 +227,14 @@ class LibsharingRemoteSession(private val configuration: SessionConfiguration, d
     }
 
     override fun sendTouches(touches: List<RemoteTouch>) {
-        val frame = TouchFrame()
-        for (touch in touches) {
+        val frame = touches.map { touch ->
             val phase = when (touch.phase) {
-                TouchPhase.Began -> Libsharing.TouchPhaseBegan
-                TouchPhase.Moved -> Libsharing.TouchPhaseMoved
-                TouchPhase.Ended -> Libsharing.TouchPhaseEnded
-                TouchPhase.Cancelled -> Libsharing.TouchPhaseCancelled
+                TouchPhase.Began -> TouchPhaseBegan
+                TouchPhase.Moved -> TouchPhaseMoved
+                TouchPhase.Ended -> TouchPhaseEnded
+                TouchPhase.Cancelled -> TouchPhaseCancelled
             }
-            frame.add(touch.id, phase, floor(touch.location.x).toInt(), floor(touch.location.y).toInt())
+            Touch(touch.id, phase, floor(touch.location.x).toInt(), floor(touch.location.y).toInt())
         }
         runCatching { session?.sendTouches(frame) }
     }
@@ -164,9 +246,9 @@ class LibsharingRemoteSession(private val configuration: SessionConfiguration, d
             return
         }
         val type = when (keyboardType) {
-            MacKeyboardType.Ansi -> Libsharing.KeyboardANSI
-            MacKeyboardType.Iso -> Libsharing.KeyboardISO
-            MacKeyboardType.Jis -> Libsharing.KeyboardJIS
+            MacKeyboardType.Ansi -> KeyboardANSI
+            MacKeyboardType.Iso -> KeyboardISO
+            MacKeyboardType.Jis -> KeyboardJIS
         }
         runCatching { session?.sendKeyCode(keyCode, type, key.keysym, down) }
     }
@@ -207,10 +289,10 @@ class LibsharingRemoteSession(private val configuration: SessionConfiguration, d
 
     override fun sendSystemCommand(command: SystemCommand) {
         val value = when (command) {
-            SystemCommand.MissionControl -> Libsharing.SystemCommandMissionControl
-            SystemCommand.AppWindows -> Libsharing.SystemCommandAppWindows
-            SystemCommand.ShowDesktop -> Libsharing.SystemCommandShowDesktop
-            SystemCommand.Launchpad -> Libsharing.SystemCommandLaunchpad
+            SystemCommand.MissionControl -> SystemCommandMissionControl
+            SystemCommand.AppWindows -> SystemCommandAppWindows
+            SystemCommand.ShowDesktop -> SystemCommandShowDesktop
+            SystemCommand.Launchpad -> SystemCommandLaunchpad
         }
         runCatching { session?.sendSystemCommand(value) }
     }
@@ -225,15 +307,15 @@ class LibsharingRemoteSession(private val configuration: SessionConfiguration, d
 
     override fun setMode(mode: SessionMode) {
         val value = when (mode) {
-            SessionMode.Control -> Libsharing.ModeControl
-            SessionMode.Observe -> Libsharing.ModeObserve
+            SessionMode.Control -> ModeControl
+            SessionMode.Observe -> ModeObserve
         }
         runCatching { session?.setMode(value) }
     }
 
     override fun selectDisplay(selection: DisplaySelection) {
         val id = when (selection) {
-            DisplaySelection.All -> Libsharing.AllDisplays
+            DisplaySelection.All -> AllDisplays
             is DisplaySelection.Display -> selection.id
         }
         runCatching { session?.selectDisplay(id) }
@@ -275,7 +357,7 @@ class LibsharingRemoteSession(private val configuration: SessionConfiguration, d
             return
         }
         try {
-            session.startHighPerformance(options)
+            options.use { session.startHighPerformance(it) }
         } catch (error: Exception) {
             synchronized(lock) { highPerformanceRunning = false }
             handler.reportMediaFailure(MediaFailure(MediaFailure.Kind.Other, error.message.orEmpty()))
@@ -283,18 +365,18 @@ class LibsharingRemoteSession(private val configuration: SessionConfiguration, d
     }
 
     private fun highPerformanceOptions(): HighPerformanceOptions {
-        val options = Libsharing.newHighPerformanceOptions()
         val capabilities = DecoderCapabilities.current
         if (!capabilities.supportsHEVC && !capabilities.supportsH264) throw MessageError("this device has no hardware decoder for HEVC or H.264")
-        options.supportedCodecs = (if (capabilities.supportsHEVC) Libsharing.DecoderCodecHEVC else 0) or
-            (if (capabilities.supportsH264) Libsharing.DecoderCodecH264 else 0)
+        val options = checkNotNull(newHighPerformanceOptions())
+        options.supportedCodecs = (if (capabilities.supportsHEVC) DecoderCodecHEVC else 0) or
+            (if (capabilities.supportsH264) DecoderCodecH264 else 0)
         val network = configuration.networkConfiguration
         options.pixelFormats = network.chroma.pixelFormats(capabilities.pixelFormats)
         if (network.chroma == ChromaSampling.Yuv444 && capabilities.supportsFullChroma) {
-            options.supportedCodecs = Libsharing.DecoderCodecHEVC
+            options.supportedCodecs = DecoderCodecHEVC
         }
         options.audio = synchronized(lock) { receivesAudio }
-        options.videoMode = if (network.usesCoreDevice) Libsharing.VideoModeCoreDevice else Libsharing.VideoModeRemoteDesktop
+        options.videoMode = if (network.usesCoreDevice) VideoModeCoreDevice else VideoModeRemoteDesktop
         options.bands = network.bands
         options.maximumBitrate = network.maximumBitrate
         options.immediatePlayout = network.schedulesPresentation
@@ -313,7 +395,7 @@ class LibsharingRemoteSession(private val configuration: SessionConfiguration, d
 
     override fun downloadFiles(remotePaths: List<String>, localFolder: File) {
         val session = session ?: throw MessageError("not connected")
-        session.downloadFiles(remotePaths.joinToString("\n"), localFolder.path)
+        session.downloadFiles(remotePaths, localFolder.path)
     }
 
     override fun setCursorAssets(assets: MacCursorAssets?) {
@@ -322,7 +404,7 @@ class LibsharingRemoteSession(private val configuration: SessionConfiguration, d
 
     override fun startDrop(names: List<String>): Long {
         val session = session ?: throw MessageError("not connected")
-        return session.startDrop(names.joinToString("\n"))
+        return session.startDrop(names)
     }
 
     override fun cancelDrag(id: Long) {
@@ -355,7 +437,7 @@ class LibsharingRemoteSession(private val configuration: SessionConfiguration, d
         }
         synchronized(lock) { restartingHighPerformance = true }
         try {
-            session.restartHighPerformance(options)
+            options.use { session.restartHighPerformance(it) }
         } catch (_: Exception) {
             synchronized(lock) { restartingHighPerformance = false }
         }
@@ -378,8 +460,8 @@ class LibsharingRemoteSession(private val configuration: SessionConfiguration, d
         return SessionStatistics(
             roundTripMilliseconds = statistics.roundTripMilliseconds.takeIf { statistics.roundTripKnown },
             receivedBytes = statistics.receivedBytes,
-            encoding = statistics.encoding?.takeIf { it.isNotEmpty() },
-            packets = if (statistics.getUDP()) PacketStatistics(statistics.packets, statistics.packetsExpected) else null,
+            encoding = statistics.encoding.takeIf { it.isNotEmpty() },
+            packets = if (statistics.udp) PacketStatistics(statistics.packets, statistics.packetsExpected) else null,
             video = if (statistics.highPerformance) VideoStreamStatistics(statistics.videoLosses) else null,
         )
     }
@@ -414,14 +496,10 @@ class LibsharingRemoteSession(private val configuration: SessionConfiguration, d
 
     override fun sendClipboard(content: ClipboardContent, pasting: Boolean) {
         val session = session ?: throw MessageError("not connected")
-        val clipboard = Libsharing.newClipboard()
-        for (item in content) {
-            val clipboardItem = Libsharing.newClipboardItem()
-            for ((type, data) in item) {
-                clipboardItem.addFlavor(type, data)
-            }
-            clipboard.addItem(clipboardItem)
+        val items = content.map { item ->
+            ClipboardItem(item.map { (type, data) -> ClipboardFlavor(type, data, promise = false) })
         }
+        val clipboard = LibsharingClipboard(items)
         if (pasting) {
             session.pasteClipboard(clipboard)
         } else {
@@ -442,16 +520,16 @@ class LibsharingRemoteSession(private val configuration: SessionConfiguration, d
 
     private companion object {
         fun phaseValue(phase: GesturePhase): Int = when (phase) {
-            GesturePhase.MayBegin -> Libsharing.GesturePhaseMayBegin
-            GesturePhase.Began -> Libsharing.GesturePhaseBegan
-            GesturePhase.Changed -> Libsharing.GesturePhaseChanged
-            GesturePhase.Ended -> Libsharing.GesturePhaseEnded
-            GesturePhase.Cancelled -> Libsharing.GesturePhaseCancelled
+            GesturePhase.MayBegin -> GesturePhaseMayBegin
+            GesturePhase.Began -> GesturePhaseBegan
+            GesturePhase.Changed -> GesturePhaseChanged
+            GesturePhase.Ended -> GesturePhaseEnded
+            GesturePhase.Cancelled -> GesturePhaseCancelled
         }
 
         fun quality(quality: SessionQuality): Int = when (quality) {
-            SessionQuality.Adaptive -> Libsharing.QualityAdaptive
-            SessionQuality.Full -> Libsharing.QualityFull
+            SessionQuality.Adaptive -> QualityAdaptive
+            SessionQuality.Full -> QualityFull
         }
     }
 }
@@ -482,7 +560,8 @@ private class LibsharingHandler(
 
     private val cursorLock = Any()
     private var cursorAssets: MacCursorAssets? = null
-    private var lastCursor: CursorImage? = null
+    private var lastCursor: CursorShape? = null
+    private var cursorFingerprint: Long? = null
 
     private val sink: SessionEventSink? get() = delegate.get()
 
@@ -504,37 +583,38 @@ private class LibsharingHandler(
         }
     }
 
-    override fun onStateChanged(state: Int, errorCode: Int, message: String?) {
-        if (state == Libsharing.StateDisconnected && remoteProtocol == RemoteProtocol.Vnc) {
-            AvailabilityProbe.noteVncSessionClosed()
+    override fun onStateChanged(state: Int, errorCode: Int, message: String) {
+        if (state == StateDisconnected) {
+            synchronized(lock) { framebuffer.also { framebuffer = null } }?.release()
+            if (remoteProtocol == RemoteProtocol.Vnc) AvailabilityProbe.noteVncSessionClosed()
         }
         val delegate = sink ?: return
         when (state) {
-            Libsharing.StateConnecting -> delegate.sessionPhaseChanged(SessionPhase.Connecting)
-            Libsharing.StateAuthenticating -> delegate.sessionPhaseChanged(SessionPhase.Authenticating)
-            Libsharing.StateWaitingForApproval -> delegate.sessionPhaseChanged(SessionPhase.WaitingForPermission)
-            Libsharing.StateChoosingSession -> Unit
-            Libsharing.StateAwaitingDisplay -> delegate.sessionAwaitsDisplay()
-            Libsharing.StateConnected -> {
+            StateConnecting -> delegate.sessionPhaseChanged(SessionPhase.Connecting)
+            StateAuthenticating -> delegate.sessionPhaseChanged(SessionPhase.Authenticating)
+            StateWaitingForApproval -> delegate.sessionPhaseChanged(SessionPhase.WaitingForPermission)
+            StateChoosingSession -> Unit
+            StateAwaitingDisplay -> delegate.sessionAwaitsDisplay()
+            StateConnected -> {
                 connected?.invoke(synchronized(lock) { SessionCapabilities.HighPerformance in capabilities })
                 delegate.sessionPhaseChanged(SessionPhase.Connected)
             }
-            Libsharing.StateDisconnected -> {
-                val text = synchronized(lock) { framebufferFailure } ?: message.orEmpty()
+            StateDisconnected -> {
+                val text = synchronized(lock) { framebufferFailure } ?: message
                 val kind = when (errorCode) {
-                    Libsharing.ErrorNone, Libsharing.ErrorCancelled -> null
-                    Libsharing.ErrorAuthentication -> SessionFailure.Kind.AuthenticationFailed
-                    Libsharing.ErrorPermissionDenied -> SessionFailure.Kind.PermissionDenied
-                    Libsharing.ErrorHostNotFound -> SessionFailure.Kind.HostNotFound
-                    Libsharing.ErrorNetwork -> {
+                    ErrorNone, ErrorCancelled -> null
+                    ErrorAuthentication -> SessionFailure.Kind.AuthenticationFailed
+                    ErrorPermissionDenied -> SessionFailure.Kind.PermissionDenied
+                    ErrorHostNotFound -> SessionFailure.Kind.HostNotFound
+                    ErrorNetwork -> {
                         val started = synchronized(lock) { info.framebufferWidth > 0 }
                         if (started) SessionFailure.Kind.ConnectionLost else SessionFailure.Kind.Unreachable
                     }
-                    Libsharing.ErrorSessionEnded -> SessionFailure.Kind.ClosedByServer
-                    Libsharing.ErrorUnsupportedServer -> SessionFailure.Kind.Unsupported
-                    Libsharing.ErrorCertificateChanged -> SessionFailure.Kind.CertificateChanged(synchronized(lock) { info.fingerprint })
-                    Libsharing.ErrorUnverifiedServer -> SessionFailure.Kind.UnverifiedServer
-                    Libsharing.ErrorTakenOver -> SessionFailure.Kind.TakenOver
+                    ErrorSessionEnded -> SessionFailure.Kind.ClosedByServer
+                    ErrorUnsupportedServer -> SessionFailure.Kind.Unsupported
+                    ErrorCertificateChanged -> SessionFailure.Kind.CertificateChanged(synchronized(lock) { info.fingerprint })
+                    ErrorUnverifiedServer -> SessionFailure.Kind.UnverifiedServer
+                    ErrorTakenOver -> SessionFailure.Kind.TakenOver
                     else -> {
                         val started = synchronized(lock) { info.framebufferWidth > 0 }
                         if (started) SessionFailure.Kind.Ended else SessionFailure.Kind.Other
@@ -545,53 +625,52 @@ private class LibsharingHandler(
         }
     }
 
-    override fun onServerInfo(info: ServerInfo?) {
-        val serverInfo = info ?: return
+    override fun onServerInfo(info: ServerInfo) {
         var capabilities = SessionCapabilities.None
-        if (!serverInfo.observeOnly) capabilities += SessionCapabilities.Control
-        if (serverInfo.supportsDisplaySelection) capabilities += SessionCapabilities.DisplaySelection
-        if (serverInfo.supportsClipboard) capabilities += SessionCapabilities.Clipboard
-        if (serverInfo.supportsVirtualDisplay) capabilities += SessionCapabilities.VirtualDisplay
-        if (serverInfo.supportsKeyboardSource) capabilities += SessionCapabilities.KeyboardSource
-        if (serverInfo.supportsKeyCodes) capabilities += SessionCapabilities.KeyCodes
-        if (serverInfo.supportsHighPerformance) capabilities += SessionCapabilities.HighPerformance
-        if (serverInfo.supportsFileTransfer) capabilities += SessionCapabilities.FileTransfer
-        if (serverInfo.supportsDragToRemote) capabilities += SessionCapabilities.DragToRemote
-        if (serverInfo.supportsDragFromRemote) capabilities += SessionCapabilities.DragFromRemote
-        if (serverInfo.supportsGestures) capabilities += SessionCapabilities.Gestures
-        if (serverInfo.supportsAssistCursor) capabilities += SessionCapabilities.AssistCursor
-        if (serverInfo.supportsMissionControl) capabilities += SessionCapabilities.MissionControl
-        if (serverInfo.supportsAppWindows) capabilities += SessionCapabilities.AppWindows
-        if (serverInfo.supportsShowDesktop) capabilities += SessionCapabilities.ShowDesktop
-        if (serverInfo.supportsLaunchpad) capabilities += SessionCapabilities.Launchpad
-        if (serverInfo.supportsQuality) capabilities += SessionCapabilities.Quality
-        if (serverInfo.supportsObserve) capabilities += SessionCapabilities.Observe
-        if (serverInfo.supportsAudio) capabilities += SessionCapabilities.Audio
-        if (serverInfo.supportsClipboardRequest) capabilities += SessionCapabilities.ClipboardRequest
-        if (serverInfo.supportsUnicodeText) capabilities += SessionCapabilities.UnicodeText
-        if (serverInfo.supportsTouch) capabilities += SessionCapabilities.Touch
+        if (!info.observeOnly) capabilities += SessionCapabilities.Control
+        if (info.supportsDisplaySelection) capabilities += SessionCapabilities.DisplaySelection
+        if (info.supportsClipboard) capabilities += SessionCapabilities.Clipboard
+        if (info.supportsVirtualDisplay) capabilities += SessionCapabilities.VirtualDisplay
+        if (info.supportsKeyboardSource) capabilities += SessionCapabilities.KeyboardSource
+        if (info.supportsKeyCodes) capabilities += SessionCapabilities.KeyCodes
+        if (info.supportsHighPerformance) capabilities += SessionCapabilities.HighPerformance
+        if (info.supportsFileTransfer) capabilities += SessionCapabilities.FileTransfer
+        if (info.supportsDragToRemote) capabilities += SessionCapabilities.DragToRemote
+        if (info.supportsDragFromRemote) capabilities += SessionCapabilities.DragFromRemote
+        if (info.supportsGestures) capabilities += SessionCapabilities.Gestures
+        if (info.supportsAssistCursor) capabilities += SessionCapabilities.AssistCursor
+        if (info.supportsMissionControl) capabilities += SessionCapabilities.MissionControl
+        if (info.supportsAppWindows) capabilities += SessionCapabilities.AppWindows
+        if (info.supportsShowDesktop) capabilities += SessionCapabilities.ShowDesktop
+        if (info.supportsLaunchpad) capabilities += SessionCapabilities.Launchpad
+        if (info.supportsQuality) capabilities += SessionCapabilities.Quality
+        if (info.supportsObserve) capabilities += SessionCapabilities.Observe
+        if (info.supportsAudio) capabilities += SessionCapabilities.Audio
+        if (info.supportsClipboardRequest) capabilities += SessionCapabilities.ClipboardRequest
+        if (info.supportsUnicodeText) capabilities += SessionCapabilities.UnicodeText
+        if (info.supportsTouch) capabilities += SessionCapabilities.Touch
         synchronized(lock) { this.capabilities = capabilities }
         sink?.sessionCapabilitiesChanged(capabilities)
-        updateInfo { info ->
-            info.copy(
-                dialect = when (serverInfo.dialect) {
-                    Libsharing.DialectApple -> ServerDialect.Apple
-                    Libsharing.DialectRDP -> ServerDialect.Rdp
+        updateInfo {
+            it.copy(
+                dialect = when (info.dialect) {
+                    DialectApple -> ServerDialect.Apple
+                    DialectRDP -> ServerDialect.Rdp
                     else -> ServerDialect.Standard
                 },
-                platform = if (serverInfo.platform == Libsharing.PlatformMac) RemotePlatform.Mac else RemotePlatform.Pc,
-                cursorPixelsPerPoint = max(serverInfo.cursorPixelsPerPoint, 1.0),
-                framebufferWidth = serverInfo.width,
-                framebufferHeight = serverInfo.height,
+                platform = if (info.platform == PlatformMac) RemotePlatform.Mac else RemotePlatform.Pc,
+                cursorPixelsPerPoint = max(info.cursorPixelsPerPoint, 1.0),
+                framebufferWidth = info.width,
+                framebufferHeight = info.height,
             )
         }
-        if (serverInfo.observeOnly) {
+        if (info.observeOnly) {
             sink?.sessionModeChanged(SessionMode.Observe)
         }
     }
 
-    override fun onServerCertificate(fingerprint: String?) {
-        updateInfo { it.copy(fingerprint = fingerprint.orEmpty()) }
+    override fun onServerCertificate(fingerprint: String) {
+        updateInfo { it.copy(fingerprint = fingerprint) }
     }
 
     override fun onFramebufferResize(width: Int, height: Int) {
@@ -617,18 +696,15 @@ private class LibsharingHandler(
         updateInfo { it.copy(framebufferWidth = width, framebufferHeight = height) }
     }
 
-    override fun onFramebufferUpdate(update: FramebufferUpdate?) {
-        update ?: return
+    override fun onFramebufferUpdate(update: FramebufferUpdate) {
         sink?.sessionFramebufferUpdated(
             Rect(update.x.toFloat(), update.y.toFloat(), (update.x + update.width).toFloat(), (update.y + update.height).toFloat()),
             System.nanoTime() - max(update.holdNanoseconds, 0L),
         )
     }
 
-    override fun onDisplays(displays: DisplayList?) {
-        displays ?: return
-        val count = displays.len()
-        val selected = (0 until count).asSequence().mapNotNull { displays.get(it) }.firstOrNull { it.displayID == displays.current }
+    override fun onDisplays(displays: DisplayList) {
+        val selected = displays.displays.firstOrNull { it.displayID == displays.current }
         val pointsWide = selected?.logicalWidth ?: displays.desktopWidth
         if (displays.framebufferWidth > 0 && pointsWide > 0) {
             val ratio = pointsWide.toDouble() / displays.framebufferWidth.toDouble()
@@ -636,10 +712,8 @@ private class LibsharingHandler(
             updateInfo { it.copy(framebufferPixelsPerCursorPixel = 1 / ratio) }
         }
         val context = App.instance
-        val result = ArrayList<RemoteDisplay>()
         var physicalIndex = 0
-        for (index in 0 until count) {
-            val display = displays.get(index) ?: continue
+        val result = displays.displays.map { display ->
             val name = when {
                 display.isVirtual -> context.getString(R.string.bridge_virtual_display)
                 display.isMain -> context.getString(R.string.bridge_main_display)
@@ -648,68 +722,67 @@ private class LibsharingHandler(
                     context.getString(R.string.bridge_display_number, physicalIndex + 1)
                 }
             }
-            result.add(
-                RemoteDisplay(
-                    id = display.displayID,
-                    name = name,
-                    width = display.logicalWidth,
-                    height = display.logicalHeight,
-                    isMain = display.isMain,
-                    isVirtual = display.isVirtual,
-                ),
+            RemoteDisplay(
+                id = display.displayID,
+                name = name,
+                width = display.logicalWidth,
+                height = display.logicalHeight,
+                isMain = display.isMain,
+                isVirtual = display.isVirtual,
             )
-        }
-        result.sortByDescending { it.isMain }
-        val selection = if (displays.current == Libsharing.AllDisplays) DisplaySelection.All else DisplaySelection.Display(displays.current)
+        }.sortedByDescending { it.isMain }
+        val selection = if (displays.current == AllDisplays) DisplaySelection.All else DisplaySelection.Display(displays.current)
         sink?.sessionDisplaysChanged(result, selection)
     }
 
     fun setCursorAssets(assets: MacCursorAssets?) {
         synchronized(cursorLock) {
             cursorAssets = assets
-            lastCursor?.let { onCursorImage(it) }
+            if (lastCursor != null) publishCursor()
         }
+    }
+
+    private fun publishCursor() {
+        val sharp = cursorFingerprint?.let { cursorAssets?.image(it) }
+        val shape = if (sharp == null) lastCursor else lastCursor?.copy(image = sharp, scale = MacCursorAssets.SCALE)
+        sink?.sessionCursorChanged(shape)
     }
 
     override fun onCursorImage(cursor: CursorImage?) {
         synchronized(cursorLock) {
-            lastCursor = cursor
-            val pixels = cursor?.pixels
-            if (cursor == null || cursor.width <= 0 || cursor.height <= 0 || pixels == null || pixels.size < cursor.width * cursor.height * 4) {
-                sink?.sessionCursorChanged(null)
-                return
-            }
-            val width = cursor.width
-            val height = cursor.height
-            val image = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-            val rgba = ByteArray(width * height * 4)
-            for (offset in rgba.indices step 4) {
-                rgba[offset] = pixels[offset + 2]
-                rgba[offset + 1] = pixels[offset + 1]
-                rgba[offset + 2] = pixels[offset]
-                rgba[offset + 3] = pixels[offset + 3]
-            }
-            image.copyPixelsFromBuffer(rowAligned(rgba, width * 4, height, image.rowBytes))
-            val fingerprint = StandardCursor.fingerprint(width, height, cursor.hotspotX, cursor.hotspotY, pixels)
-            var inversion: Bitmap? = null
-            val mask = cursor.invert
-            if (mask != null && mask.size == width * height) {
-                inversion = Bitmap.createBitmap(width, height, Bitmap.Config.ALPHA_8).also {
-                    it.copyPixelsFromBuffer(rowAligned(mask, width, height, it.rowBytes))
+            cursorFingerprint = null
+            lastCursor = cursor?.use { image ->
+                val width = image.width
+                val height = image.height
+                val pixels = image.pixels
+                if (width <= 0 || height <= 0 || pixels.size < width * height * 4) return@use null
+                val hotspotX = image.hotspotX
+                val hotspotY = image.hotspotY
+                val fingerprint = StandardCursor.fingerprint(width, height, hotspotX, hotspotY, pixels)
+                cursorFingerprint = fingerprint
+                for (offset in 0 until width * height * 4 step 4) {
+                    val blue = pixels[offset]
+                    pixels[offset] = pixels[offset + 2]
+                    pixels[offset + 2] = blue
                 }
-            }
-            var shape = CursorShape(
-                image = image,
-                hotspot = Offset(cursor.hotspotX.toFloat(), cursor.hotspotY.toFloat()),
-                kind = fingerprint?.let { StandardCursor.of(it) },
-                inversion = inversion,
-            )
-            if (fingerprint != null) {
-                cursorAssets?.image(fingerprint)?.let { sharp ->
-                    shape = shape.copy(image = sharp, scale = MacCursorAssets.SCALE)
+                val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                bitmap.copyPixelsFromBuffer(rowAligned(pixels, width * 4, height, bitmap.rowBytes))
+                val mask = image.invert
+                val inversion = if (mask.size == width * height) {
+                    Bitmap.createBitmap(width, height, Bitmap.Config.ALPHA_8).also {
+                        it.copyPixelsFromBuffer(rowAligned(mask, width, height, it.rowBytes))
+                    }
+                } else {
+                    null
                 }
+                CursorShape(
+                    image = bitmap,
+                    hotspot = Offset(hotspotX.toFloat(), hotspotY.toFloat()),
+                    kind = fingerprint?.let { StandardCursor.of(it) },
+                    inversion = inversion,
+                )
             }
-            sink?.sessionCursorChanged(shape)
+            publishCursor()
         }
     }
 
@@ -717,42 +790,33 @@ private class LibsharingHandler(
         sink?.sessionCursorMoved(x, y)
     }
 
-    override fun onClipboard(clipboard: LibsharingClipboard?) {
-        clipboard ?: return
+    override fun onClipboard(clipboard: LibsharingClipboard) {
         val forwarded = synchronized(lock) {
             val forwarded = clipboardForwarded || clipboardForced
             clipboardForced = false
             forwarded
         }
         if (!forwarded) return
-        val content = ArrayList<Map<String, ByteArray>>()
-        for (index in 0 until clipboard.len()) {
-            val item = clipboard.get(index) ?: continue
-            val flavors = LinkedHashMap<String, ByteArray>()
-            for (flavorIndex in 0 until item.len()) {
-                val flavor = item.get(flavorIndex) ?: continue
-                val data = flavor.data
-                if (flavor.promise || data == null) continue
-                flavors[flavor.type] = data
-            }
-            if (flavors.isNotEmpty()) {
-                content.add(flavors)
-            }
+        val content = clipboard.items.mapNotNull { item ->
+            buildMap {
+                for (flavor in item.flavors) {
+                    if (!flavor.promise) put(flavor.type, flavor.data)
+                }
+            }.takeIf { it.isNotEmpty() }
         }
         sink?.sessionClipboardReceived(content)
     }
 
-    override fun onKeyboardSource(sourceID: String?, secureInput: Boolean) {
+    override fun onKeyboardSource(sourceID: String, secureInput: Boolean) {
         sink?.sessionKeyboardSourceChanged(sourceID, secureInput)
     }
 
-    override fun onPrompt(prompt: Prompt?) {
-        prompt ?: return
+    override fun onPrompt(prompt: Prompt) {
         sink?.sessionPhaseChanged(
             SessionPhase.ChoosingSession(
                 SessionChoicePrompt(
                     id = prompt.promptID,
-                    consoleUser = prompt.consoleUser.orEmpty(),
+                    consoleUser = prompt.consoleUser,
                     allowsShareConsole = prompt.allowsShareConsole,
                     allowsOwnSession = prompt.allowsOwnSession,
                 ),
@@ -762,14 +826,14 @@ private class LibsharingHandler(
 
     override fun onStatus(status: Int) {
         when (status) {
-            Libsharing.StatusControlAllowed -> {
+            StatusControlAllowed -> {
                 val capabilities = synchronized(lock) {
                     capabilities += SessionCapabilities.Control
                     capabilities
                 }
                 sink?.sessionCapabilitiesChanged(capabilities)
             }
-            Libsharing.StatusObserveOnly -> {
+            StatusObserveOnly -> {
                 val capabilities = synchronized(lock) {
                     capabilities -= SessionCapabilities.Control
                     capabilities
@@ -777,8 +841,8 @@ private class LibsharingHandler(
                 sink?.sessionCapabilitiesChanged(capabilities)
                 sink?.sessionModeChanged(SessionMode.Observe)
             }
-            Libsharing.StatusPointerHidden -> sink?.sessionEvent(SessionEvent.PointerVisible(false))
-            Libsharing.StatusPointerShown -> sink?.sessionEvent(SessionEvent.PointerVisible(true))
+            StatusPointerHidden -> sink?.sessionEvent(SessionEvent.PointerVisible(false))
+            StatusPointerShown -> sink?.sessionEvent(SessionEvent.PointerVisible(true))
         }
     }
 
@@ -786,44 +850,37 @@ private class LibsharingHandler(
         sink?.sessionEvent(SessionEvent.Bell)
     }
 
-    override fun onClipboardProblem(kind: Int, message: String?) {
-        if (kind == Libsharing.ClipboardProblemNotRestored) {
-            sink?.sessionEvent(SessionEvent.ClipboardNotRestored(message.orEmpty()))
+    override fun onClipboardProblem(kind: Int, message: String) {
+        if (kind == ClipboardProblemNotRestored) {
+            sink?.sessionEvent(SessionEvent.ClipboardNotRestored(message))
         } else {
-            sink?.sessionEvent(SessionEvent.ClipboardUnreadable(message.orEmpty()))
+            sink?.sessionEvent(SessionEvent.ClipboardUnreadable(message))
         }
     }
 
-    override fun onVideoFormat(format: LibsharingVideoFormat?) {
-        format ?: return
-        val parameterSets = ArrayList<ByteArray>()
-        for (index in 0 until format.len()) {
-            format.get(index)?.let { parameterSets.add(it) }
-        }
-        val hdr = format.getHDR()
+    override fun onVideoFormat(format: LibsharingVideoFormat) {
+        val hdr = format.hdr
         sink?.sessionVideoFormatChanged(
             VideoFormat(
-                codec = if (format.codec == Libsharing.CodecH264) VideoCodec.H264 else VideoCodec.Hevc,
-                parameterSets = parameterSets,
+                codec = if (format.codec == CodecH264) VideoCodec.H264 else VideoCodec.Hevc,
+                parameterSets = format.parameterSets,
                 bands = max(1, format.bands),
                 canvasHeight = format.height,
                 isHDR = hdr,
             ),
         )
-        val codec = if (format.codec == Libsharing.CodecH264) "H.264" else "HEVC"
+        val codec = if (format.codec == CodecH264) "H.264" else "HEVC"
         val chroma = if (format.chromaFormat == 3) "4:4:4" else "4:2:0"
         updateInfo { it.copy(videoCodec = if (hdr) "$codec $chroma HDR" else "$codec $chroma") }
     }
 
-    override fun onVideoAccessUnit(unit: LibsharingVideoAccessUnit?) {
-        unit ?: return
-        val data = unit.data ?: return
+    override fun onVideoAccessUnit(unit: LibsharingVideoAccessUnit) {
         val now = System.nanoTime()
         val clockRate = max(1, unit.clockRate).toLong()
         val timestamp = unit.timestamp
         sink?.sessionReceivedVideo(
             VideoAccessUnit(
-                data = data,
+                data = unit.data,
                 isSync = unit.sync,
                 presentationTimeNanos = timestamp / clockRate * 1_000_000_000L + timestamp % clockRate * 1_000_000_000L / clockRate,
                 band = unit.band,
@@ -838,37 +895,38 @@ private class LibsharingHandler(
         )
     }
 
-    override fun onAudioFormat(format: LibsharingAudioFormat?) {
-        format ?: return
+    override fun onAudioFormat(format: LibsharingAudioFormat) {
         sink?.sessionAudioFormatChanged(audioFormat(format))
     }
 
-    override fun onAudioPacket(packet: AudioPacket?) {
-        packet ?: return
-        val data = packet.data ?: return
-        sink?.sessionReceivedAudio(AudioAccessUnit(data, packet.timestamp, packet.lost))
+    override fun onAudioPacket(packet: AudioPacket) {
+        sink?.sessionReceivedAudio(AudioAccessUnit(packet.data, packet.timestamp, packet.lost))
     }
 
-    override fun onMicrophone(format: LibsharingAudioFormat?) {
-        sink?.sessionMicrophoneChanged(format?.let(::audioFormat))
+    override fun onMicrophoneOpened(format: LibsharingAudioFormat) {
+        sink?.sessionMicrophoneChanged(audioFormat(format))
     }
 
-    override fun onMediaStopped(errorCode: Int, message: String?) {
+    override fun onMicrophoneClosed() {
+        sink?.sessionMicrophoneChanged(null)
+    }
+
+    override fun onMediaStopped(errorCode: Int, message: String) {
         mediaStopped?.invoke()
         updateInfo { it.copy(videoCodec = null) }
         val kind = when (errorCode) {
-            Libsharing.MediaErrorNone -> null
-            Libsharing.MediaErrorBusy -> MediaFailure.Kind.Busy
-            Libsharing.MediaErrorNetwork -> MediaFailure.Kind.Network
-            Libsharing.MediaErrorRefused -> MediaFailure.Kind.Refused
-            Libsharing.MediaErrorSilent -> MediaFailure.Kind.Silent
+            MediaErrorNone -> null
+            MediaErrorBusy -> MediaFailure.Kind.Busy
+            MediaErrorNetwork -> MediaFailure.Kind.Network
+            MediaErrorRefused -> MediaFailure.Kind.Refused
+            MediaErrorSilent -> MediaFailure.Kind.Silent
             else -> MediaFailure.Kind.Other
         }
-        sink?.sessionVideoStopped(kind?.let { MediaFailure(it, message.orEmpty()) })
+        sink?.sessionVideoStopped(kind?.let { MediaFailure(it, message) })
     }
 
-    override fun onDeviceInfo(model: String?, deviceColor: String?, enclosureColor: String?) {
-        fun known(value: String?): String = if (value == null || value.lowercase() == "unknown") "" else value
+    override fun onDeviceInfo(model: String, deviceColor: String, enclosureColor: String) {
+        fun known(value: String) = if (value.equals("unknown", ignoreCase = true)) "" else value
         val knownModel = known(model)
         if (knownModel.isEmpty()) return
         val color = known(enclosureColor).ifEmpty { known(deviceColor) }
@@ -879,26 +937,25 @@ private class LibsharingHandler(
         sink?.sessionFileTransferProgress(transferID, transferred, total)
     }
 
-    override fun onFileTransferFinished(transferID: Long, name: String?, errorCode: Int, message: String?) {
+    override fun onFileTransferFinished(transferID: Long, name: String, errorCode: Int, message: String) {
         val kind = when (errorCode) {
-            Libsharing.FileErrorNone -> null
-            Libsharing.FileErrorCancelled -> FileTransferError.Kind.Cancelled
-            Libsharing.FileErrorNotAllowed -> FileTransferError.Kind.NotAllowed
-            Libsharing.FileErrorNotFound -> FileTransferError.Kind.NotFound
-            Libsharing.FileErrorNotWritable -> FileTransferError.Kind.NotWritable
-            Libsharing.FileErrorDiskFull -> FileTransferError.Kind.DiskFull
-            Libsharing.FileErrorPermission -> FileTransferError.Kind.Permission
-            Libsharing.FileErrorLocal -> FileTransferError.Kind.Local
-            Libsharing.FileErrorConnection -> FileTransferError.Kind.Connection
-            Libsharing.FileErrorObserveOnly -> FileTransferError.Kind.ObserveOnly
-            Libsharing.FileErrorUnsupported -> FileTransferError.Kind.Unsupported
+            FileErrorNone -> null
+            FileErrorCancelled -> FileTransferError.Kind.Cancelled
+            FileErrorNotAllowed -> FileTransferError.Kind.NotAllowed
+            FileErrorNotFound -> FileTransferError.Kind.NotFound
+            FileErrorNotWritable -> FileTransferError.Kind.NotWritable
+            FileErrorDiskFull -> FileTransferError.Kind.DiskFull
+            FileErrorPermission -> FileTransferError.Kind.Permission
+            FileErrorLocal -> FileTransferError.Kind.Local
+            FileErrorConnection -> FileTransferError.Kind.Connection
+            FileErrorObserveOnly -> FileTransferError.Kind.ObserveOnly
+            FileErrorUnsupported -> FileTransferError.Kind.Unsupported
             else -> FileTransferError.Kind.Failed
         }
-        sink?.sessionFileTransferFinished(transferID, name, kind?.let { FileTransferError(it, message.orEmpty()) })
+        sink?.sessionFileTransferFinished(transferID, name, kind?.let { FileTransferError(it, message) })
     }
 
-    override fun onDropDestination(dragID: Long, path: String?) {
-        path ?: return
+    override fun onDropDestination(dragID: Long, path: String) {
         sink?.sessionDropDestination(dragID, path)
     }
 
@@ -907,7 +964,10 @@ private class LibsharingHandler(
             sink?.sessionRemoteDragChanged(emptyList(), null)
             return
         }
-        sink?.sessionRemoteDragChanged((0 until drag.len()).map { RemoteDragItem(drag.path(it), drag.isFolder(it)) }, drag.image)
+        drag.use {
+            val items = it.items.map { item -> RemoteDragItem(item.path, item.folder) }
+            sink?.sessionRemoteDragChanged(items, it.image.takeIf { image -> image.isNotEmpty() })
+        }
     }
 
     fun reportMediaFailure(failure: MediaFailure) {
@@ -935,5 +995,5 @@ private fun audioFormat(format: LibsharingAudioFormat): AudioFormat = AudioForma
     sampleRate = format.sampleRate.toDouble(),
     channels = max(1, format.channels),
     framesPerPacket = max(1, format.framesPerPacket),
-    magicCookie = format.magicCookie ?: ByteArray(0),
+    magicCookie = format.magicCookie,
 )

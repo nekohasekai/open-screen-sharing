@@ -38,9 +38,9 @@ enum CrashReporting {
 
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
-        var error: NSError?
-        LibsharingStartCrashReports(root.path, "\(version) (\(build))", ProcessInfo.processInfo.operatingSystemVersionString, crashTime, &error)
-        if let error {
+        do {
+            try startCrashReports(root.path, "\(version) (\(build))", ProcessInfo.processInfo.operatingSystemVersionString, crashTime)
+        } catch {
             logger.error("start crash reports: \(error, privacy: .public)")
         }
         var values = URLResourceValues()
@@ -48,10 +48,10 @@ enum CrashReporting {
         try? root.setResourceValues(values)
 
         guard let reporter else { return }
-        LibsharingPrepareCrashSignalHandlers()
+        prepareCrashSignalHandlers()
         do {
             try reporter.enableAndReturnError()
-            LibsharingReinstallCrashSignalHandlers()
+            reinstallCrashSignalHandlers()
         } catch {
             logger.error("enable native crash reports: \(error, privacy: .public)")
         }

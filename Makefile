@@ -5,13 +5,13 @@ SHELL := bash
 INSTALLER_SIGN_IDENTITY := 21E03A44ACC2B48753BABB3DAE9B5F9A9CFF0480
 
 lib:
-	go run ./cmd/internal/build_libsharing
+	go tool sing-ffi build --platform apple $(if $(TARGET),--target $(TARGET))
 
 lib_android:
-	go run ./cmd/internal/build_libsharing -target android
+	go tool sing-ffi build --platform android
 
 lib_windows:
-	go run ./cmd/internal/build_libsharing -target windows
+	go tool sing-ffi build --platform csharp
 
 av_windows:
 	go run ./cmd/internal/build_windows_av

@@ -10,7 +10,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.nekohasekai.libsharing.CrashReport
-import io.nekohasekai.libsharing.Libsharing
+import io.nekohasekai.libsharing.deleteAllCrashReports
+import io.nekohasekai.libsharing.listCrashReports
+import io.nekohasekai.libsharing.startCrashReports
 import io.nekohasekai.screensharing.App
 import io.nekohasekai.screensharing.BuildConfig
 import kotlinx.coroutines.Dispatchers
@@ -33,7 +35,7 @@ object CrashReports {
         }
 
         try {
-            Libsharing.startCrashReports(
+            startCrashReports(
                 root.path,
                 "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                 "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), ${Build.MANUFACTURER} ${Build.MODEL}",
@@ -84,23 +86,23 @@ object CrashReports {
 
     suspend fun load() {
         reports = withContext(Dispatchers.IO) {
-            val list = Libsharing.listCrashReports()
-            List(list.len()) { Entry(list.get(it)) }
+            listCrashReports().map { Entry(checkNotNull(it)) }
         }
     }
 
     suspend fun deleteAll() {
         withContext(Dispatchers.IO) {
-            Libsharing.deleteAllCrashReports()
+            deleteAllCrashReports()
             File(App.instance.cacheDir, "crash_reports").deleteRecursively()
         }
+        reports?.forEach { it.close() }
         reports = emptyList()
     }
 
-    class Entry(private val report: CrashReport) {
+    class Entry(private val report: CrashReport) : AutoCloseable {
         val name: String = report.name
         val crashedAt = report.crashedAt
-        val files = List(report.fileCount()) { Attachment(report.fileName(it), report.fileIsBinary(it)) }
+        val files = report.files()
         val fileName = "OpenScreenSharing-$name.zip"
         private val archive get() = File(App.instance.cacheDir, "crash_reports/$fileName")
 
@@ -120,8 +122,11 @@ object CrashReports {
                 report.delete()
                 archive.delete()
             }
+            close()
             reports = reports?.minus(this)
         }
+
+        override fun close() = report.close()
 
         suspend fun export(): File = withContext(Dispatchers.IO) {
             val file = archive
@@ -130,6 +135,4 @@ object CrashReports {
             file
         }
     }
-
-    class Attachment(val name: String, val isBinary: Boolean)
 }

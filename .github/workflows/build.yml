@@ -77,13 +77,15 @@ jobs:
             fi
           fi
           echo "apple_changed=$APPLE_CHANGED android_changed=$ANDROID_CHANGED windows_changed=$WINDOWS_CHANGED"
-          echo "apple_changed=$APPLE_CHANGED" >> "$GITHUB_OUTPUT"
-          echo "android_changed=$ANDROID_CHANGED" >> "$GITHUB_OUTPUT"
-          echo "windows_changed=$WINDOWS_CHANGED" >> "$GITHUB_OUTPUT"
           echo "build_number=$((PREVIOUS + 1))"
-          echo "build_number=$((PREVIOUS + 1))" >> "$GITHUB_OUTPUT"
-          echo "library_hash=${{ hashFiles('go.mod', 'go.sum', 'libsharing/**', 'internal/**', 'cmd/internal/build_libsharing/**') }}" >> "$GITHUB_OUTPUT"
-          echo "windows_av_hash=${{ hashFiles('cmd/internal/build_windows_av/**', 'OpenScreenSharingWindows/Native/**') }}" >> "$GITHUB_OUTPUT"
+          {
+            echo "apple_changed=$APPLE_CHANGED"
+            echo "android_changed=$ANDROID_CHANGED"
+            echo "windows_changed=$WINDOWS_CHANGED"
+            echo "build_number=$((PREVIOUS + 1))"
+            echo "library_hash=${{ hashFiles('go.mod', 'go.sum', 'libsharing/**', 'internal/**', 'ffi.json') }}"
+            echo "windows_av_hash=${{ hashFiles('cmd/internal/build_windows_av/**', 'OpenScreenSharingWindows/Native/**') }}"
+          } >> "$GITHUB_OUTPUT"
         env:
           ASC_KEY: ${{ secrets.ASC_KEY }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -107,8 +109,8 @@ jobs:
         id: library
         uses: actions/cache@v4
         with:
-          path: Frameworks/Libsharing.xcframework
-          key: libsharing-${{ matrix.artifact }}-${{ needs.calculate_version.outputs.library_hash }}
+          path: Frameworks/Libsharing
+          key: sing-ffi-libsharing-${{ matrix.artifact }}-${{ needs.calculate_version.outputs.library_hash }}
           lookup-only: true
       - name: Checkout
         if: steps.library.outputs.cache-hit != 'true'
@@ -140,7 +142,7 @@ jobs:
           restore-keys: go-build-libsharing-${{ matrix.artifact }}-
       - name: Build library
         if: steps.library.outputs.cache-hit != 'true'
-        run: go run ./cmd/internal/build_libsharing -target ${{ matrix.target }}
+        run: make lib TARGET=${{ matrix.target }}
   build_ios:
     name: Build iOS (App Store)
     if: needs.calculate_version.outputs.app_store == 'true'
@@ -217,8 +219,8 @@ jobs:
       - name: Restore library
         uses: actions/cache/restore@v4
         with:
-          path: Frameworks/Libsharing.xcframework
-          key: libsharing-ios-arm64-${{ needs.calculate_version.outputs.library_hash }}
+          path: Frameworks/Libsharing
+          key: sing-ffi-libsharing-ios-arm64-${{ needs.calculate_version.outputs.library_hash }}
           fail-on-cache-miss: true
       - name: Get Xcode version
         id: xcode
@@ -227,7 +229,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/CompilationCache
-          key: swift-app-store-${{ steps.xcode.outputs.build }}-${{ hashFiles('OpenScreenSharing/**', 'OpenScreenSharing.xcodeproj/**', 'Frameworks/Libsharing.xcframework/ios-arm64/Libsharing.framework/Versions/A/Headers/**', 'Frameworks/Libsharing.xcframework/ios-arm64/Libsharing.framework/Versions/A/Modules/**') }}
+          key: swift-app-store-${{ steps.xcode.outputs.build }}-${{ hashFiles('OpenScreenSharing/**', 'OpenScreenSharing.xcodeproj/**', 'Frameworks/Libsharing/**') }}
           restore-keys: swift-app-store-${{ steps.xcode.outputs.build }}-
       - name: Build
         run: make archive_ios export_ios
@@ -267,8 +269,8 @@ jobs:
       - name: Restore library
         uses: actions/cache/restore@v4
         with:
-          path: Frameworks/Libsharing.xcframework
-          key: libsharing-ios-arm64-${{ needs.calculate_version.outputs.library_hash }}
+          path: Frameworks/Libsharing
+          key: sing-ffi-libsharing-ios-arm64-${{ needs.calculate_version.outputs.library_hash }}
           fail-on-cache-miss: true
       - name: Get Xcode version
         id: xcode
@@ -277,7 +279,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/CompilationCache
-          key: swift-sideload-${{ steps.xcode.outputs.build }}-${{ hashFiles('OpenScreenSharing/**', 'OpenScreenSharing.xcodeproj/**', 'Frameworks/Libsharing.xcframework/ios-arm64/Libsharing.framework/Versions/A/Headers/**', 'Frameworks/Libsharing.xcframework/ios-arm64/Libsharing.framework/Versions/A/Modules/**') }}
+          key: swift-sideload-${{ steps.xcode.outputs.build }}-${{ hashFiles('OpenScreenSharing/**', 'OpenScreenSharing.xcodeproj/**', 'Frameworks/Libsharing/**') }}
           restore-keys: swift-sideload-${{ steps.xcode.outputs.build }}-
       - name: Build
         run: make archive_ios_ipa altstore_source
@@ -345,8 +347,8 @@ jobs:
       - name: Restore library
         uses: actions/cache/restore@v4
         with:
-          path: Frameworks/Libsharing.xcframework
-          key: libsharing-macos-${{ needs.calculate_version.outputs.library_hash }}
+          path: Frameworks/Libsharing
+          key: sing-ffi-libsharing-macos-${{ needs.calculate_version.outputs.library_hash }}
           fail-on-cache-miss: true
       - name: Get Xcode version
         id: xcode
@@ -355,7 +357,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ${{ runner.temp }}/CompilationCache
-          key: swift-macos-${{ steps.xcode.outputs.build }}-${{ hashFiles('OpenScreenSharing/**', 'OpenScreenSharing.xcodeproj/**', 'Frameworks/Libsharing.xcframework/macos-arm64_x86_64/Libsharing.framework/Versions/A/Headers/**', 'Frameworks/Libsharing.xcframework/macos-arm64_x86_64/Libsharing.framework/Versions/A/Modules/**') }}
+          key: swift-macos-${{ steps.xcode.outputs.build }}-${{ hashFiles('OpenScreenSharing/**', 'OpenScreenSharing.xcodeproj/**', 'Frameworks/Libsharing/**') }}
           restore-keys: swift-macos-${{ steps.xcode.outputs.build }}-
       - name: Build
         run: make archive_macos export_macos build_macos_pkg notarize_macos_pkg
@@ -390,7 +392,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: OpenScreenSharingAndroid/libs/libsharing.aar
-          key: libsharing-android-${{ needs.calculate_version.outputs.library_hash }}
+          key: sing-ffi-libsharing-android-${{ needs.calculate_version.outputs.library_hash }}
           lookup-only: true
       - name: Checkout
         if: steps.library.outputs.cache-hit != 'true'
@@ -417,9 +419,18 @@ jobs:
           path: ~/.cache/go-build
           key: go-build-libsharing-android-${{ needs.calculate_version.outputs.library_hash }}
           restore-keys: go-build-libsharing-android-
+      - name: Setup Kotlin
+        if: steps.library.outputs.cache-hit != 'true'
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 3 https://github.com/JetBrains/kotlin/releases/download/v2.4.10/kotlin-compiler-2.4.10.zip -o kotlin.zip
+          echo '473dd66c7a3ef4b182065b3da670466c1bf2773a9dbb0ed8b33a39fe9d4f876d  kotlin.zip' | sha256sum -c -
+          unzip -q kotlin.zip
+          echo "$PWD/kotlinc/bin" >> "$GITHUB_PATH"
+          echo "KOTLIN_HOME=$PWD/kotlinc" >> "$GITHUB_ENV"
       - name: Build library
         if: steps.library.outputs.cache-hit != 'true'
-        run: go run ./cmd/internal/build_libsharing -target android
+        run: make lib_android
   build_android:
     name: Build Android
     if: needs.calculate_version.outputs.android == 'true'
@@ -442,7 +453,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: OpenScreenSharingAndroid/libs/libsharing.aar
-          key: libsharing-android-${{ needs.calculate_version.outputs.library_hash }}
+          key: sing-ffi-libsharing-android-${{ needs.calculate_version.outputs.library_hash }}
           fail-on-cache-miss: true
       - name: Build
         run: make archive_android
@@ -477,8 +488,8 @@ jobs:
         id: library
         uses: actions/cache@v4
         with:
-          path: build/libsharing-windows
-          key: libsharing-windows-${{ needs.calculate_version.outputs.library_hash }}
+          path: build/Libsharing
+          key: sing-ffi-libsharing-windows-${{ needs.calculate_version.outputs.library_hash }}
           lookup-only: true
           enableCrossOsArchive: true
       - name: Checkout
@@ -511,7 +522,7 @@ jobs:
           restore-keys: go-build-libsharing-windows-
       - name: Build library
         if: steps.library.outputs.cache-hit != 'true'
-        run: go run ./cmd/internal/build_libsharing -target windows
+        run: make lib_windows
   build_windows_av:
     name: Build Windows native libraries
     if: needs.calculate_version.outputs.windows_changed == 'true'
@@ -591,8 +602,8 @@ jobs:
       - name: Restore library
         uses: actions/cache/restore@v4
         with:
-          path: build/libsharing-windows
-          key: libsharing-windows-${{ needs.calculate_version.outputs.library_hash }}
+          path: build/Libsharing
+          key: sing-ffi-libsharing-windows-${{ needs.calculate_version.outputs.library_hash }}
           fail-on-cache-miss: true
           enableCrossOsArchive: true
       - name: Restore native libraries
