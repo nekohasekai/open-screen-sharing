@@ -75,6 +75,16 @@ struct InputStep: Identifiable {
         combo = KeyCombo(keys: [pressed.key], modifiers: modifiers)
         return true
     }
+
+    fileprivate func binding(in steps: Binding<[InputStep]>) -> Binding<InputStep> {
+        Binding(
+            get: { steps.wrappedValue.first { $0.id == id } ?? self },
+            set: { value in
+                guard let index = steps.wrappedValue.firstIndex(where: { $0.id == id }) else { return }
+                steps.wrappedValue[index] = value
+            }
+        )
+    }
 }
 
 struct InputStepsEditor: View {
@@ -84,20 +94,10 @@ struct InputStepsEditor: View {
     @Binding var selected: UUID?
     @FocusState private var focusedText: UUID?
 
-    private func binding(for step: InputStep) -> Binding<InputStep> {
-        Binding(
-            get: { steps.first { $0.id == step.id } ?? step },
-            set: { value in
-                guard let index = steps.firstIndex(where: { $0.id == step.id }) else { return }
-                steps[index] = value
-            }
-        )
-    }
-
     var body: some View {
         WithPerceptionTracking {
             ForEach(steps) { step in
-                let binding = self.binding(for: step)
+                let binding = step.binding(in: $steps)
                 HStack {
                     #if os(macOS)
                     Button {
@@ -445,9 +445,9 @@ extension View {
                 }
             )
         ) {
-            if let index = steps.wrappedValue.firstIndex(where: { $0.id == selected.wrappedValue }), let target = steps.wrappedValue[index].target {
+            if let step = steps.wrappedValue.first(where: { $0.id == selected.wrappedValue }), let target = step.target {
                 KeyStepView(
-                    step: steps[index], target: target, title: keyKinds.first { $0.target == target }?.title ?? "Key", recording: recording)
+                    step: step.binding(in: steps), target: target, title: keyKinds.first { $0.target == target }?.title ?? "Key", recording: recording)
             }
         }
         #else
