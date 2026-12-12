@@ -1,13 +1,13 @@
 module github.com/nekohasekai/open-screen-sharing
 
-go 1.26.8
+go 1.27.5
 
 require (
 	github.com/bodgit/sevenzip v1.6.5
 	github.com/klauspost/compress v1.20.1
 	github.com/nwaples/rardecode/v2 v2.4.5
 	github.com/sagernet/asc-go v0.0.0-20260914163356-9e3d45a797c1
-	github.com/sagernet/gomobile v0.2.0-beta.1
+	github.com/sagernet/gomobile v0.2.0-beta.2
 	github.com/sagernet/sing v0.9.7-0.20261023072922-1b1a0ff12a68
 	github.com/ulikunitz/xz v0.5.17
 	golang.org/x/crypto v0.58.0
