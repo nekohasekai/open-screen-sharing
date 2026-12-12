@@ -712,8 +712,9 @@ public sealed class ScreenRenderer : IDisposable
         bool hasStatistics = _swapChain.GetFrameStatistics(out FrameStatistics statistics).Success && statistics.SyncQPCTime > 0;
         double now = MonotonicClock.Now;
         int kept = 0;
-        foreach (PendingPresentation pending in _pendingPresentations)
+        for (int i = 0; i < _pendingPresentations.Count; i++)
         {
+            PendingPresentation pending = _pendingPresentations[i];
             if (!hasStatistics)
             {
                 pending.Presented(now);
