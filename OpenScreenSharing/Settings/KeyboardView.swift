@@ -48,6 +48,14 @@ struct KeyboardView: View {
             ForEach(MappingTarget.allCases) { target in
                 WithPerceptionTracking {
                     Section(target.title) {
+                        if target == .pc {
+                            Toggle("Automatic Mapping", isOn: Binding(get: { shortcuts.automaticMapping }, set: { shortcuts.automaticMapping = $0 }))
+                            if !shortcuts.automaticMapping {
+                                NavigationLink("Modifier Keys") {
+                                    ModifierKeysView()
+                                }
+                            }
+                        }
                         ForEach(shortcuts.mappings(for: target)) { mapping in
                             HStack {
                                 Button {
@@ -116,6 +124,35 @@ struct KeyboardView: View {
                 }
             }
         }
+    }
+}
+
+private struct ModifierKeysView: View {
+    private let shortcuts = KeyShortcuts.shared
+
+    var body: some View {
+        Form {
+            ForEach(ModifierKey.allCases, id: \.self) { source in
+                WithPerceptionTracking {
+                    let output = shortcuts[modifier: source]
+                    Picker(selection: Binding(get: { output }, set: { shortcuts[modifier: source] = $0 })) {
+                        ForEach(ModifierKey.pcOrder, id: \.self) { target in
+                            Text(String(localized: target.pcLabel?.title ?? target.title)).tag(target)
+                        }
+                    } label: {
+                        Label(String(localized: source.title), systemImage: source.systemImage)
+                    }
+                    .pickerStyle(.menu)
+                }
+            }
+        }
+        #if os(macOS)
+        .formStyle(.grouped)
+        .unboundedFormWidth()
+        #else
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .navigationTitle("Modifier Keys")
     }
 }
 

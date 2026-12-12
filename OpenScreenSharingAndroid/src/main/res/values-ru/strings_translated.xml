@@ -37,7 +37,7 @@
     <string name="chrome_zoom_to_actual_size">Изменить масштаб до реального размера</string>
     <string name="chrome_zoom_to_fit">Изменить масштаб под размер</string>
     <string name="chrome_all">Все</string>
-    <string name="chrome_adaptive">Настроенное</string>
+    <string name="chrome_adaptive">Адаптивное</string>
     <string name="chrome_full">Полное</string>
     <string name="chrome_native">Исходное</string>
     <string name="chrome_scale">%1$s×</string>
@@ -157,14 +157,14 @@
     <string name="model_control">Управление</string>
     <string name="model_debug">Отладка</string>
     <string name="model_new_connection">Новое подключение</string>
-    <string name="model_sync_clipboard">Синхронизация буфера обмена</string>
+    <string name="model_sync_clipboard">Синхронизировать буфер обмена</string>
     <string name="model_receive_clipboard">Получить буфер обмена</string>
     <string name="model_send_clipboard">Отправить буфер обмена</string>
     <string name="model_zoom_mode">Режим масштабирования</string>
     <string name="model_zoom_to_fit_actual_size">Изменить масштаб под размер / до реального размера</string>
     <string name="model_display_number">Дисплей %1$d</string>
     <string name="model_all_displays">Все дисплеи</string>
-    <string name="model_adaptive_quality">Настроенное качество</string>
+    <string name="model_adaptive_quality">Адаптивное качество</string>
     <string name="model_full_quality">Полное качество</string>
     <string name="model_high_dynamic_range">Расширенный динамический диапазон</string>
     <string name="model_show_hide_toolbar">Показать/скрыть панель инструментов</string>
@@ -209,6 +209,7 @@
     <string name="model_command_key">Клавиша Command</string>
     <string name="model_ctrl_key">Клавиша Ctrl</string>
     <string name="model_alt_key">Клавиша Alt</string>
+    <string name="model_meta_key">Клавиша Meta</string>
     <string name="model_windows_key">Клавиша Windows</string>
     <string name="model_load_failed">Не удалось загрузить</string>
     <string name="model_save_failed">Не удалось сохранить</string>
@@ -293,6 +294,7 @@
     <string name="settings_no_keyboard">Нет клавиатуры</string>
     <string name="settings_connect_keyboard">Подключите клавиатуру, чтобы настроить сочетания клавиш.</string>
     <string name="settings_shortcuts">Сочетания клавиш</string>
+    <string name="settings_automatic_mapping">Автоматическое назначение</string>
     <string name="settings_add_mapping">Добавить назначение</string>
     <string name="settings_edit_mapping">Изменение назначения</string>
     <string name="settings_delete_mapping">Удалить назначение</string>

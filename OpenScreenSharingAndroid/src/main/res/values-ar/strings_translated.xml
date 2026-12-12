@@ -209,6 +209,7 @@
     <string name="model_command_key">مفتاح command</string>
     <string name="model_ctrl_key">مفتاح Ctrl</string>
     <string name="model_alt_key">مفتاح Alt</string>
+    <string name="model_meta_key">مفتاح Meta</string>
     <string name="model_windows_key">مفتاح Windows</string>
     <string name="model_load_failed">فشل التحميل</string>
     <string name="model_save_failed">فشل الحفظ</string>
@@ -293,6 +294,7 @@
     <string name="settings_no_keyboard">لا توجد لوحة مفاتيح</string>
     <string name="settings_connect_keyboard">يرجى توصيل لوحة مفاتيح لإعداد الاختصارات</string>
     <string name="settings_shortcuts">اختصارات</string>
+    <string name="settings_automatic_mapping">التعيين التلقائي</string>
     <string name="settings_add_mapping">إضافة تعيين</string>
     <string name="settings_edit_mapping">تعديل التعيين</string>
     <string name="settings_delete_mapping">حذف التعيين</string>

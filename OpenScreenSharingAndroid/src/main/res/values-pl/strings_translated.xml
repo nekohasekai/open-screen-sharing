@@ -209,6 +209,7 @@
     <string name="model_command_key">Klawisz Command</string>
     <string name="model_ctrl_key">Klawisz Ctrl</string>
     <string name="model_alt_key">Klawisz Alt</string>
+    <string name="model_meta_key">Klawisz Meta</string>
     <string name="model_windows_key">Klawisz Windows</string>
     <string name="model_load_failed">Nie udało się wczytać</string>
     <string name="model_save_failed">Nie udało się zachować</string>
@@ -232,7 +233,7 @@
     <string name="screen_tips">Wskazówki</string>
     <string name="screen_show_tips">Pokaż wskazówki</string>
     <string name="session_save_failed">Nie udało się zachować</string>
-    <string name="session_clipboard_sync_failed">Synchronizacja Schowka nie powiodła się</string>
+    <string name="session_clipboard_sync_failed">Synchronizacja schowka nie powiodła się</string>
     <string name="session_item">Rzecz</string>
     <string name="session_file_transfer_failed">Przesyłanie plików nie powiodło się</string>
     <string name="session_transfer_interrupted">Połączenie zostało przerwane przed zakończeniem przesyłania „%1$s”.</string>
@@ -293,6 +294,7 @@
     <string name="settings_no_keyboard">Brak klawiatury</string>
     <string name="settings_connect_keyboard">Podłącz klawiaturę, aby skonfigurować skróty.</string>
     <string name="settings_shortcuts">Skróty</string>
+    <string name="settings_automatic_mapping">Automatyczne mapowanie</string>
     <string name="settings_add_mapping">Dodaj mapowanie</string>
     <string name="settings_edit_mapping">Edytuj mapowanie</string>
     <string name="settings_delete_mapping">Usuń mapowanie</string>

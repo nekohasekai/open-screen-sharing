@@ -157,7 +157,7 @@
     <string name="model_control">నియంత్రణ</string>
     <string name="model_debug">డీబగ్</string>
     <string name="model_new_connection">కొత్త కనెక్షన్</string>
-    <string name="model_sync_clipboard">క్లిప్‌బోర్డ్ సింక్</string>
+    <string name="model_sync_clipboard">క్లిప్‌బోర్డ్‌ను సింక్ చేయండి</string>
     <string name="model_receive_clipboard">క్లిప్‌బోర్డ్‌ను స్వీకరించండి</string>
     <string name="model_send_clipboard">క్లిప్‌బోర్డ్‌ను పంపండి</string>
     <string name="model_zoom_mode">జూమ్ మోడ్</string>
@@ -209,6 +209,7 @@
     <string name="model_command_key">Command కీ</string>
     <string name="model_ctrl_key">Ctrl కీ</string>
     <string name="model_alt_key">Alt కీ</string>
+    <string name="model_meta_key">Meta కీ</string>
     <string name="model_windows_key">Windows కీ</string>
     <string name="model_load_failed">లోడ్ చేయడం విఫలమైంది</string>
     <string name="model_save_failed">సేవ్ చేయడం విఫలమైంది</string>
@@ -293,6 +294,7 @@
     <string name="settings_no_keyboard">కీబోర్డ్ లేదు</string>
     <string name="settings_connect_keyboard">షార్ట్‌కట్‌లను సెటప్ చేయడానికి కీబోర్డ్‌ను కనెక్ట్ చేయండి.</string>
     <string name="settings_shortcuts">షార్ట్‌కట్‌లు</string>
+    <string name="settings_automatic_mapping">ఆటోమేటిక్ మ్యాపింగ్</string>
     <string name="settings_add_mapping">మ్యాపింగ్‌ను జోడించండి</string>
     <string name="settings_edit_mapping">మ్యాపింగ్‌ను ఎడిట్ చేయండి</string>
     <string name="settings_delete_mapping">మ్యాపింగ్‌ను తొలగించండి</string>

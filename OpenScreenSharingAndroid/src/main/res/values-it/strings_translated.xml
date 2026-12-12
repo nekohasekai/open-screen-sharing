@@ -209,6 +209,7 @@
     <string name="model_command_key">Tasto Comando</string>
     <string name="model_ctrl_key">Tasto Ctrl</string>
     <string name="model_alt_key">Tasto Alt</string>
+    <string name="model_meta_key">Tasto Meta</string>
     <string name="model_windows_key">Tasto Windows</string>
     <string name="model_load_failed">Caricamento non riuscito</string>
     <string name="model_save_failed">Salvataggio non riuscito</string>
@@ -293,6 +294,7 @@
     <string name="settings_no_keyboard">Nessuna tastiera</string>
     <string name="settings_connect_keyboard">Collega una tastiera per configurare le scorciatoie.</string>
     <string name="settings_shortcuts">Scorciatoie</string>
+    <string name="settings_automatic_mapping">Mappatura automatica</string>
     <string name="settings_add_mapping">Aggiungi mappatura</string>
     <string name="settings_edit_mapping">Modifica mappatura</string>
     <string name="settings_delete_mapping">Elimina mappatura</string>

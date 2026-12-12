@@ -209,6 +209,7 @@
     <string name="model_command_key">Клавиш Command</string>
     <string name="model_ctrl_key">Клавиш Ctrl</string>
     <string name="model_alt_key">Клавиш Alt</string>
+    <string name="model_meta_key">Клавиш Meta</string>
     <string name="model_windows_key">Клавиш Windows</string>
     <string name="model_load_failed">Неуспешно зареждане</string>
     <string name="model_save_failed">Неуспешно запазване</string>
@@ -293,6 +294,7 @@
     <string name="settings_no_keyboard">Няма клавиатура</string>
     <string name="settings_connect_keyboard">Свържете клавиатура, за да настроите клавишните комбинации.</string>
     <string name="settings_shortcuts">Клавишни комбинации</string>
+    <string name="settings_automatic_mapping">Автоматично съпоставяне</string>
     <string name="settings_add_mapping">Добави съпоставяне</string>
     <string name="settings_edit_mapping">Редактиране на съпоставянето</string>
     <string name="settings_delete_mapping">Изтрий съпоставянето</string>

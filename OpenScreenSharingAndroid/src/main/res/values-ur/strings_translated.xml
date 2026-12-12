@@ -178,7 +178,7 @@
     <string name="model_mission_control">Mission Control</string>
     <string name="model_app_windows">ایپ ونڈو</string>
     <string name="model_desktop">ڈیسک ٹاپ</string>
-    <string name="model_apps">ایپ</string>
+    <string name="model_apps">ایپس</string>
     <string name="model_debug_panel">ڈیبگ پینل</string>
     <string name="model_editing">ترمیم</string>
     <string name="model_navigation">نیویگیشن</string>
@@ -209,6 +209,7 @@
     <string name="model_command_key">کمانڈ کی</string>
     <string name="model_ctrl_key">Ctrl کی</string>
     <string name="model_alt_key">Alt کی</string>
+    <string name="model_meta_key">Meta کی</string>
     <string name="model_windows_key">Windows کی</string>
     <string name="model_load_failed">لوڈ کرنا ناکام ہو گیا</string>
     <string name="model_save_failed">محفوظ کرنا ناکام ہو گیا</string>
@@ -293,6 +294,7 @@
     <string name="settings_no_keyboard">کوئی کی بورڈ نہیں</string>
     <string name="settings_connect_keyboard">شارٹ کٹ سیٹ کرنے کے لیے کی بورڈ منسلک کریں۔</string>
     <string name="settings_shortcuts">شارٹ کٹس</string>
+    <string name="settings_automatic_mapping">خودکار میپنگ</string>
     <string name="settings_add_mapping">میپنگ شامل کریں</string>
     <string name="settings_edit_mapping">میپنگ میں ترمیم کریں</string>
     <string name="settings_delete_mapping">میپنگ حذف کریں</string>

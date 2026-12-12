@@ -209,6 +209,7 @@
     <string name="model_command_key">Komut tuşu</string>
     <string name="model_ctrl_key">Ctrl tuşu</string>
     <string name="model_alt_key">Alt tuşu</string>
+    <string name="model_meta_key">Meta tuşu</string>
     <string name="model_windows_key">Windows tuşu</string>
     <string name="model_load_failed">Yükleme Başarısız</string>
     <string name="model_save_failed">Kaydetme Başarısız</string>
@@ -293,6 +294,7 @@
     <string name="settings_no_keyboard">Klavye Yok</string>
     <string name="settings_connect_keyboard">Kestirmeleri ayarlamak için bir klavye bağlayın.</string>
     <string name="settings_shortcuts">Kestirmeler</string>
+    <string name="settings_automatic_mapping">Otomatik Eşleme</string>
     <string name="settings_add_mapping">Eşleme Ekle</string>
     <string name="settings_edit_mapping">Eşlemeyi Düzenle</string>
     <string name="settings_delete_mapping">Eşlemeyi Sil</string>

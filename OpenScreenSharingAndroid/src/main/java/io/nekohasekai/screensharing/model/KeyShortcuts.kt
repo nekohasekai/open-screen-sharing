@@ -490,6 +490,8 @@ data class KeyMapping(
 
 object KeyShortcuts {
     private const val KEY = "keyboardShortcuts"
+    private const val AUTOMATIC_MAPPING_KEY = "pcAutomaticMapping"
+    private const val MODIFIER_MAPPINGS_KEY = "pcModifierMappings"
 
     private fun mappingsKey(target: MappingTarget): String = when (target) {
         MappingTarget.Apple -> "keyboardMappings"
@@ -500,9 +502,40 @@ object KeyShortcuts {
     private var mappings: Map<MappingTarget, List<KeyMapping>> by mutableStateOf(
         MappingTarget.entries.associateWith { PreferenceStore.value<List<KeyMapping>>(mappingsKey(it)) ?: emptyList() },
     )
+    private var modifierMappings by mutableStateOf(PreferenceStore.value<Map<ModifierKey, ModifierKey>>(MODIFIER_MAPPINGS_KEY) ?: emptyMap())
+    var automaticMapping by mutableStateOf(PreferenceStore.value<Boolean>(AUTOMATIC_MAPPING_KEY) ?: true)
+        private set
     var isRecording by mutableStateOf(false)
 
-    val isCustomized: Boolean get() = assigned.isNotEmpty() || mappings.values.any { it.isNotEmpty() }
+    val isCustomized: Boolean
+        get() = !automaticMapping || modifierMappings.isNotEmpty() || assigned.isNotEmpty() || mappings.values.any { it.isNotEmpty() }
+
+    fun useAutomaticMapping(enabled: Boolean) {
+        automaticMapping = enabled
+        PreferenceStore.set(AUTOMATIC_MAPPING_KEY, enabled)
+    }
+
+    fun mappedModifier(source: ModifierKey): ModifierKey = modifierMappings[source] ?: source
+
+    fun mappedMetaState(metaState: Int): Int {
+        var unchanged = metaState
+        var mapped = 0
+        for ((source, target) in modifierMappings) {
+            unchanged = unchanged and (source.meta or source.metaLeft or source.metaRight).inv()
+            if (metaState and source.meta != 0) mapped = mapped or target.meta
+            if (metaState and source.metaLeft != 0) mapped = mapped or target.metaLeft
+            if (metaState and source.metaRight != 0) mapped = mapped or target.metaRight
+        }
+        return unchanged or mapped
+    }
+
+    fun setModifier(source: ModifierKey, output: ModifierKey) {
+        val previous = mappedModifier(source)
+        if (previous == output) return
+        val other = ModifierKey.entries.first { mappedModifier(it) == output }
+        modifierMappings = (modifierMappings + (source to output) + (other to previous)).filter { it.key != it.value }
+        PreferenceStore.set(MODIFIER_MAPPINGS_KEY, modifierMappings)
+    }
 
     fun shortcut(action: ShortcutAction): KeyShortcut? = assigned[action.rawValue]
 
@@ -546,6 +579,10 @@ object KeyShortcuts {
     }
 
     fun restoreDefaults() {
+        automaticMapping = true
+        PreferenceStore.remove(AUTOMATIC_MAPPING_KEY)
+        modifierMappings = emptyMap()
+        PreferenceStore.remove(MODIFIER_MAPPINGS_KEY)
         assigned = emptyMap()
         PreferenceStore.remove(KEY)
         for (target in MappingTarget.entries) {

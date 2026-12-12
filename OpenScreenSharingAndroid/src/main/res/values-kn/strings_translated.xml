@@ -209,6 +209,7 @@
     <string name="model_command_key">ಕಮಾಂಡ್ ಕೀ</string>
     <string name="model_ctrl_key">Ctrl ಕೀ</string>
     <string name="model_alt_key">Alt ಕೀ</string>
+    <string name="model_meta_key">Meta ಕೀ</string>
     <string name="model_windows_key">Windows ಕೀ</string>
     <string name="model_load_failed">ಲೋಡ್ ಮಾಡುವುದು ವಿಫಲವಾಗಿದೆ</string>
     <string name="model_save_failed">ಸೇವ್ ಮಾಡುವುದು ವಿಫಲವಾಗಿದೆ</string>
@@ -293,6 +294,7 @@
     <string name="settings_no_keyboard">ಕೀಬೋರ್ಡ್ ಇಲ್ಲ</string>
     <string name="settings_connect_keyboard">ಶಾರ್ಟ್‌ಕಟ್‌ಗಳನ್ನು ಹೊಂದಿಸಲು ಕೀಬೋರ್ಡ್ ಸಂಪರ್ಕಿಸಿ.</string>
     <string name="settings_shortcuts">ಶಾರ್ಟ್‌ಕಟ್‌ಗಳು</string>
+    <string name="settings_automatic_mapping">ಸ್ವಯಂಚಾಲಿತ ಮ್ಯಾಪಿಂಗ್</string>
     <string name="settings_add_mapping">ಮ್ಯಾಪಿಂಗ್ ಸೇರಿಸಿ</string>
     <string name="settings_edit_mapping">ಮ್ಯಾಪಿಂಗ್ ಎಡಿಟ್ ಮಾಡಿ</string>
     <string name="settings_delete_mapping">ಮ್ಯಾಪಿಂಗ್ ಅಳಿಸಿ</string>

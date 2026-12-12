@@ -54,10 +54,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
 import io.nekohasekai.screensharing.R
 import io.nekohasekai.screensharing.app.AlertState
+import io.nekohasekai.screensharing.app.ChoiceDialog
 import io.nekohasekai.screensharing.app.FormButton
 import io.nekohasekai.screensharing.app.ListGroup
 import io.nekohasekai.screensharing.app.PageScaffold
 import io.nekohasekai.screensharing.app.SectionHeader
+import io.nekohasekai.screensharing.app.SwitchRow
 import io.nekohasekai.screensharing.app.groupItemColors
 import io.nekohasekai.screensharing.model.KeyMapping
 import io.nekohasekai.screensharing.model.KeyShortcut
@@ -65,11 +67,13 @@ import io.nekohasekai.screensharing.model.KeyShortcuts
 import io.nekohasekai.screensharing.model.MappingTarget
 import io.nekohasekai.screensharing.model.ShortcutAction
 import io.nekohasekai.screensharing.model.ShortcutGroup
+import io.nekohasekai.screensharing.session.ModifierKey
 import java.util.UUID
 
 @Composable
 internal fun KeyboardView(
     navigationIcon: @Composable () -> Unit,
+    onOpenModifierKeys: () -> Unit,
     onOpenGroup: (ShortcutGroup) -> Unit,
     onEditMapping: (MappingTarget, UUID?) -> Unit,
 ) {
@@ -129,16 +133,31 @@ internal fun KeyboardView(
                 )
             }
         } else {
-            MappingList(onEdit = onEditMapping, onOpenGroup = onOpenGroup)
+            MappingList(onEdit = onEditMapping, onOpenModifierKeys = onOpenModifierKeys, onOpenGroup = onOpenGroup)
         }
     }
 }
 
 @Composable
-private fun MappingList(onEdit: (MappingTarget, UUID?) -> Unit, onOpenGroup: (ShortcutGroup) -> Unit) {
+private fun MappingList(onEdit: (MappingTarget, UUID?) -> Unit, onOpenModifierKeys: () -> Unit, onOpenGroup: (ShortcutGroup) -> Unit) {
     for (target in MappingTarget.entries) {
         SectionHeader(target.title)
         ListGroup {
+            if (target == MappingTarget.Pc) {
+                SwitchRow(
+                    stringResource(R.string.settings_automatic_mapping),
+                    KeyShortcuts.automaticMapping,
+                    onCheckedChange = KeyShortcuts::useAutomaticMapping,
+                )
+                if (!KeyShortcuts.automaticMapping) {
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.settings_modifier_keys)) },
+                        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+                        colors = groupItemColors(),
+                        modifier = Modifier.clickable(onClick = onOpenModifierKeys),
+                    )
+                }
+            }
             for (mapping in KeyShortcuts.mappings(target)) {
                 key(target, mapping.id) {
                     EditableListItem(
@@ -179,6 +198,35 @@ private fun MappingList(onEdit: (MappingTarget, UUID?) -> Unit, onOpenGroup: (Sh
                 modifier = Modifier.clickable { onOpenGroup(group) },
             )
         }
+    }
+}
+
+@Composable
+internal fun ModifierKeysView(navigationIcon: @Composable () -> Unit) {
+    var editing by remember { mutableStateOf<ModifierKey?>(null) }
+    PageScaffold(title = stringResource(R.string.settings_modifier_keys), navigationIcon = navigationIcon) {
+        ListGroup {
+            for (source in ModifierKey.entries) {
+                ListItem(
+                    headlineContent = { Text(stringResource(source.localTitle)) },
+                    supportingContent = { Text(stringResource(KeyShortcuts.mappedModifier(source).pcTitle)) },
+                    colors = groupItemColors(),
+                    modifier = Modifier.clickable { editing = source },
+                )
+            }
+        }
+    }
+    editing?.let { source ->
+        ChoiceDialog(
+            title = stringResource(source.localTitle),
+            choices = ModifierKey.pcOrder.map { it to stringResource(it.pcTitle) },
+            selected = KeyShortcuts.mappedModifier(source),
+            onSelect = {
+                KeyShortcuts.setModifier(source, it)
+                editing = null
+            },
+            onDismiss = { editing = null },
+        )
     }
 }
 

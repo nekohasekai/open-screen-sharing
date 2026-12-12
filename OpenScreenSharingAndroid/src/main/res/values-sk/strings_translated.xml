@@ -209,6 +209,7 @@
     <string name="model_command_key">Kláves Command</string>
     <string name="model_ctrl_key">Kláves Ctrl</string>
     <string name="model_alt_key">Kláves Alt</string>
+    <string name="model_meta_key">Kláves Meta</string>
     <string name="model_windows_key">Kláves Windows</string>
     <string name="model_load_failed">Načítanie zlyhalo</string>
     <string name="model_save_failed">Uloženie zlyhalo</string>
@@ -293,6 +294,7 @@
     <string name="settings_no_keyboard">Žiadna klávesnica</string>
     <string name="settings_connect_keyboard">Pripojte klávesnicu, aby ste mohli nastaviť skratky.</string>
     <string name="settings_shortcuts">Skratky</string>
+    <string name="settings_automatic_mapping">Automatické mapovanie</string>
     <string name="settings_add_mapping">Pridať mapovanie</string>
     <string name="settings_edit_mapping">Upraviť mapovanie</string>
     <string name="settings_delete_mapping">Vymazať mapovanie</string>

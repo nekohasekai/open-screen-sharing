@@ -209,6 +209,7 @@
     <string name="model_command_key">ਕਮਾਂਡ ਕੀ</string>
     <string name="model_ctrl_key">Ctrl ਕੀ</string>
     <string name="model_alt_key">Alt ਕੀ</string>
+    <string name="model_meta_key">Meta ਕੀ</string>
     <string name="model_windows_key">Windows ਕੀ</string>
     <string name="model_load_failed">ਲੋਡ ਕਰਨਾ ਅਸਫਲ ਰਿਹਾ</string>
     <string name="model_save_failed">ਰੱਖਿਅਤ ਕਰਨਾ ਅਸਫਲ ਰਿਹਾ</string>
@@ -293,6 +294,7 @@
     <string name="settings_no_keyboard">ਕੋਈ ਕੀਬੋਰਡ ਨਹੀਂ</string>
     <string name="settings_connect_keyboard">ਸ਼ਾਰਟਕੱਟ ਸੈੱਟ ਕਰਨ ਲਈ ਕੀਬੋਰਡ ਕਨੈਕਟ ਕਰੋ।</string>
     <string name="settings_shortcuts">ਸ਼ਾਰਟਕੱਟ</string>
+    <string name="settings_automatic_mapping">ਸਵੈਚਲਿਤ ਮੈਪਿੰਗ</string>
     <string name="settings_add_mapping">ਮੈਪਿੰਗ ਜੋੜੋ</string>
     <string name="settings_edit_mapping">ਮੈਪਿੰਗ ਸੰਪਾਦਿਤ ਕਰੋ</string>
     <string name="settings_delete_mapping">ਮੈਪਿੰਗ ਮਿਟਾਓ</string>

@@ -110,7 +110,7 @@
     <string name="home_password">密碼</string>
     <string name="home_optional">選填</string>
     <string name="home_connection">連線</string>
-    <string name="home_disable_udp">禁用 UDP</string>
+    <string name="home_disable_udp">停用 UDP</string>
     <string name="home_keep_alive">保持活動</string>
     <string name="home_control">控制</string>
     <string name="home_reverse_scroll_direction">反轉捲動方向</string>
@@ -209,6 +209,7 @@
     <string name="model_command_key">Command 鍵</string>
     <string name="model_ctrl_key">Ctrl 鍵</string>
     <string name="model_alt_key">Alt 鍵</string>
+    <string name="model_meta_key">Meta 鍵</string>
     <string name="model_windows_key">Windows 鍵</string>
     <string name="model_load_failed">讀取失敗</string>
     <string name="model_save_failed">儲存失敗</string>
@@ -293,6 +294,7 @@
     <string name="settings_no_keyboard">沒有鍵盤</string>
     <string name="settings_connect_keyboard">連接鍵盤以設定快捷鍵。</string>
     <string name="settings_shortcuts">快捷鍵</string>
+    <string name="settings_automatic_mapping">自動映射</string>
     <string name="settings_add_mapping">加入映射</string>
     <string name="settings_edit_mapping">編輯映射</string>
     <string name="settings_delete_mapping">刪除映射</string>

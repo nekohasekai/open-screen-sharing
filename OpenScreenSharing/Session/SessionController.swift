@@ -1995,12 +1995,17 @@ final class SessionController: Identifiable {
         guard isControlling else { return }
         textCursorMayHaveMoved()
         guard pointerButtons.isEmpty, nativeTouchIDs.isEmpty else { return }
-        if info.platform == .pc, pressedKeys.values.contains(where: { ModifierKey(keysym: $0.keysym) == .command }) {
-            commandTapPending = false
+        if info.platform == .pc {
             var modifiers = Set(pressedKeys.values.compactMap { ModifierKey(keysym: $0.keysym) })
-            modifiers.remove(.command)
-            modifiers.insert(.control)
-            setSentModifiers(modifiers)
+            let automatic = KeyShortcuts.shared.automaticMapping
+            if !automatic || modifiers.contains(.command) {
+                commandTapPending = false
+                if automatic {
+                    modifiers.remove(.command)
+                    modifiers.insert(.control)
+                }
+                setSentModifiers(modifiers)
+            }
         }
         pointerModifiers = stickyModifiers.subtracting(lockedModifiers).subtracting(pressedModifiers)
         stickyModifiers = []
@@ -2231,7 +2236,9 @@ final class SessionController: Identifiable {
         if info.platform == .pc {
             commandTapPending = false
             var modifiers = held
-            if let shortcut, let output = KeyTranslations.output(for: shortcut), let chord = output.chord(for: .pc) {
+            if !KeyShortcuts.shared.automaticMapping {
+                modifiers = Set(held.map { KeyShortcuts.shared[modifier: $0] })
+            } else if let shortcut, let output = KeyTranslations.output(for: shortcut), let chord = output.chord(for: .pc) {
                 modifiers = Set(chord.modifiers)
                 if output.key != shortcut.key { key = chord.key }
             }
@@ -2256,15 +2263,18 @@ final class SessionController: Identifiable {
     }
 
     private func pressModifier(_ key: MacKey, id: Int, tappable: Bool) {
-        pressedKeys[id] = key
-        guard info.platform == .pc, let modifier = ModifierKey(keysym: key.keysym) else {
+        guard info.platform == .pc, let source = ModifierKey(keysym: key.keysym) else {
+            pressedKeys[id] = key
             send(key, down: true)
             return
         }
+        let modifier = KeyShortcuts.shared.automaticMapping ? source : KeyShortcuts.shared[modifier: source]
+        let output = modifier == source ? key : MacKey(keysym: modifier.keysym + (key.keysym - source.keysym))
+        pressedKeys[id] = output
         commandTapPending = tappable && modifier == .command
         guard modifier != .command, sentModifiers[modifier] == nil else { return }
-        sentModifiers[modifier] = key
-        send(key, down: true)
+        sentModifiers[modifier] = output
+        send(output, down: true)
     }
 
     private func release(_ key: MacKey) {

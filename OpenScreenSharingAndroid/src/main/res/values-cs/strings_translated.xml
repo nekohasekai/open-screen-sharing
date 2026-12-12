@@ -157,7 +157,7 @@
     <string name="model_control">Ovládání</string>
     <string name="model_debug">Ladění</string>
     <string name="model_new_connection">Nové připojení</string>
-    <string name="model_sync_clipboard">Synchronizace schránky</string>
+    <string name="model_sync_clipboard">Synchronizovat schránku</string>
     <string name="model_receive_clipboard">Přijmout schránku</string>
     <string name="model_send_clipboard">Odeslat schránku</string>
     <string name="model_zoom_mode">Režim zvětšení</string>
@@ -209,6 +209,7 @@
     <string name="model_command_key">Klávesa Command</string>
     <string name="model_ctrl_key">Klávesa Ctrl</string>
     <string name="model_alt_key">Klávesa Alt</string>
+    <string name="model_meta_key">Klávesa Meta</string>
     <string name="model_windows_key">Klávesa Windows</string>
     <string name="model_load_failed">Načtení se nezdařilo</string>
     <string name="model_save_failed">Uložení se nezdařilo</string>
@@ -293,6 +294,7 @@
     <string name="settings_no_keyboard">Žádná klávesnice</string>
     <string name="settings_connect_keyboard">Připojte klávesnici, abyste mohli nastavit zkratky.</string>
     <string name="settings_shortcuts">Zkratky</string>
+    <string name="settings_automatic_mapping">Automatické mapování</string>
     <string name="settings_add_mapping">Přidat mapování</string>
     <string name="settings_edit_mapping">Upravit mapování</string>
     <string name="settings_delete_mapping">Smazat mapování</string>

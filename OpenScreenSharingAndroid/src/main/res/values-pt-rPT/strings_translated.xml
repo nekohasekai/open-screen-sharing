@@ -209,6 +209,7 @@
     <string name="model_command_key">Tecla Comando</string>
     <string name="model_ctrl_key">Tecla Ctrl</string>
     <string name="model_alt_key">Tecla Alt</string>
+    <string name="model_meta_key">Tecla Meta</string>
     <string name="model_windows_key">Tecla Windows</string>
     <string name="model_load_failed">Falha ao carregar</string>
     <string name="model_save_failed">Falha ao guardar</string>
@@ -293,6 +294,7 @@
     <string name="settings_no_keyboard">Nenhum teclado</string>
     <string name="settings_connect_keyboard">Ligue um teclado para configurar atalhos.</string>
     <string name="settings_shortcuts">Atalhos</string>
+    <string name="settings_automatic_mapping">Mapeamento automático</string>
     <string name="settings_add_mapping">Adicionar mapeamento</string>
     <string name="settings_edit_mapping">Editar mapeamento</string>
     <string name="settings_delete_mapping">Apagar mapeamento</string>

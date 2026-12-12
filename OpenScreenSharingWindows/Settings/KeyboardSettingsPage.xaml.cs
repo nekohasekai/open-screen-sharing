@@ -57,6 +57,12 @@ public sealed partial class MappingSection
 
     public Thickness HeaderMargin { get; }
 
+    public Visibility AutomaticMappingVisibility => _target == MappingTarget.Apple ? Visibility.Visible : Visibility.Collapsed;
+
+    public Visibility ModifierKeysVisibility(bool automatic) => automatic ? Visibility.Collapsed : AutomaticMappingVisibility;
+
+    public void OpenModifierKeys() => _page.Frame.Navigate(typeof(ModifierKeysPage));
+
     public ObservableCollection<MappingRow> Rows { get; } = [];
 
     public void Add() => _page.OpenEditor(new KeyMapping(Guid.NewGuid(), KeyShortcut.Unset, []), _target, isNew: true);

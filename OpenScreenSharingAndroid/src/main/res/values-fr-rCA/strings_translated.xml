@@ -209,6 +209,7 @@
     <string name="model_command_key">Touche Commande</string>
     <string name="model_ctrl_key">Touche Ctrl</string>
     <string name="model_alt_key">Touche Alt</string>
+    <string name="model_meta_key">Touche Meta</string>
     <string name="model_windows_key">Touche Windows</string>
     <string name="model_load_failed">Échec du chargement</string>
     <string name="model_save_failed">Échec de l’enregistrement</string>
@@ -293,6 +294,7 @@
     <string name="settings_no_keyboard">Aucun clavier</string>
     <string name="settings_connect_keyboard">Connectez un clavier pour configurer les raccourcis.</string>
     <string name="settings_shortcuts">Raccourcis</string>
+    <string name="settings_automatic_mapping">Association automatique</string>
     <string name="settings_add_mapping">Ajouter une association</string>
     <string name="settings_edit_mapping">Modifier l’association</string>
     <string name="settings_delete_mapping">Supprimer l’association</string>

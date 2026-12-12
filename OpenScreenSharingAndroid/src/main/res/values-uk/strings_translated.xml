@@ -22,7 +22,7 @@
     <string name="bridge_channel_sessions">Зʼєднання</string>
     <string name="bridge_channel_transfers">Передавання файлів</string>
     <string name="bridge_return">Торкніться, щоб повернутися до Screen Sharing</string>
-    <string name="bridge_reconnecting">Підʼєднування знову…</string>
+    <string name="bridge_reconnecting">Повторне підʼєднання…</string>
     <string name="chrome_send_to_desktop">Надіслати на робочий стіл</string>
     <string name="chrome_hide_toolbar">Сховати панель інструментів</string>
     <string name="chrome_show_toolbar">Показати панель інструментів</string>
@@ -159,7 +159,7 @@
     <string name="model_new_connection">Нове зʼєднання</string>
     <string name="model_sync_clipboard">Синхронізувати буфер обміну</string>
     <string name="model_receive_clipboard">Отримати вміст буфера обміну</string>
-    <string name="model_send_clipboard">Відправити вміст буфера обміну</string>
+    <string name="model_send_clipboard">Надіслати вміст буфера обміну</string>
     <string name="model_zoom_mode">Режим масштабування</string>
     <string name="model_zoom_to_fit_actual_size">Допасувати / фактичний розмір</string>
     <string name="model_display_number">Дисплей %1$d</string>
@@ -209,6 +209,7 @@
     <string name="model_command_key">Клавіша Command</string>
     <string name="model_ctrl_key">Клавіша Ctrl</string>
     <string name="model_alt_key">Клавіша Alt</string>
+    <string name="model_meta_key">Клавіша Meta</string>
     <string name="model_windows_key">Клавіша Windows</string>
     <string name="model_load_failed">Не вдалося завантажити</string>
     <string name="model_save_failed">Не вдалося зберегти</string>
@@ -267,7 +268,7 @@
     <string name="settings_back">Назад</string>
     <string name="settings_more">Ще</string>
     <string name="settings_language">Мова</string>
-    <string name="settings_system_default">Основна системна</string>
+    <string name="settings_system_default">Як у системі</string>
     <string name="settings_on">Увімкнено</string>
     <string name="settings_off">Вимкнено</string>
     <string name="settings_cache">Кеш</string>
@@ -293,6 +294,7 @@
     <string name="settings_no_keyboard">Немає клавіатури</string>
     <string name="settings_connect_keyboard">Підʼєднайте клавіатуру, щоб налаштувати скорочення.</string>
     <string name="settings_shortcuts">Скорочення</string>
+    <string name="settings_automatic_mapping">Автоматичне призначення</string>
     <string name="settings_add_mapping">Додати призначення</string>
     <string name="settings_edit_mapping">Редагування призначення</string>
     <string name="settings_delete_mapping">Видалити призначення</string>

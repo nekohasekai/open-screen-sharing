@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -16,7 +17,7 @@ public readonly record struct EventModifiers(int RawValue)
     public static readonly EventModifiers Option = new(1 << 3);
     public static readonly EventModifiers Command = new(1 << 4);
 
-    public static IReadOnlyList<EventModifiers> All { get; } = [Control, Option, Shift, Command];
+    public static ReadOnlyCollection<EventModifiers> All { get; } = new([Control, Option, Shift, Command]);
 
     public static EventModifiers Current
     {

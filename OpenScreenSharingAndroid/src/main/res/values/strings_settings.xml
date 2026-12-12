@@ -50,6 +50,7 @@
     <string name="settings_no_keyboard">No keyboard</string>
     <string name="settings_connect_keyboard">Connect a keyboard to set up shortcuts.</string>
     <string name="settings_shortcuts">Shortcuts</string>
+    <string name="settings_automatic_mapping">Automatic mapping</string>
     <string name="settings_add_mapping">Add mapping</string>
     <string name="settings_edit_mapping">Edit mapping</string>
     <string name="settings_delete_mapping">Delete mapping</string>

@@ -209,6 +209,7 @@
     <string name="model_command_key">ปุ่ม Command</string>
     <string name="model_ctrl_key">ปุ่ม Ctrl</string>
     <string name="model_alt_key">ปุ่ม Alt</string>
+    <string name="model_meta_key">ปุ่ม Meta</string>
     <string name="model_windows_key">ปุ่ม Windows</string>
     <string name="model_load_failed">การโหลดล้มเหลว</string>
     <string name="model_save_failed">การบันทึกล้มเหลว</string>
@@ -293,6 +294,7 @@
     <string name="settings_no_keyboard">ไม่มีแป้นพิมพ์</string>
     <string name="settings_connect_keyboard">เชื่อมต่อแป้นพิมพ์เพื่อตั้งค่าปุ่มลัด</string>
     <string name="settings_shortcuts">ปุ่มลัด</string>
+    <string name="settings_automatic_mapping">การแมปอัตโนมัติ</string>
     <string name="settings_add_mapping">เพิ่มการแมป</string>
     <string name="settings_edit_mapping">แก้ไขการแมป</string>
     <string name="settings_delete_mapping">ลบการแมป</string>

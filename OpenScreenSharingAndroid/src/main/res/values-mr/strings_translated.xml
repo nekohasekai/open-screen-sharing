@@ -209,6 +209,7 @@
     <string name="model_command_key">कमांड की</string>
     <string name="model_ctrl_key">Ctrl की</string>
     <string name="model_alt_key">Alt की</string>
+    <string name="model_meta_key">Meta की</string>
     <string name="model_windows_key">Windows की</string>
     <string name="model_load_failed">लोड करणे अयशस्वी झाले</string>
     <string name="model_save_failed">सेव्ह करणे अयशस्वी झाले</string>
@@ -293,6 +294,7 @@
     <string name="settings_no_keyboard">कीबोर्ड नाही</string>
     <string name="settings_connect_keyboard">शॉर्टकट सेट करण्यासाठी कीबोर्ड कनेक्ट करा.</string>
     <string name="settings_shortcuts">शॉर्टकट</string>
+    <string name="settings_automatic_mapping">स्वयंचलित मॅपिंग</string>
     <string name="settings_add_mapping">मॅपिंग जोडा</string>
     <string name="settings_edit_mapping">मॅपिंग संपादित करा</string>
     <string name="settings_delete_mapping">मॅपिंग डिलीट करा</string>

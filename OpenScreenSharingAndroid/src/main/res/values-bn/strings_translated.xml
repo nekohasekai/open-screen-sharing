@@ -157,7 +157,7 @@
     <string name="model_control">কন্ট্রোল</string>
     <string name="model_debug">ডিবাগ</string>
     <string name="model_new_connection">নতুন কানেকশন</string>
-    <string name="model_sync_clipboard">ক্লিপবোর্ড সিঙ্ক</string>
+    <string name="model_sync_clipboard">ক্লিপবোর্ড সিঙ্ক করুন</string>
     <string name="model_receive_clipboard">ক্লিপবোর্ড গ্রহণ করুন</string>
     <string name="model_send_clipboard">ক্লিপবোর্ড পাঠান</string>
     <string name="model_zoom_mode">জুম মোড</string>
@@ -209,6 +209,7 @@
     <string name="model_command_key">কমান্ড কী</string>
     <string name="model_ctrl_key">Ctrl কী</string>
     <string name="model_alt_key">Alt কী</string>
+    <string name="model_meta_key">Meta কী</string>
     <string name="model_windows_key">Windows কী</string>
     <string name="model_load_failed">লোড করা ব্যর্থ হয়েছে</string>
     <string name="model_save_failed">সেভ করা ব্যর্থ হয়েছে</string>
@@ -293,6 +294,7 @@
     <string name="settings_no_keyboard">কোনো কীবোর্ড নেই</string>
     <string name="settings_connect_keyboard">শর্টকাট সেট আপ করতে একটি কীবোর্ড সংযুক্ত করুন।</string>
     <string name="settings_shortcuts">শর্টকাট</string>
+    <string name="settings_automatic_mapping">স্বয়ংক্রিয় ম্যাপিং</string>
     <string name="settings_add_mapping">ম্যাপিং যোগ করুন</string>
     <string name="settings_edit_mapping">ম্যাপিং সম্পাদনা করুন</string>
     <string name="settings_delete_mapping">ম্যাপিং ডিলিট করুন</string>

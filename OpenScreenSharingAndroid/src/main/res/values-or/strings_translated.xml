@@ -209,6 +209,7 @@
     <string name="model_command_key">Command କୀ</string>
     <string name="model_ctrl_key">Ctrl କୀ</string>
     <string name="model_alt_key">Alt କୀ</string>
+    <string name="model_meta_key">Meta କୀ</string>
     <string name="model_windows_key">Windows କୀ</string>
     <string name="model_load_failed">ଲୋଡ୍ କରିବା ବିଫଳ ହେଲା</string>
     <string name="model_save_failed">ସେଭ୍ କରିବା ବିଫଳ ହେଲା</string>
@@ -293,6 +294,7 @@
     <string name="settings_no_keyboard">କୌଣସି କୀ’ବୋର୍ଡ୍ ନାହିଁ</string>
     <string name="settings_connect_keyboard">ଶର୍ଟକଟ୍ ସେଟ୍ ଅପ୍ କରିବାକୁ ଏକ କୀ’ବୋର୍ଡ୍ ସଂଯୋଗ କରନ୍ତୁ।</string>
     <string name="settings_shortcuts">ଶର୍ଟକଟ୍</string>
+    <string name="settings_automatic_mapping">ସ୍ୱଚାଳିତ ମ୍ୟାପିଂ</string>
     <string name="settings_add_mapping">ମ୍ୟାପିଂ ଯୋଗ କରନ୍ତୁ</string>
     <string name="settings_edit_mapping">ମ୍ୟାପିଂ ଏଡିଟ୍ କରନ୍ତୁ</string>
     <string name="settings_delete_mapping">ମ୍ୟାପିଂ ଡିଲିଟ୍ କରନ୍ତୁ</string>

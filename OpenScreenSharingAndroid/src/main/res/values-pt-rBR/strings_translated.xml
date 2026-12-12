@@ -35,7 +35,7 @@
     <string name="chrome_hide_keyboard">Ocultar Teclado</string>
     <string name="chrome_show_keyboard">Mostrar Teclado</string>
     <string name="chrome_zoom_to_actual_size">Ajustar ao Tamanho Real</string>
-    <string name="chrome_zoom_to_fit">Ajustar à Página</string>
+    <string name="chrome_zoom_to_fit">Ajustar à Janela</string>
     <string name="chrome_all">Todas</string>
     <string name="chrome_adaptive">Adaptável</string>
     <string name="chrome_full">Total</string>
@@ -161,7 +161,7 @@
     <string name="model_receive_clipboard">Receber Área de Transferência</string>
     <string name="model_send_clipboard">Enviar Área de Transferência</string>
     <string name="model_zoom_mode">Modo de Zoom</string>
-    <string name="model_zoom_to_fit_actual_size">Ajustar à Página / Tamanho Real</string>
+    <string name="model_zoom_to_fit_actual_size">Ajustar à Janela / Tamanho Real</string>
     <string name="model_display_number">Tela %1$d</string>
     <string name="model_all_displays">Todas as Telas</string>
     <string name="model_adaptive_quality">Qualidade Adaptável</string>
@@ -209,6 +209,7 @@
     <string name="model_command_key">Tecla Command</string>
     <string name="model_ctrl_key">Tecla Ctrl</string>
     <string name="model_alt_key">Tecla Alt</string>
+    <string name="model_meta_key">Tecla Meta</string>
     <string name="model_windows_key">Tecla Windows</string>
     <string name="model_load_failed">Falha ao carregar</string>
     <string name="model_save_failed">Falha ao salvar</string>
@@ -293,6 +294,7 @@
     <string name="settings_no_keyboard">Nenhum Teclado</string>
     <string name="settings_connect_keyboard">Conecte um teclado para configurar atalhos.</string>
     <string name="settings_shortcuts">Atalhos</string>
+    <string name="settings_automatic_mapping">Mapeamento Automático</string>
     <string name="settings_add_mapping">Adicionar Mapeamento</string>
     <string name="settings_edit_mapping">Editar Mapeamento</string>
     <string name="settings_delete_mapping">Apagar Mapeamento</string>

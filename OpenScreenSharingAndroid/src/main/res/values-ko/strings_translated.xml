@@ -209,6 +209,7 @@
     <string name="model_command_key">Command 키</string>
     <string name="model_ctrl_key">Ctrl 키</string>
     <string name="model_alt_key">Alt 키</string>
+    <string name="model_meta_key">Meta 키</string>
     <string name="model_windows_key">Windows 키</string>
     <string name="model_load_failed">불러오기 실패</string>
     <string name="model_save_failed">저장 실패</string>
@@ -293,6 +294,7 @@
     <string name="settings_no_keyboard">키보드 없음</string>
     <string name="settings_connect_keyboard">단축키를 설정하려면 키보드를 연결하십시오.</string>
     <string name="settings_shortcuts">단축키</string>
+    <string name="settings_automatic_mapping">자동 매핑</string>
     <string name="settings_add_mapping">매핑 추가</string>
     <string name="settings_edit_mapping">매핑 편집</string>
     <string name="settings_delete_mapping">매핑 삭제</string>

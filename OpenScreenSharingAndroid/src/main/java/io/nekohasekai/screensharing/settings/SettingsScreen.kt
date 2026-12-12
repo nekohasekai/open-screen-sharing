@@ -112,11 +112,21 @@ fun NavGraphBuilder.settingsDestinations(navController: NavController) {
     ) {
         KeyboardView(
             navigationIcon = back,
+            onOpenModifierKeys = { navController.navigate("settings/keyboard/modifiers") },
             onOpenGroup = { navController.navigate("settings/keyboard/shortcuts/${it.name}") },
             onEditMapping = { target, id ->
                 navController.navigate(if (id == null) "settings/keyboard/mapping/new/${target.name}" else "settings/keyboard/mapping/edit/${target.name}/$id")
             },
         )
+    }
+    composable(
+        "settings/keyboard/modifiers",
+        enterTransition = slideInFromRight,
+        exitTransition = slideOutToLeft,
+        popEnterTransition = slideInFromLeft,
+        popExitTransition = slideOutToRight,
+    ) {
+        ModifierKeysView(back)
     }
     composable(
         "settings/keyboard/shortcuts/{group}",

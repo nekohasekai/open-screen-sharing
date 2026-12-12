@@ -209,6 +209,7 @@
     <string name="model_command_key">Tasta Comandă</string>
     <string name="model_ctrl_key">Tasta Ctrl</string>
     <string name="model_alt_key">Tasta Alt</string>
+    <string name="model_meta_key">Tasta Meta</string>
     <string name="model_windows_key">Tasta Windows</string>
     <string name="model_load_failed">Încărcarea nu a reușit</string>
     <string name="model_save_failed">Salvarea nu a reușit</string>
@@ -293,6 +294,7 @@
     <string name="settings_no_keyboard">Nicio tastatură</string>
     <string name="settings_connect_keyboard">Conectați o tastatură pentru a configura scurtăturile.</string>
     <string name="settings_shortcuts">Scurtături</string>
+    <string name="settings_automatic_mapping">Asociere automată</string>
     <string name="settings_add_mapping">Adăugați o asociere</string>
     <string name="settings_edit_mapping">Editați asocierea</string>
     <string name="settings_delete_mapping">Ștergeți asocierea</string>

@@ -2230,12 +2230,17 @@ class SessionController(
         if (!isControlling) return
         screen?.forgetTypedText()
         if (!pointerButtons.isEmpty || nativeTouchIDs.isNotEmpty()) return
-        if (info.platform == RemotePlatform.Pc && pressedKeys.values.any { ModifierKey.of(it.keysym) == ModifierKey.Command }) {
-            commandTapPending = false
-            val modifiers = pressedKeys.values.mapNotNull { ModifierKey.of(it.keysym) }.toMutableSet()
-            modifiers.remove(ModifierKey.Command)
-            modifiers.add(ModifierKey.Control)
-            setSentModifiers(modifiers)
+        if (info.platform == RemotePlatform.Pc) {
+            val modifiers = pressedKeys.values.mapNotNullTo(mutableSetOf()) { ModifierKey.of(it.keysym) }
+            val automatic = KeyShortcuts.automaticMapping
+            if (!automatic || ModifierKey.Command in modifiers) {
+                commandTapPending = false
+                if (automatic) {
+                    modifiers.remove(ModifierKey.Command)
+                    modifiers.add(ModifierKey.Control)
+                }
+                setSentModifiers(modifiers)
+            }
         }
         pointerModifiers = stickyModifiers - lockedModifiers - pressedModifiers
         stickyModifiers = emptySet()
@@ -2356,7 +2361,6 @@ class SessionController(
             if (!pressed.isModifier && !KeyEvent.isModifierKey(event.keyCode)) send(pressed, true)
             return true
         }
-        val held = ModifierKey.held(event.metaState)
         var shortcut: KeyShortcut? = null
         if (down && isControlling) {
             shortcut = KeyShortcut.of(event)
@@ -2367,11 +2371,19 @@ class SessionController(
             keyboardType = keyboardType.learning(event)
             val mapping = shortcut?.let { KeyShortcuts.mapping(it, mappingTarget) }
             if (mapping != null) {
-                performMapping(mapping.steps, held)
+                performMapping(mapping.steps, ModifierKey.held(event.metaState))
                 return true
             }
         }
-        return handleKey(id, down, held, shortcut) { MacKey.of(event, keyboardType, info.platform, capsLockEngaged) }
+        val manual = info.platform == RemotePlatform.Pc && !KeyShortcuts.automaticMapping
+        val metaState = if (manual) KeyShortcuts.mappedMetaState(event.metaState) else event.metaState
+        return handleKey(id, down, ModifierKey.held(metaState), if (manual) null else shortcut) {
+            val key = MacKey.of(event, keyboardType, info.platform, metaState, capsLockEngaged) ?: return@handleKey null
+            if (!manual) return@handleKey key
+            val source = ModifierKey.of(key.keysym) ?: return@handleKey key
+            val target = KeyShortcuts.mappedModifier(source)
+            if (source == target) key else MacKey(target.keysym + (key.keysym - source.keysym))
+        }
     }
 
     private fun handleKey(

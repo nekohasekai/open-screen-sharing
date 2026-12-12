@@ -209,6 +209,7 @@
     <string name="model_command_key">commandキー</string>
     <string name="model_ctrl_key">Ctrlキー</string>
     <string name="model_alt_key">Altキー</string>
+    <string name="model_meta_key">Metaキー</string>
     <string name="model_windows_key">Windowsキー</string>
     <string name="model_load_failed">データの読み込みに失敗しました</string>
     <string name="model_save_failed">保存に失敗しました</string>
@@ -293,6 +294,7 @@
     <string name="settings_no_keyboard">キーボードなし</string>
     <string name="settings_connect_keyboard">ショートカットを設定するには、キーボードを接続してください。</string>
     <string name="settings_shortcuts">ショートカット</string>
+    <string name="settings_automatic_mapping">自動マッピング</string>
     <string name="settings_add_mapping">マッピングを追加</string>
     <string name="settings_edit_mapping">マッピングを編集</string>
     <string name="settings_delete_mapping">マッピングを削除</string>

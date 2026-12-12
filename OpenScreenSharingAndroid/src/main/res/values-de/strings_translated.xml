@@ -209,6 +209,7 @@
     <string name="model_command_key">Command-Taste</string>
     <string name="model_ctrl_key">Strg-Taste</string>
     <string name="model_alt_key">Alt-Taste</string>
+    <string name="model_meta_key">Meta-Taste</string>
     <string name="model_windows_key">Windows-Taste</string>
     <string name="model_load_failed">Laden fehlgeschlagen</string>
     <string name="model_save_failed">Sichern fehlgeschlagen</string>
@@ -293,6 +294,7 @@
     <string name="settings_no_keyboard">Keine Tastatur</string>
     <string name="settings_connect_keyboard">Verbinde eine Tastatur, um Kurzbefehle einzurichten.</string>
     <string name="settings_shortcuts">Kurzbefehle</string>
+    <string name="settings_automatic_mapping">Automatische Zuordnung</string>
     <string name="settings_add_mapping">Zuordnung hinzufügen</string>
     <string name="settings_edit_mapping">Zuordnung bearbeiten</string>
     <string name="settings_delete_mapping">Zuordnung löschen</string>

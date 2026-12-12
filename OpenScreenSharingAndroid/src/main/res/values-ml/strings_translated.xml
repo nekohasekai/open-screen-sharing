@@ -157,7 +157,7 @@
     <string name="model_control">കൺട്രോൾ</string>
     <string name="model_debug">ഡീബഗ്</string>
     <string name="model_new_connection">പുതിയ കണക്ഷൻ</string>
-    <string name="model_sync_clipboard">ക്ലിപ്പ്ബോർഡ് സിങ്ക്</string>
+    <string name="model_sync_clipboard">ക്ലിപ്പ്ബോർഡ് സിങ്ക് ചെയ്യുക</string>
     <string name="model_receive_clipboard">ക്ലിപ്പ്ബോർഡ് സ്വീകരിക്കൂ</string>
     <string name="model_send_clipboard">ക്ലിപ്പ്ബോർഡ് അയയ്ക്കൂ</string>
     <string name="model_zoom_mode">സൂം മോഡ്</string>
@@ -209,6 +209,7 @@
     <string name="model_command_key">കമാൻഡ് കീ</string>
     <string name="model_ctrl_key">Ctrl കീ</string>
     <string name="model_alt_key">Alt കീ</string>
+    <string name="model_meta_key">Meta കീ</string>
     <string name="model_windows_key">Windows കീ</string>
     <string name="model_load_failed">ലോഡ് ചെയ്യൽ പരാജയപ്പെട്ടു</string>
     <string name="model_save_failed">സേവ് ചെയ്യൽ പരാജയപ്പെട്ടു</string>
@@ -293,6 +294,7 @@
     <string name="settings_no_keyboard">കീബോർഡ് ഇല്ല</string>
     <string name="settings_connect_keyboard">ഷോർട്ട്കട്ടുകൾ സജ്ജീകരിക്കാൻ ഒരു കീബോർഡ് കണക്റ്റ് ചെയ്യൂ.</string>
     <string name="settings_shortcuts">ഷോർട്ട്കട്ടുകൾ</string>
+    <string name="settings_automatic_mapping">സ്വയമേവയുള്ള മാപ്പിംഗ്</string>
     <string name="settings_add_mapping">മാപ്പിംഗ് ചേർക്കൂ</string>
     <string name="settings_edit_mapping">മാപ്പിംഗ് എഡിറ്റ് ചെയ്യൂ</string>
     <string name="settings_delete_mapping">മാപ്പിംഗ് ഡിലീറ്റ് ചെയ്യൂ</string>

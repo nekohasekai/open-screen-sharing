@@ -209,6 +209,7 @@
     <string name="model_command_key">Command billentyű</string>
     <string name="model_ctrl_key">Ctrl billentyű</string>
     <string name="model_alt_key">Alt billentyű</string>
+    <string name="model_meta_key">Meta billentyű</string>
     <string name="model_windows_key">Windows billentyű</string>
     <string name="model_load_failed">Sikertelen betöltés</string>
     <string name="model_save_failed">Sikertelen mentés</string>
@@ -293,6 +294,7 @@
     <string name="settings_no_keyboard">Nincs billentyűzet</string>
     <string name="settings_connect_keyboard">Csatlakoztasson egy billentyűzetet a billentyűparancsok beállításához.</string>
     <string name="settings_shortcuts">Billentyűparancsok</string>
+    <string name="settings_automatic_mapping">Automatikus hozzárendelés</string>
     <string name="settings_add_mapping">Hozzárendelés hozzáadása</string>
     <string name="settings_edit_mapping">Hozzárendelés szerkesztése</string>
     <string name="settings_delete_mapping">Hozzárendelés törlése</string>

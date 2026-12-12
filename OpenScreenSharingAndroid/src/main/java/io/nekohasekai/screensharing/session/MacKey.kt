@@ -69,8 +69,8 @@ data class MacKey(val keyCode: Int?, val keysym: Int) {
             }
         }
 
-        fun of(event: KeyEvent, type: MacKeyboardType, platform: RemotePlatform, capsLockEngaged: Boolean): MacKey? {
-            val typed = Keysym.of(event, capsLockEngaged)
+        fun of(event: KeyEvent, type: MacKeyboardType, platform: RemotePlatform, metaState: Int, capsLockEngaged: Boolean): MacKey? {
+            val typed = Keysym.of(event, metaState, capsLockEngaged)
             val keyCode = keyCode(event, type)
             if (keyCode == null || (platform == RemotePlatform.Pc && event.namedKeyCode in pcKeysymOnly)) {
                 return typed?.let { MacKey(null, it) }

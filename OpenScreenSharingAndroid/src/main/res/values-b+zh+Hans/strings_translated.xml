@@ -41,7 +41,7 @@
     <string name="chrome_full">最高</string>
     <string name="chrome_native">原生</string>
     <string name="chrome_scale">%1$s×</string>
-    <string name="chrome_resolution_footer">通过裁切实现的分辨率增加将降低清晰度、增加带宽使用和画面延迟。</string>
+    <string name="chrome_resolution_footer">通过缩放提高分辨率会降低清晰度，并增加带宽使用和画面延迟。</string>
     <string name="chrome_reset_to_default">恢复默认</string>
     <string name="chrome_reset_toolbar_confirm">要重设工具栏吗？</string>
     <string name="chrome_reset_toolbar">重设工具栏</string>
@@ -209,6 +209,7 @@
     <string name="model_command_key">Command 键</string>
     <string name="model_ctrl_key">Ctrl 键</string>
     <string name="model_alt_key">Alt 键</string>
+    <string name="model_meta_key">Meta 键</string>
     <string name="model_windows_key">Windows 键</string>
     <string name="model_load_failed">读取失败</string>
     <string name="model_save_failed">保存失败</string>
@@ -293,6 +294,7 @@
     <string name="settings_no_keyboard">没有键盘</string>
     <string name="settings_connect_keyboard">连接键盘以设置快捷键。</string>
     <string name="settings_shortcuts">快捷键</string>
+    <string name="settings_automatic_mapping">自动映射</string>
     <string name="settings_add_mapping">添加映射</string>
     <string name="settings_edit_mapping">编辑映射</string>
     <string name="settings_delete_mapping">删除映射</string>

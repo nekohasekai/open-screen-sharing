@@ -89,6 +89,12 @@ public sealed partial class SessionController
             return;
         }
 
+        var manual = _info.Platform == RemotePlatform.Mac && !KeyShortcuts.Shared.AutomaticMapping;
+        if (manual)
+        {
+            held = KeyShortcuts.Shared.MappedModifiers(held);
+            keyEvent = keyEvent with { Modifiers = held };
+        }
         if (LocalKeyboard.MacKeyFor(keyEvent, _keyboardType, _info.Platform) is not { } key)
         {
             return;
@@ -100,14 +106,14 @@ public sealed partial class SessionController
         }
         if (key.IsModifier)
         {
-            PressModifier(id, key);
+            PressModifier(id, key, manual);
             return;
         }
 
         if (_info.Platform == RemotePlatform.Mac)
         {
             var modifiers = held;
-            if (shortcut is not null &&
+            if (!manual && shortcut is not null &&
                 KeyTranslations.Output(shortcut) is { } output &&
                 output.Chord(MappingTarget.Apple) is { } chord)
             {
@@ -160,6 +166,11 @@ public sealed partial class SessionController
             return;
         }
         var held = HeldModifiers();
+        if (!KeyShortcuts.Shared.AutomaticMapping)
+        {
+            SetSentModifiers(held, held);
+            return;
+        }
         if (held.IsDisjoint(EventModifiers.Control | EventModifiers.Command))
         {
             return;
@@ -196,8 +207,19 @@ public sealed partial class SessionController
         return held;
     }
 
-    private void PressModifier(int id, MacKey key)
+    private void PressModifier(int id, MacKey key, bool manual)
     {
+        if (manual)
+        {
+            var mapped = KeyShortcuts.Shared.MappedModifier(key.Modifier);
+            if (mapped != key.Modifier)
+            {
+                var left = MacKey.Modifiers.First(candidate => candidate.Modifier == mapped);
+                key = key.Keysym is Keysym.ControlRight or Keysym.OptionRight or Keysym.ShiftRight or Keysym.CommandRight
+                    ? new MacKey(left.Keysym + 1)
+                    : left;
+            }
+        }
         _pressedKeys[id] = key;
         if (_info.Platform != RemotePlatform.Mac)
         {
@@ -205,7 +227,7 @@ public sealed partial class SessionController
             return;
         }
         var modifier = key.Modifier;
-        if (!modifier.IsDisjoint(EventModifiers.Command | EventModifiers.Control) || _sentModifiers.ContainsKey(modifier))
+        if ((!manual && !modifier.IsDisjoint(EventModifiers.Command | EventModifiers.Control)) || _sentModifiers.ContainsKey(modifier))
         {
             return;
         }

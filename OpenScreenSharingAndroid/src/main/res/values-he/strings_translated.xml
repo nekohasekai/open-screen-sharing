@@ -209,6 +209,7 @@
     <string name="model_command_key">מקש Command</string>
     <string name="model_ctrl_key">מקש Ctrl</string>
     <string name="model_alt_key">מקש Alt</string>
+    <string name="model_meta_key">מקש Meta</string>
     <string name="model_windows_key">מקש Windows</string>
     <string name="model_load_failed">הטעינה נכשלה</string>
     <string name="model_save_failed">השמירה נכשלה</string>
@@ -293,6 +294,7 @@
     <string name="settings_no_keyboard">אין מקלדת</string>
     <string name="settings_connect_keyboard">יש לחבר מקלדת כדי להגדיר קיצורים.</string>
     <string name="settings_shortcuts">קיצורים</string>
+    <string name="settings_automatic_mapping">מיפוי אוטומטי</string>
     <string name="settings_add_mapping">הוספת מיפוי</string>
     <string name="settings_edit_mapping">עריכת המיפוי</string>
     <string name="settings_delete_mapping">מחיקת המיפוי</string>

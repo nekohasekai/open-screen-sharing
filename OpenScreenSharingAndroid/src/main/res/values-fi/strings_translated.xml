@@ -209,6 +209,7 @@
     <string name="model_command_key">Komentonäppäin</string>
     <string name="model_ctrl_key">Ctrl-näppäin</string>
     <string name="model_alt_key">Alt-näppäin</string>
+    <string name="model_meta_key">Meta-näppäin</string>
     <string name="model_windows_key">Windows-näppäin</string>
     <string name="model_load_failed">Lataaminen ei onnistunut</string>
     <string name="model_save_failed">Tallentaminen ei onnistunut</string>
@@ -293,6 +294,7 @@
     <string name="settings_no_keyboard">Ei näppäimistöä</string>
     <string name="settings_connect_keyboard">Liitä näppäimistö, jotta voit asettaa oikoteitä.</string>
     <string name="settings_shortcuts">Oikotiet</string>
+    <string name="settings_automatic_mapping">Automaattinen määritys</string>
     <string name="settings_add_mapping">Lisää määritys</string>
     <string name="settings_edit_mapping">Muokkaa määritystä</string>
     <string name="settings_delete_mapping">Poista määritys</string>

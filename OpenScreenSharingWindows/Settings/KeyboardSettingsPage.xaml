@@ -45,6 +45,16 @@
                                        Margin="{x:Bind HeaderMargin}"
                                        Text="{x:Bind Title}" />
                             <local:SettingsGroup>
+                                <local:SettingsCard Header="{x:Bind app:L.Tr('Automatic Mapping')}"
+                                                    Visibility="{x:Bind AutomaticMappingVisibility}">
+                                    <ToggleSwitch Style="{StaticResource SettingsToggleSwitchStyle}"
+                                                  AutomationProperties.Name="{x:Bind app:L.Tr('Automatic Mapping')}"
+                                                  IsOn="{x:Bind model:KeyShortcuts.Shared.AutomaticMapping, Mode=TwoWay}" />
+                                </local:SettingsCard>
+                                <local:SettingsCard Style="{StaticResource SettingsNavigationCardStyle}"
+                                                    Header="{x:Bind app:L.Tr('Modifier Keys')}"
+                                                    Visibility="{x:Bind ModifierKeysVisibility(model:KeyShortcuts.Shared.AutomaticMapping), Mode=OneWay}"
+                                                    Click="{x:Bind OpenModifierKeys}" />
                                 <local:SettingsGroup Style="{StaticResource SettingsNestedGroupStyle}"
                                                      ItemsSource="{x:Bind Rows}"
                                                      Visibility="{x:Bind app:XamlBind.VisibleIfAny(Rows.Count), Mode=OneWay}">

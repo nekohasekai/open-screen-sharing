@@ -209,6 +209,7 @@
     <string name="model_command_key">Kommando-tast</string>
     <string name="model_ctrl_key">Ctrl-tast</string>
     <string name="model_alt_key">Alt-tast</string>
+    <string name="model_meta_key">Meta-tast</string>
     <string name="model_windows_key">Windows-tast</string>
     <string name="model_load_failed">Kunne ikke laste inn</string>
     <string name="model_save_failed">Kunne ikke lagre</string>
@@ -293,6 +294,7 @@
     <string name="settings_no_keyboard">Ingen tastatur</string>
     <string name="settings_connect_keyboard">Koble til et tastatur for å stille inn snarveier.</string>
     <string name="settings_shortcuts">Snarveier</string>
+    <string name="settings_automatic_mapping">Automatisk tilordning</string>
     <string name="settings_add_mapping">Legg til tilordning</string>
     <string name="settings_edit_mapping">Rediger tilordning</string>
     <string name="settings_delete_mapping">Slett tilordning</string>

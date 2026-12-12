@@ -209,6 +209,7 @@
     <string name="model_command_key">Klavišas „Command”</string>
     <string name="model_ctrl_key">Klavišas „Ctrl”</string>
     <string name="model_alt_key">Klavišas „Alt”</string>
+    <string name="model_meta_key">Klavišas „Meta”</string>
     <string name="model_windows_key">Klavišas „Windows”</string>
     <string name="model_load_failed">Nepavyko įkelti</string>
     <string name="model_save_failed">Nepavyko įrašyti</string>
@@ -242,7 +243,7 @@
     <string name="session_receiving">Gaunama „%1$s”</string>
     <string name="session_hdr_turned_off">HDR išjungtas</string>
     <string name="session_microphone_unavailable">Mikrofonas nepasiekiamas</string>
-    <string name="session_microphone_access_off">Šios programos prieiga išjungta programoje „Nustatymai”.</string>
+    <string name="session_microphone_access_off">Šios programos prieiga išjungta programoje „Nustatymai“.</string>
     <string name="session_sound_unavailable">Garsas nepasiekiamas</string>
     <string name="session_typing_failed">Nepavyko įvesti</string>
     <string name="session_characters_skipped">„%1$s” negali gauti jaustukų ir kai kurių kitų simbolių, todėl jie buvo praleisti.</string>
@@ -293,6 +294,7 @@
     <string name="settings_no_keyboard">Nėra klaviatūros</string>
     <string name="settings_connect_keyboard">Prijunkite klaviatūrą, kad galėtumėte nustatyti sparčiuosius klavišus.</string>
     <string name="settings_shortcuts">Spartieji klavišai</string>
+    <string name="settings_automatic_mapping">Automatinis priskyrimas</string>
     <string name="settings_add_mapping">Pridėti priskyrimą</string>
     <string name="settings_edit_mapping">Redaguoti priskyrimą</string>
     <string name="settings_delete_mapping">Ištrinti priskyrimą</string>

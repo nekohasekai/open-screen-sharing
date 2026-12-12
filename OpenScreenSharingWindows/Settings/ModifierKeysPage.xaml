@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<local:SettingsPage
+    x:Class="Io.Nekohasekai.ScreenSharing.Settings.ModifierKeysPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Io.Nekohasekai.ScreenSharing.Settings">
+
+    <ScrollViewer>
+        <StackPanel Style="{StaticResource SettingsPageContentStyle}">
+            <local:SettingsGroup ItemsSource="{x:Bind Rows}">
+                <local:SettingsGroup.ItemTemplate>
+                    <DataTemplate x:DataType="local:ModifierKeyRow">
+                        <local:SettingsCard Header="{x:Bind Title}">
+                            <ComboBox Style="{StaticResource SettingsComboBoxStyle}"
+                                      AutomationProperties.Name="{x:Bind Title}"
+                                      ItemsSource="{x:Bind Options}"
+                                      SelectedIndex="{x:Bind SelectedIndex, Mode=TwoWay}" />
+                        </local:SettingsCard>
+                    </DataTemplate>
+                </local:SettingsGroup.ItemTemplate>
+            </local:SettingsGroup>
+        </StackPanel>
+    </ScrollViewer>
+</local:SettingsPage>

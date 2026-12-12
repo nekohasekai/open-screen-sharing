@@ -157,7 +157,7 @@
     <string name="model_control">கட்டுப்பாடு</string>
     <string name="model_debug">பிழைத்திருத்தம்</string>
     <string name="model_new_connection">புதிய இணைப்பு</string>
-    <string name="model_sync_clipboard">கிளிப்போர்டு ஒத்திசைவு</string>
+    <string name="model_sync_clipboard">கிளிப்போர்டை ஒத்திசை</string>
     <string name="model_receive_clipboard">கிளிப்போர்டைப் பெறு</string>
     <string name="model_send_clipboard">கிளிப்போர்டை அனுப்பு</string>
     <string name="model_zoom_mode">ஜூம் பயன்முறை</string>
@@ -209,6 +209,7 @@
     <string name="model_command_key">Command கீ</string>
     <string name="model_ctrl_key">Ctrl கீ</string>
     <string name="model_alt_key">Alt கீ</string>
+    <string name="model_meta_key">Meta கீ</string>
     <string name="model_windows_key">Windows கீ</string>
     <string name="model_load_failed">ஏற்றுவது தோல்வியடைந்தது</string>
     <string name="model_save_failed">சேமிப்பது தோல்வியடைந்தது</string>
@@ -293,6 +294,7 @@
     <string name="settings_no_keyboard">கீபோர்டு இல்லை</string>
     <string name="settings_connect_keyboard">ஷார்ட்கட்களை அமைக்க கீபோர்டை இணைக்கவும்.</string>
     <string name="settings_shortcuts">ஷார்ட்கட்கள்</string>
+    <string name="settings_automatic_mapping">தானியங்கு மேப்பிங்</string>
     <string name="settings_add_mapping">மேப்பிங்கைச் சேர்</string>
     <string name="settings_edit_mapping">மேப்பிங்கைத் திருத்து</string>
     <string name="settings_delete_mapping">மேப்பிங்கை நீக்கு</string>

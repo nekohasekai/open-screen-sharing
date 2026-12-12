@@ -161,7 +161,7 @@ nonisolated enum Keysym {
     #endif
 }
 
-nonisolated enum ModifierKey: CaseIterable, Hashable, Sendable {
+nonisolated enum ModifierKey: String, Codable, CaseIterable, Sendable {
     case control
     case option
     case shift

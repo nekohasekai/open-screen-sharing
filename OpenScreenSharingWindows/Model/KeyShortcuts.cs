@@ -10,6 +10,8 @@ public sealed class KeyShortcuts : INotifyPropertyChanged
     private const string ShortcutsKey = "keyboardShortcuts";
     private const string AppleMappingsKey = "keyboardMappings";
     private const string PcMappingsKey = "pcKeyboardMappings";
+    private const string AutomaticMappingKey = "appleAutomaticMapping";
+    private const string ModifierMappingsKey = "appleModifierMappings";
     private const string PointerReleaseKey = "windowsPointerReleaseModifiers";
 
     public static EventModifiers DefaultPointerRelease { get; } = EventModifiers.Control | EventModifiers.Option;
@@ -17,6 +19,8 @@ public sealed class KeyShortcuts : INotifyPropertyChanged
     private readonly PreferenceStore _store;
     private Dictionary<ShortcutAction, KeyShortcut> _assigned;
     private readonly Dictionary<MappingTarget, List<KeyMapping>> _mappings;
+    private bool _automaticMapping;
+    private List<EventModifiers> _modifierMappings;
     private EventModifiers _pointerRelease;
     private bool _isRecording;
 
@@ -26,6 +30,8 @@ public sealed class KeyShortcuts : INotifyPropertyChanged
     {
         _store = store;
         _assigned = _store.Value(ShortcutsKey, ModelJsonContext.Default.DictionaryShortcutActionKeyShortcut) ?? [];
+        _automaticMapping = _store.Value(AutomaticMappingKey, ModelJsonContext.Default.NullableBoolean) ?? true;
+        _modifierMappings = _store.Value(ModifierMappingsKey, ModelJsonContext.Default.ListEventModifiers) ?? [.. EventModifiers.All];
         _mappings = new Dictionary<MappingTarget, List<KeyMapping>>
         {
             [MappingTarget.Apple] = _store.Value(AppleMappingsKey, ModelJsonContext.Default.ListKeyMapping) ?? [],
@@ -51,9 +57,55 @@ public sealed class KeyShortcuts : INotifyPropertyChanged
     public EventModifiers PointerRelease => _pointerRelease;
 
     public bool IsCustomized =>
+        !_automaticMapping ||
+        !_modifierMappings.SequenceEqual(EventModifiers.All) ||
         _pointerRelease != DefaultPointerRelease ||
         _assigned.Count > 0 ||
         _mappings.Values.Any(list => list.Count > 0);
+
+    public bool AutomaticMapping
+    {
+        get => _automaticMapping;
+        set
+        {
+            if (_automaticMapping == value)
+            {
+                return;
+            }
+            _automaticMapping = value;
+            _store.Set(AutomaticMappingKey, value, ModelJsonContext.Default.Boolean);
+            NotifyChanged(nameof(AutomaticMapping));
+            NotifyChanged(nameof(IsCustomized));
+        }
+    }
+
+    public EventModifiers MappedModifier(EventModifiers source) => _modifierMappings[EventModifiers.All.IndexOf(source)];
+
+    public EventModifiers MappedModifiers(EventModifiers held)
+    {
+        var output = EventModifiers.None;
+        for (var i = 0; i < EventModifiers.All.Count; i++)
+        {
+            if (held.Contains(EventModifiers.All[i]))
+            {
+                output |= _modifierMappings[i];
+            }
+        }
+        return output;
+    }
+
+    public void SetModifier(EventModifiers source, EventModifiers output)
+    {
+        var index = EventModifiers.All.IndexOf(source);
+        var other = _modifierMappings.IndexOf(output);
+        if (index == other)
+        {
+            return;
+        }
+        (_modifierMappings[index], _modifierMappings[other]) = (_modifierMappings[other], _modifierMappings[index]);
+        _store.Set(ModifierMappingsKey, _modifierMappings, ModelJsonContext.Default.ListEventModifiers);
+        NotifyChanged(nameof(IsCustomized));
+    }
 
     public KeyShortcut? Shortcut(ShortcutAction action) => _assigned.GetValueOrDefault(action);
 
@@ -167,6 +219,11 @@ public sealed class KeyShortcuts : INotifyPropertyChanged
 
     public void RestoreDefaults()
     {
+        _automaticMapping = true;
+        _store.Remove(AutomaticMappingKey);
+        _modifierMappings = [.. EventModifiers.All];
+        _store.Remove(ModifierMappingsKey);
+        NotifyChanged(nameof(AutomaticMapping));
         _assigned = [];
         _store.Remove(ShortcutsKey);
         foreach (var target in Enum.GetValues<MappingTarget>())

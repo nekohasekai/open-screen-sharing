@@ -24,6 +24,7 @@ namespace Io.Nekohasekai.ScreenSharing.Model;
 [JsonSerializable(typeof(List<KeyMapping>))]
 [JsonSerializable(typeof(EventModifiers))]
 [JsonSerializable(typeof(EventModifiers?))]
+[JsonSerializable(typeof(List<EventModifiers>))]
 [JsonSerializable(typeof(KeyCombo))]
 [JsonSerializable(typeof(MappingTarget))]
 public sealed partial class ModelJsonContext : JsonSerializerContext;

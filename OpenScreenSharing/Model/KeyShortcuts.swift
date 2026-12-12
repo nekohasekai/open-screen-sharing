@@ -488,6 +488,8 @@ final class KeyShortcuts {
     static let shared = KeyShortcuts()
 
     private static let key = "keyboardShortcuts"
+    private static let automaticMappingKey = "pcAutomaticMapping"
+    private static let modifierMappingsKey = "pcModifierMappings"
 
     private static func mappingsKey(_ target: MappingTarget) -> String {
         switch target {
@@ -498,6 +500,16 @@ final class KeyShortcuts {
 
     private var assigned: [String: KeyShortcut]
     private var mappings: [MappingTarget: [KeyMapping]]
+    private var modifierMappings: [ModifierKey: ModifierKey]
+    var automaticMapping: Bool {
+        didSet {
+            if automaticMapping {
+                store.remove(Self.automaticMappingKey)
+            } else {
+                store.set(false, for: Self.automaticMappingKey)
+            }
+        }
+    }
     var isRecording = false
 
     #if os(macOS)
@@ -511,6 +523,8 @@ final class KeyShortcuts {
 
     init() {
         assigned = store.value([String: KeyShortcut].self, for: Self.key) ?? [:]
+        automaticMapping = store.value(Bool.self, for: Self.automaticMappingKey) ?? true
+        modifierMappings = store.value([ModifierKey: ModifierKey].self, for: Self.modifierMappingsKey) ?? [:]
         mappings = Dictionary(uniqueKeysWithValues: MappingTarget.allCases.map { [store] target in
             (target, store.value([KeyMapping].self, for: Self.mappingsKey(target)) ?? [])
         })
@@ -523,7 +537,21 @@ final class KeyShortcuts {
         #if os(macOS)
         if pointerRelease != Self.defaultPointerRelease { return true }
         #endif
-        return !assigned.isEmpty || mappings.values.contains { !$0.isEmpty }
+        return !automaticMapping || !modifierMappings.isEmpty || !assigned.isEmpty || mappings.values.contains { !$0.isEmpty }
+    }
+
+    subscript(modifier source: ModifierKey) -> ModifierKey {
+        get { modifierMappings[source] ?? source }
+        set {
+            let previous = self[modifier: source]
+            guard previous != newValue,
+                  let other = ModifierKey.allCases.first(where: { self[modifier: $0] == newValue }) else { return }
+            var updated = modifierMappings
+            updated[source] = newValue
+            updated[other] = previous
+            modifierMappings = updated.filter { $0.key != $0.value }
+            store.set(modifierMappings, for: Self.modifierMappingsKey)
+        }
     }
 
     func shortcut(for action: ShortcutAction) -> KeyShortcut? {
@@ -573,6 +601,9 @@ final class KeyShortcuts {
     }
 
     func restoreDefaults() {
+        automaticMapping = true
+        modifierMappings = [:]
+        store.remove(Self.modifierMappingsKey)
         assigned = [:]
         store.remove(Self.key)
         for target in MappingTarget.allCases {

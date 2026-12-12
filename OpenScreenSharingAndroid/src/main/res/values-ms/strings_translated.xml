@@ -209,6 +209,7 @@
     <string name="model_command_key">Kekunci Command</string>
     <string name="model_ctrl_key">Kekunci Ctrl</string>
     <string name="model_alt_key">Kekunci Alt</string>
+    <string name="model_meta_key">Kekunci Meta</string>
     <string name="model_windows_key">Kekunci Windows</string>
     <string name="model_load_failed">Gagal Memuatkan</string>
     <string name="model_save_failed">Gagal Menyimpan</string>
@@ -293,6 +294,7 @@
     <string name="settings_no_keyboard">Tiada Papan Kekunci</string>
     <string name="settings_connect_keyboard">Sambungkan papan kekunci untuk menetapkan pintasan.</string>
     <string name="settings_shortcuts">Pintasan</string>
+    <string name="settings_automatic_mapping">Pemetaan Automatik</string>
     <string name="settings_add_mapping">Tambah Pemetaan</string>
     <string name="settings_edit_mapping">Edit Pemetaan</string>
     <string name="settings_delete_mapping">Padam Pemetaan</string>

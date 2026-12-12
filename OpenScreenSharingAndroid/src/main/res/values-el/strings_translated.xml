@@ -112,7 +112,7 @@
     <string name="home_connection">Σύνδεση</string>
     <string name="home_disable_udp">Απενεργοποίηση UDP</string>
     <string name="home_keep_alive">Διατήρηση ενεργού</string>
-    <string name="home_control">Control</string>
+    <string name="home_control">Έλεγχος</string>
     <string name="home_reverse_scroll_direction">Αντιστροφή κατεύθυνσης κύλισης</string>
     <string name="home_save_failed">Η αποθήκευση απέτυχε</string>
     <string name="home_port">Θύρα</string>
@@ -154,7 +154,7 @@
     <string name="model_edit_menu">Επεξεργασία</string>
     <string name="model_view">Προβολή</string>
     <string name="model_sound">Ήχος</string>
-    <string name="model_control">Control</string>
+    <string name="model_control">Έλεγχος</string>
     <string name="model_debug">Αποσφαλμάτωση</string>
     <string name="model_new_connection">Νέα σύνδεση</string>
     <string name="model_sync_clipboard">Συγχρονισμός Πρόχειρου</string>
@@ -209,6 +209,7 @@
     <string name="model_command_key">Πλήκτρο Command</string>
     <string name="model_ctrl_key">Πλήκτρο Ctrl</string>
     <string name="model_alt_key">Πλήκτρο Alt</string>
+    <string name="model_meta_key">Πλήκτρο Meta</string>
     <string name="model_windows_key">Πλήκτρο Windows</string>
     <string name="model_load_failed">Η φόρτωση απέτυχε</string>
     <string name="model_save_failed">Η αποθήκευση απέτυχε</string>
@@ -232,7 +233,7 @@
     <string name="screen_tips">Συμβουλές</string>
     <string name="screen_show_tips">Εμφάνιση συμβουλών</string>
     <string name="session_save_failed">Η αποθήκευση απέτυχε</string>
-    <string name="session_clipboard_sync_failed">Ο συγχρονισμός Πρόχειρου απέτυχε</string>
+    <string name="session_clipboard_sync_failed">Ο συγχρονισμός του Πρόχειρου απέτυχε</string>
     <string name="session_item">Στοιχείο</string>
     <string name="session_file_transfer_failed">Η μεταφορά αρχείων απέτυχε</string>
     <string name="session_transfer_interrupted">Η σύνδεση διακόπηκε πριν ολοκληρωθεί το «%1$s».</string>
@@ -251,7 +252,7 @@
     <string name="settings_picture">Εικόνα</string>
     <string name="settings_keyboard">Πληκτρολόγιο</string>
     <string name="settings_quick_input">Γρήγορη εισαγωγή</string>
-    <string name="settings_control">Control</string>
+    <string name="settings_control">Έλεγχος</string>
     <string name="settings_crash_report">Αναφορά κατάρρευσης</string>
     <string name="settings_no_crash_reports">Δεν υπάρχουν αναφορές κατάρρευσης</string>
     <string name="settings_report_files">Αρχεία</string>
@@ -293,6 +294,7 @@
     <string name="settings_no_keyboard">Δεν υπάρχει πληκτρολόγιο</string>
     <string name="settings_connect_keyboard">Συνδέστε ένα πληκτρολόγιο για να ορίσετε συντομεύσεις.</string>
     <string name="settings_shortcuts">Συντομεύσεις</string>
+    <string name="settings_automatic_mapping">Αυτόματη αντιστοίχιση</string>
     <string name="settings_add_mapping">Προσθήκη αντιστοίχισης</string>
     <string name="settings_edit_mapping">Επεξεργασία αντιστοίχισης</string>
     <string name="settings_delete_mapping">Διαγραφή αντιστοίχισης</string>

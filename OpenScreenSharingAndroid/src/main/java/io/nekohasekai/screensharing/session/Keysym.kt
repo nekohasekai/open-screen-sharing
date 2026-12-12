@@ -4,6 +4,7 @@ import android.view.KeyCharacterMap
 import android.view.KeyEvent
 import androidx.annotation.StringRes
 import io.nekohasekai.screensharing.R
+import kotlinx.serialization.Serializable
 
 object Keysym {
     const val backSpace = 0xff08
@@ -68,22 +69,23 @@ object Keysym {
 
     fun special(event: KeyEvent): Int? = specialKeyCodes[event.namedKeyCode]
 
-    fun of(event: KeyEvent, capsLockEngaged: Boolean): Int? {
+    fun of(event: KeyEvent, metaState: Int, capsLockEngaged: Boolean): Int? {
         special(event)?.let { return it }
         val base = event.typedText(0)
+        val shift = metaState and KeyEvent.META_SHIFT_ON != 0
         var text: String
-        if (event.isCtrlPressed || event.isMetaPressed) {
-            text = if (event.isShiftPressed) {
-                val typed = event.typedText(event.metaState and (KeyEvent.META_CTRL_MASK or KeyEvent.META_META_MASK).inv())
+        if (metaState and (KeyEvent.META_CTRL_ON or KeyEvent.META_META_ON) != 0) {
+            text = if (shift) {
+                val typed = event.typedText(metaState and (KeyEvent.META_CTRL_MASK or KeyEvent.META_META_MASK).inv())
                 if (isPrintable(typed)) typed.uppercase() else base.uppercase()
             } else {
                 base.lowercase()
             }
         } else {
-            val typed = event.typedText(event.metaState)
+            val typed = event.typedText(metaState)
             text = if (isPrintable(typed)) typed else base
             if (text.codePointCount(0, text.length) == 1 && Character.isLetter(text.codePointAt(0))) {
-                val cased = if (event.isShiftPressed != capsLockEngaged) text.uppercase() else text.lowercase()
+                val cased = if (shift != capsLockEngaged) text.uppercase() else text.lowercase()
                 if (cased.codePointCount(0, cased.length) == 1) text = cased
             }
         }
@@ -165,11 +167,12 @@ internal fun KeyEvent.typedText(metaState: Int): String {
     return String(Character.toChars(character))
 }
 
-enum class ModifierKey {
-    Control,
-    Option,
-    Shift,
-    Command,
+@Serializable
+enum class ModifierKey(val meta: Int, val metaLeft: Int, val metaRight: Int) {
+    Control(KeyEvent.META_CTRL_ON, KeyEvent.META_CTRL_LEFT_ON, KeyEvent.META_CTRL_RIGHT_ON),
+    Option(KeyEvent.META_ALT_ON, KeyEvent.META_ALT_LEFT_ON, KeyEvent.META_ALT_RIGHT_ON),
+    Shift(KeyEvent.META_SHIFT_ON, KeyEvent.META_SHIFT_LEFT_ON, KeyEvent.META_SHIFT_RIGHT_ON),
+    Command(KeyEvent.META_META_ON, KeyEvent.META_META_LEFT_ON, KeyEvent.META_META_RIGHT_ON),
     ;
 
     data class PcLabel(val text: String, @param:StringRes val title: Int)
@@ -199,6 +202,13 @@ enum class ModifierKey {
             Command -> R.string.model_command_key
         }
 
+    @get:StringRes
+    val localTitle: Int
+        get() = if (this == Command) R.string.model_meta_key else pcTitle
+
+    @get:StringRes
+    val pcTitle: Int get() = pcLabel?.title ?: title
+
     val pcLabel: PcLabel?
         get() = when (this) {
             Control -> PcLabel("ctrl", R.string.model_ctrl_key)
@@ -218,12 +228,7 @@ enum class ModifierKey {
             else -> null
         }
 
-        fun held(metaState: Int): Set<ModifierKey> = buildSet {
-            if (metaState and KeyEvent.META_CTRL_ON != 0) add(Control)
-            if (metaState and KeyEvent.META_ALT_ON != 0) add(Option)
-            if (metaState and KeyEvent.META_SHIFT_ON != 0) add(Shift)
-            if (metaState and KeyEvent.META_META_ON != 0) add(Command)
-        }
+        fun held(metaState: Int): Set<ModifierKey> = entries.filterTo(mutableSetOf()) { metaState and it.meta != 0 }
     }
 }
 

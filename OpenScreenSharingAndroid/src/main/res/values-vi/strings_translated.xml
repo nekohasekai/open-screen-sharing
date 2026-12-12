@@ -209,6 +209,7 @@
     <string name="model_command_key">Phím Command</string>
     <string name="model_ctrl_key">Phím Ctrl</string>
     <string name="model_alt_key">Phím Alt</string>
+    <string name="model_meta_key">Phím Meta</string>
     <string name="model_windows_key">Phím Windows</string>
     <string name="model_load_failed">Tải không thành công</string>
     <string name="model_save_failed">Lưu không thành công</string>
@@ -293,6 +294,7 @@
     <string name="settings_no_keyboard">Không có bàn phím</string>
     <string name="settings_connect_keyboard">Kết nối bàn phím để thiết lập phím tắt.</string>
     <string name="settings_shortcuts">Phím tắt</string>
+    <string name="settings_automatic_mapping">Ánh xạ tự động</string>
     <string name="settings_add_mapping">Thêm ánh xạ</string>
     <string name="settings_edit_mapping">Sửa ánh xạ</string>
     <string name="settings_delete_mapping">Xóa ánh xạ</string>

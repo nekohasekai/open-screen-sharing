@@ -209,6 +209,7 @@
     <string name="model_command_key">Command пернесі</string>
     <string name="model_ctrl_key">Ctrl пернесі</string>
     <string name="model_alt_key">Alt пернесі</string>
+    <string name="model_meta_key">Meta пернесі</string>
     <string name="model_windows_key">Windows пернесі</string>
     <string name="model_load_failed">Жүктеу сәтсіз аяқталды</string>
     <string name="model_save_failed">Сақтау сәтсіз аяқталды</string>
@@ -293,6 +294,7 @@
     <string name="settings_no_keyboard">Пернетақта жоқ</string>
     <string name="settings_connect_keyboard">Тіркесімдерді орнату үшін пернетақта жалғаңыз.</string>
     <string name="settings_shortcuts">Тіркесімдер</string>
+    <string name="settings_automatic_mapping">Автоматты сәйкестендіру</string>
     <string name="settings_add_mapping">Сәйкестендіру қосу</string>
     <string name="settings_edit_mapping">Сәйкестендіруді өңдеу</string>
     <string name="settings_delete_mapping">Сәйкестендіруді жою</string>

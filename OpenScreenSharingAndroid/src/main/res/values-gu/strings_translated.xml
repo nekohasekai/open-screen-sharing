@@ -157,7 +157,7 @@
     <string name="model_control">કંટ્રોલ</string>
     <string name="model_debug">ડીબગ</string>
     <string name="model_new_connection">નવું કનેક્શન</string>
-    <string name="model_sync_clipboard">ક્લિપબોર્ડ સિંક</string>
+    <string name="model_sync_clipboard">ક્લિપબોર્ડ સિંક કરો</string>
     <string name="model_receive_clipboard">ક્લિપબોર્ડ મેળવો</string>
     <string name="model_send_clipboard">ક્લિપબોર્ડ મોકલો</string>
     <string name="model_zoom_mode">ઝૂમ મોડ</string>
@@ -209,6 +209,7 @@
     <string name="model_command_key">કમાંડ કી</string>
     <string name="model_ctrl_key">Ctrl કી</string>
     <string name="model_alt_key">Alt કી</string>
+    <string name="model_meta_key">Meta કી</string>
     <string name="model_windows_key">Windows કી</string>
     <string name="model_load_failed">લોડ કરવાનું નિષ્ફળ રહ્યું</string>
     <string name="model_save_failed">સેવ કરવાનું નિષ્ફળ રહ્યું</string>
@@ -293,6 +294,7 @@
     <string name="settings_no_keyboard">કોઈ કીબોર્ડ નથી</string>
     <string name="settings_connect_keyboard">શૉર્ટકટ સેટ કરવા માટે કીબોર્ડ કનેક્ટ કરો.</string>
     <string name="settings_shortcuts">શૉર્ટકટ</string>
+    <string name="settings_automatic_mapping">ઑટોમૅટિક મેપિંગ</string>
     <string name="settings_add_mapping">મેપિંગ ઉમેરો</string>
     <string name="settings_edit_mapping">મેપિંગમાં ફેરફાર કરો</string>
     <string name="settings_delete_mapping">મેપિંગ ડિલીટ કરો</string>

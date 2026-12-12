@@ -13,7 +13,7 @@
     <string name="disconnect">Desconnecta</string>
     <string name="settings">Configuració</string>
     <string name="add">Afegeix</string>
-    <string name="open_settings">Obre la configuració</string>
+    <string name="open_settings">Obre Configuració</string>
     <string name="not_connected">No connectat.</string>
     <string name="item_error">“%1$s”: %2$s</string>
     <string name="bridge_main_display">Pantalla principal</string>
@@ -209,6 +209,7 @@
     <string name="model_command_key">Tecla Ordre</string>
     <string name="model_ctrl_key">Tecla Ctrl</string>
     <string name="model_alt_key">Tecla Alt</string>
+    <string name="model_meta_key">Tecla Meta</string>
     <string name="model_windows_key">Tecla Windows</string>
     <string name="model_load_failed">Error en carregar</string>
     <string name="model_save_failed">Error en desar</string>
@@ -293,6 +294,7 @@
     <string name="settings_no_keyboard">No hi ha cap teclat</string>
     <string name="settings_connect_keyboard">Connecta un teclat per configurar les dreceres.</string>
     <string name="settings_shortcuts">Dreceres</string>
+    <string name="settings_automatic_mapping">Assignació automàtica</string>
     <string name="settings_add_mapping">Afegeix una assignació</string>
     <string name="settings_edit_mapping">Edició de l’assignació</string>
     <string name="settings_delete_mapping">Elimina l’assignació</string>
