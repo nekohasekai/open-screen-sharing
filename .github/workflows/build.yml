@@ -610,7 +610,7 @@ jobs:
       - name: Package PDB
         run: |-
           TFM=$(dotnet msbuild OpenScreenSharingWindows/OpenScreenSharingWindows.csproj -getProperty:TargetFramework | tr -d '\r')
-          "${SYSTEMROOT:-$SystemRoot}/System32/tar.exe" -a -cf "build/OpenScreenSharing-Windows-${{ matrix.arch }}.pdb.zip" \
+          "${SYSTEMROOT:-$SystemRoot}/System32/tar.exe" -a -cf "build/OpenScreenSharing-${{ matrix.arch }}.pdb.zip" \
             -C "OpenScreenSharingWindows/bin/Release/$TFM/win-${{ matrix.arch }}/native" OpenScreenSharing.pdb
       - name: Write metadata
         if: matrix.arch == 'x64'
@@ -627,7 +627,7 @@ jobs:
           path: |-
             build/OpenScreenSharing-${{ matrix.arch }}-setup.exe
             build/OpenScreenSharing-${{ matrix.arch }}-portable.zip
-            build/OpenScreenSharing-Windows-${{ matrix.arch }}.pdb.zip
+            build/OpenScreenSharing-${{ matrix.arch }}.pdb.zip
           if-no-files-found: error
       - name: Upload metadata
         if: matrix.arch == 'x64'
@@ -677,7 +677,7 @@ jobs:
             UNCHANGED+=(-p 'OpenScreenSharing-*.apk')
           fi
           if [ "$WINDOWS_CHANGED" = false ]; then
-            UNCHANGED+=(-p 'OpenScreenSharing-*-setup.exe' -p 'OpenScreenSharing-*-portable.zip' -p 'OpenScreenSharing-Windows-*.pdb.zip')
+            UNCHANGED+=(-p 'OpenScreenSharing-*-setup.exe' -p 'OpenScreenSharing-*-portable.zip' -p 'OpenScreenSharing-*.pdb.zip')
           fi
           if [ ${#UNCHANGED[@]} -gt 0 ]; then
             gh release download nightly -D dist "${UNCHANGED[@]}"
