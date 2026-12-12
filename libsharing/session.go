@@ -1008,6 +1008,10 @@ func (e *sessionEvents) ChooseSession(request rfb.SessionRequest) (rfb.SessionCh
 	}
 	answer := make(chan int32, 1)
 	s.access.Lock()
+	if s.disconnecting {
+		s.access.Unlock()
+		return rfb.SessionCancel, rfb.ErrSessionCancelled
+	}
 	s.nextPrompt++
 	prompt.PromptID = s.nextPrompt
 	s.prompts[prompt.PromptID] = answer

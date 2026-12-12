@@ -472,17 +472,18 @@ func (s *Stream) receiveVideo(video *leg) {
 
 func (s *Stream) applyVideoAnswer(assembler *videoAssembler, applied **Answer, unitsAtAnswer *uint64) (missedVideo bool) {
 	s.access.Lock()
-	defer s.access.Unlock()
-	if s.answer == nil || s.answer == *applied {
+	answer, packets := s.answer, s.stats.VideoPackets
+	s.access.Unlock()
+	if answer == nil || answer == *applied {
 		return false
 	}
-	*applied = s.answer
+	*applied = answer
 	*unitsAtAnswer = 0
 	if assembler == nil {
-		return s.stats.VideoPackets > 0
+		return packets > 0
 	}
-	if s.answer.SSRC != 0 {
-		assembler.expectAnswer(s.answer)
+	if answer.SSRC != 0 {
+		assembler.expectAnswer(answer)
 	}
 	*unitsAtAnswer = assembler.units
 	return false
