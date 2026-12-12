@@ -42,12 +42,12 @@ type gfxCacheImport struct {
 	entries []*gfxCacheEntry
 }
 
-func readGFXCache(path string) (cache *gfxCacheImport, err error) {
+func readGFXCache(path string) (_ *gfxCacheImport, err error) {
 	file, err := os.Open(path)
 	if err != nil {
 		return nil, err
 	}
-	cache = &gfxCacheImport{file: file}
+	cache := &gfxCacheImport{file: file}
 	defer func() {
 		if err != nil {
 			cache.close()
