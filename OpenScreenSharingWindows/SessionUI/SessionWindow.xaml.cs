@@ -88,6 +88,7 @@ public sealed partial class SessionWindow : Window, ISessionToolbarActions
             canCaptureInput: () => !Dialogs.IsOpen && !KeyShortcuts.Shared.IsRecording,
             isWindowMaximized: IsMaximized);
         Screen.RequestWindowAspectResize += OnRequestWindowAspectResize;
+        Screen.AddHandler(UIElement.PointerPressedEvent, new PointerEventHandler((_, _) => FullScreenToolbar.Dismiss()), handledEventsToo: true);
         StatusOverlay.Attach(controller);
         DebugOverlay.Attach(controller);
         CommandBar.Attach(controller, this);
@@ -513,10 +514,23 @@ public sealed partial class SessionWindow : Window, ISessionToolbarActions
                 break;
             case nameof(SessionController.Mode):
             case nameof(SessionController.Capabilities):
-            case nameof(SessionController.IsPointerLockOn):
             case nameof(SessionController.IsZoomModeOn):
                 UpdatePointerLockPolicy();
                 UpdateKeyboardCapture();
+                break;
+            case nameof(SessionController.IsPointerLocked):
+                FullScreenToolbar.IsHitTestVisible = !Controller.IsPointerLocked;
+                if (Controller.IsPointerLocked)
+                {
+                    FullScreenToolbar.HandlePointerExited();
+                }
+                break;
+            case nameof(SessionController.IsPointerLockOn):
+                if (Controller.IsPointerLockOn)
+                {
+                    FullScreenToolbar.Dismiss();
+                }
+                UpdatePointerLockPolicy();
                 break;
             case nameof(SessionController.IsShowingResolution):
                 UpdatePointerLockPolicy();

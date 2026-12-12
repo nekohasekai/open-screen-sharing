@@ -55,7 +55,7 @@
                        ItemTemplate="{StaticResource ItemTemplateSelector}"
                        Visibility="Collapsed">
             <ItemsRepeater.Layout>
-                <StackLayout x:Name="ItemsLayout" Orientation="Horizontal" Spacing="2" />
+                <StackLayout Orientation="Horizontal" Spacing="2" />
             </ItemsRepeater.Layout>
         </ItemsRepeater>
 

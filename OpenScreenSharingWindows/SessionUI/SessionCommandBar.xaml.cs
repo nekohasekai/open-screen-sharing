@@ -5,7 +5,6 @@ using Io.Nekohasekai.ScreenSharing.Session;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
-using Microsoft.UI.Xaml.Shapes;
 using Windows.Foundation;
 
 namespace Io.Nekohasekai.ScreenSharing.SessionUI;
@@ -42,7 +41,6 @@ public sealed partial class SessionCommandBar : UserControl
     private SessionController? _controller;
     private ToolbarLayout? _layout;
     private bool _isFloating;
-    private Orientation _orientation = Orientation.Horizontal;
     private FlyoutPlacementMode? _flyoutPlacement;
 
     public SessionCommandBar()
@@ -76,48 +74,25 @@ public sealed partial class SessionCommandBar : UserControl
         }
     }
 
-    public Orientation Orientation
-    {
-        get => _orientation;
-        set
-        {
-            if (_orientation == value)
-            {
-                return;
-            }
-            _orientation = value;
-            Strip.Orientation = value;
-            Strip.HorizontalAlignment = value == Orientation.Horizontal ? HorizontalAlignment.Right : HorizontalAlignment.Center;
-            ItemsLayout.Orientation = value;
-            OrientDivider(MoreDivider, value);
-            ApplyItemStyle();
-        }
-    }
-
-    public static void OrientDivider(Rectangle divider, Orientation orientation)
-    {
-        var vertical = orientation == Orientation.Vertical;
-        divider.Width = vertical ? 14 : 1;
-        divider.Height = vertical ? 1 : 14;
-        divider.Margin = vertical ? new Thickness(0, 2, 0, 2) : new Thickness(2, 0, 2, 0);
-    }
-
     private void UpdateStripVisibility()
     {
         ItemsList.Visibility = Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         MoreDivider.Visibility = _isFloating && Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private Size ItemSize =>
-        !_isFloating ? new Size(40, 32)
-        : _orientation == Orientation.Horizontal ? new Size(ToolbarLayout.FloatingItemLength, ToolbarLayout.FloatingItemThickness)
-        : new Size(ToolbarLayout.FloatingItemThickness, ToolbarLayout.FloatingItemLength);
+    private Size ItemSize => _isFloating
+        ? new Size(ToolbarLayout.FloatingItemLength, ToolbarLayout.FloatingItemThickness)
+        : new Size(40, 32);
 
     public FlyoutPlacementMode? FlyoutPlacement
     {
         get => _flyoutPlacement;
         set
         {
+            if (_flyoutPlacement == value)
+            {
+                return;
+            }
             _flyoutPlacement = value;
             if (value is not { } placement)
             {
@@ -178,6 +153,7 @@ public sealed partial class SessionCommandBar : UserControl
 
     private void ApplyItemStyle()
     {
+        Strip.HorizontalAlignment = _isFloating ? HorizontalAlignment.Center : HorizontalAlignment.Right;
         var size = ItemSize;
         MoreButton.Width = size.Width;
         MoreButton.Height = size.Height;

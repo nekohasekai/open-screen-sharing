@@ -50,25 +50,6 @@ struct SessionView: View {
     @State private var showsPointerLockHint = false
     @State private var toolbarArea = CGSize.zero
 
-    private var toolbarSlots: Int? {
-        if let dock {
-            return ToolbarLayout.capsuleSlots(
-                width: dock.length,
-                itemWidth: toolbarItemWidth,
-                exitsFullScreen: controller.isFullScreen
-            )
-        }
-        if controller.isFullScreen {
-            return FullScreenToolbarPlacement(
-                size: toolbarArea,
-                anchor: settings.floatingToolbarAnchor,
-                itemWidth: toolbarItemWidth,
-                obstructions: controller.screenObstructions
-            ).slots
-        }
-        return nil
-    }
-
     private var locksPointer: Bool {
         controller.isPointerLockOn && pointerLockAvailable && !pointerLockPaused
     }
@@ -230,8 +211,16 @@ struct SessionView: View {
     }
     #else
     var body: some View {
-        let dock = dock
-        let plan = ToolbarLayout.layout(for: controller).plan(for: controller, slots: toolbarSlots)
+        let dock = controller.isFullScreen ? nil : self.dock
+        let dockSlots = dock.map { ToolbarLayout.capsuleSlots(width: $0.length, itemWidth: toolbarItemWidth) }
+        let plan = ToolbarLayout.layout(for: controller).plan(for: controller, slots: dockSlots)
+        let placement = controller.isFullScreen
+            ? MacSessionPanelPlacement(
+                size: toolbarArea,
+                anchor: settings.floatingToolbarAnchor,
+                commandCount: plan.inBar.count,
+                obstructions: controller.screenObstructions
+            ) : nil
         screen
             .background(Color.black)
             .overlay(alignment: .topTrailing) {
@@ -242,19 +231,13 @@ struct SessionView: View {
                 }
             }
             .overlay {
-                FloatingToolbar(
-                    controller: controller,
-                    plan: plan,
-                    dock: dock,
-                    closes: controller.isFullScreen,
-                    onExitFullScreen: controller.isFullScreen ? { controller.screen?.exitFullScreen() } : nil,
-                    onClose: controller.close
-                )
-            }
-            .background {
-                Color.clear
-                    .onGeometryChangeCompat(for: CGSize.self) { $0.size } action: { toolbarArea = $0 }
-                    .ignoresSafeArea(controller.isFullScreen ? .container : [])
+                if let placement {
+                    MacSessionPanel(controller: controller, commands: plan.inBar, placement: placement, size: toolbarArea)
+                        .onGeometryChangeCompat(for: CGSize.self) { $0.size } action: { toolbarArea = $0 }
+                        .ignoresSafeArea()
+                } else if let dock {
+                    FloatingToolbar(controller: controller, plan: plan, dock: dock, closes: false, onClose: controller.close)
+                }
             }
             .onChangeCompat(of: dock != nil, initial: true) { docked in
                 controller.isToolbarDocked = docked
@@ -280,7 +263,7 @@ struct SessionView: View {
                 }
             }
             .sheet(isPresented: $controller.isCustomizingToolbar) {
-                CustomizeToolbarView(controller: controller, slots: toolbarSlots)
+                CustomizeToolbarView(controller: controller, slots: placement?.slots ?? dockSlots)
             }
             .preferredColorScheme(colorScheme)
             .onChange(of: locksPointer, initial: true) { _, locks in

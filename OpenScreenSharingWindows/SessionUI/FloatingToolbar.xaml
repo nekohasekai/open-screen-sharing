@@ -14,16 +14,10 @@
                 <local:SessionBarResources />
             </ResourceDictionary.MergedDictionaries>
 
-            <Style x:Key="FloatingBarButtonStyle" TargetType="Button" BasedOn="{StaticResource SessionBarButtonStyle}">
-                <Setter Property="Width" Value="36" />
-                <Setter Property="Height" Value="30" />
-                <Setter Property="CornerRadius" Value="5" />
-            </Style>
-
-            <Style x:Key="GripperLineStyle" TargetType="Rectangle">
-                <Setter Property="RadiusX" Value="1" />
-                <Setter Property="RadiusY" Value="1" />
-                <Setter Property="Fill" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            <Style x:Key="PanelCaptionButtonStyle" TargetType="Button" BasedOn="{StaticResource SessionBarButtonStyle}">
+                <Setter Property="Width" Value="28" />
+                <Setter Property="Height" Value="26" />
+                <Setter Property="CornerRadius" Value="4" />
             </Style>
         </ResourceDictionary>
     </UserControl.Resources>
@@ -31,7 +25,7 @@
     <Grid x:Name="Root" FlowDirection="LeftToRight">
         <Canvas>
             <Border x:Name="BarHost"
-                    Padding="3,2,3,2"
+                    Padding="6,4,6,6"
                     CornerRadius="8"
                     Background="{ThemeResource AcrylicInAppFillColorDefaultBrush}"
                     BorderBrush="{ThemeResource SurfaceStrokeColorFlyoutBrush}"
@@ -43,63 +37,70 @@
                 <Border.RenderTransform>
                     <TranslateTransform x:Name="BarTranslate" />
                 </Border.RenderTransform>
-                <StackPanel x:Name="BarStack"
-                            Orientation="Horizontal"
-                            Spacing="2"
-                            FlowDirection="{x:Bind app:AppLanguage.FlowDirection}">
-                    <Grid x:Name="Gripper"
-                          Width="24"
-                          Height="30"
-                          Background="Transparent">
-                        <StackPanel x:Name="GripperLines"
-                                    Orientation="Horizontal"
-                                    Spacing="3"
-                                    HorizontalAlignment="Center"
-                                    VerticalAlignment="Center">
-                            <Rectangle x:Name="GripperLine1" Width="2" Height="14" Style="{StaticResource GripperLineStyle}" />
-                            <Rectangle x:Name="GripperLine2" Width="2" Height="14" Style="{StaticResource GripperLineStyle}" />
-                        </StackPanel>
+                <Grid RowSpacing="4" FlowDirection="{x:Bind app:AppLanguage.FlowDirection}">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="26" />
+                        <RowDefinition Height="30" />
+                    </Grid.RowDefinitions>
+                    <Grid ColumnSpacing="2">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Grid x:Name="TitleArea" Background="Transparent" ColumnSpacing="7" Padding="5,0,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <FontIcon x:Name="DeviceIcon"
+                                      FontSize="15"
+                                      Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                      AutomationProperties.AccessibilityView="Raw" />
+                            <TextBlock x:Name="ComputerName"
+                                       Grid.Column="1"
+                                       FontSize="13"
+                                       FontWeight="SemiBold"
+                                       VerticalAlignment="Center"
+                                       TextWrapping="NoWrap"
+                                       TextTrimming="CharacterEllipsis" />
+                        </Grid>
+                        <Button Grid.Column="1"
+                                Style="{StaticResource PanelCaptionButtonStyle}"
+                                Click="OnExitFullScreenClick"
+                                ToolTipService.ToolTip="{x:Bind app:L.Tr('Exit Full Screen')}"
+                                AutomationProperties.Name="{x:Bind app:L.Tr('Exit Full Screen')}">
+                            <FontIcon Glyph="&#xE73F;" FontSize="12" />
+                        </Button>
+                        <Button Grid.Column="2"
+                                Style="{StaticResource PanelCaptionButtonStyle}"
+                                Click="OnCloseClick"
+                                ToolTipService.ToolTip="{x:Bind app:L.Tr('Disconnect')}"
+                                AutomationProperties.Name="{x:Bind app:L.Tr('Disconnect')}">
+                            <Button.Resources>
+                                <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#C42B1C" />
+                                <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#C83C31" />
+                                <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="White" />
+                                <SolidColorBrush x:Key="ButtonForegroundPressed" Color="White" />
+                            </Button.Resources>
+                            <FontIcon Glyph="&#xE711;" FontSize="12" />
+                        </Button>
                     </Grid>
 
-                    <Rectangle x:Name="GripperDivider" Style="{StaticResource SessionBarDividerStyle}" />
-
-                    <local:SessionCommandBar x:Name="Commands"
-                                             IsFloating="True"
-                                             MaximumSlots="8" />
-
-                    <Button x:Name="ExitFullScreenButton"
-                            Style="{StaticResource FloatingBarButtonStyle}"
-                            Click="OnExitFullScreenClick"
-                            ToolTipService.ToolTip="{x:Bind app:L.Tr('Exit Full Screen')}"
-                            AutomationProperties.Name="{x:Bind app:L.Tr('Exit Full Screen')}">
-                        <FontIcon Glyph="&#xE73F;" FontSize="14" />
-                    </Button>
-
-                    <Button x:Name="CloseButton"
-                            Style="{StaticResource FloatingBarButtonStyle}"
-                            Click="OnCloseClick"
-                            ToolTipService.ToolTip="{x:Bind app:L.Tr('Disconnect')}"
-                            AutomationProperties.Name="{x:Bind app:L.Tr('Disconnect')}">
-                        <Button.Resources>
-                            <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#C42B1C" />
-                            <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#C83C31" />
-                            <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="White" />
-                            <SolidColorBrush x:Key="ButtonForegroundPressed" Color="White" />
-                        </Button.Resources>
-                        <FontIcon Glyph="&#xE711;" FontSize="14" />
-                    </Button>
-                </StackPanel>
+                    <local:SessionCommandBar x:Name="Commands" Grid.Row="1" IsFloating="True" MaximumSlots="8" />
+                </Grid>
             </Border>
 
-            <Border x:Name="StashIndicator"
-                    Opacity="0"
-                    IsHitTestVisible="False"
-                    Padding="1"
-                    CornerRadius="3"
-                    Background="#33000000"
-                    PointerPressed="OnStashIndicatorPointerPressed">
-                <Border CornerRadius="2" Background="White" />
-            </Border>
+            <Grid x:Name="Handle" Background="Transparent">
+                <Border x:Name="Indicator"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Padding="1"
+                        CornerRadius="3"
+                        Background="#44000000">
+                    <Border CornerRadius="2" Background="White" />
+                </Border>
+            </Grid>
         </Canvas>
     </Grid>
 </UserControl>

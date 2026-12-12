@@ -425,7 +425,6 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
         panStart = nil
         endScroll(velocity: .zero, cancelled: true)
         systemPointerLocation = nil
-        controller.updateSystemPointerHover(nil)
         controller.pointerLeftScreen()
         updateSymbolicHotKeys()
         setNeedsRender()
@@ -501,10 +500,14 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
     // moveToActiveSpace; a native full screen window keeps its own Space with it (Dock
     // UUID B947911A-CBB0-3AD7-9400-07B8C58CD146, switchToNextSpaceForApplication: from 0x10023a534; AppKit 2775.30.113;
     // macOS 27.3 26C5056a).
+    //
+    // -[NSWindow toggleFullScreen:] (0x18a6b5d4c) only exits while canEnterFullScreenMode (0x18a434570) holds, and
+    // without an explicit NSWindowCollectionBehaviorFullScreenPrimary -[NSWindow _implicitlyAllowsFullScreenPrimary]
+    // (0x18a4348b0) answers NO for a window above NSNormalWindowLevel.
     @objc private func windowFullScreenDidChange() {
         let fullScreen = window?.styleMask.contains(.fullScreen) ?? false
         if fullScreen {
-            window?.collectionBehavior.insert(.moveToActiveSpace)
+            window?.collectionBehavior.formUnion([.moveToActiveSpace, .fullScreenPrimary])
         } else {
             window?.collectionBehavior.remove(.moveToActiveSpace)
         }
@@ -533,7 +536,6 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
             cameraHousing = nil
             isPresentingSheet = false
             controller.screenObstructions = ScreenObstructions()
-            controller.updateSystemPointerHover(nil)
             for barWindow in [fullScreenToolbarWindow, childToolbarWindow] {
                 barWindow?.contentView?.isHidden = false
                 barWindow?.ignoresMouseEvents = false
@@ -904,24 +906,8 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
         refreshCursor()
     }
 
-    private func updateToolbarHover(for locationInWindow: CGPoint?) {
-        guard controller.isFullScreen, !isPointerLocked, let window, let point = locationInWindow,
-            let contentView = window.contentView
-        else {
-            controller.updateSystemPointerHover(nil)
-            return
-        }
-        let contentPoint = contentView.convert(point, from: nil)
-        let topLeft =
-            contentView.isFlipped
-            ? contentPoint
-            : CGPoint(x: contentPoint.x, y: contentView.bounds.height - contentPoint.y)
-        controller.updateSystemPointerHover(contentView.bounds.contains(contentPoint) ? topLeft : nil)
-    }
-
     override func mouseEntered(with event: NSEvent) {
         systemPointerLocation = convert(event.locationInWindow, from: nil)
-        updateToolbarHover(for: event.locationInWindow)
         refreshCursor()
     }
 
@@ -933,9 +919,6 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
             let outside = window.mouseLocationOutsideOfEventStream
             if let contentView = window.contentView, contentView.bounds.contains(contentView.convert(outside, from: nil)) {
                 exitedIntoWindow = true
-                updateToolbarHover(for: outside)
-            } else {
-                updateToolbarHover(for: nil)
             }
             if window.isKeyWindow, let previous = systemPointerLocation, controller.isControlling,
                 clickedButtons.isEmpty, panStart == nil, !controller.isZoomModeOn
@@ -947,8 +930,6 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
                     movedPointer = true
                 }
             }
-        } else {
-            updateToolbarHover(for: nil)
         }
         systemPointerLocation = nil
         if exitedIntoWindow {
@@ -992,7 +973,6 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
         }
         let location = convert(event.locationInWindow, from: nil)
         systemPointerLocation = location
-        updateToolbarHover(for: event.locationInWindow)
         if clickedButtons == [.primary], !bounds.contains(location), let offer = controller.takeRemoteDrag() {
             controller.cancelRemoteDrag()
             clickedButtons = []
@@ -1050,6 +1030,7 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
             controller.release(button)
             return
         }
+        if controller.isToolbarVisible { controller.isToolbarVisible = false }
         controller.stopScrollMomentum()
         window?.makeFirstResponder(self)
         controller.syncModifiers(event.modifierFlags)
@@ -1252,7 +1233,6 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
             CGAssociateMouseAndMouseCursorPosition(0)
             NSCursor.hide()
             systemPointerLocation = nil
-            controller.updateSystemPointerHover(nil)
         } else {
             CGAssociateMouseAndMouseCursorPosition(1)
             let point = viewPoint(for: controller.pointerPosition)

@@ -14,18 +14,13 @@ namespace Io.Nekohasekai.ScreenSharing.SessionUI;
 
 public sealed partial class FloatingToolbar : UserControl
 {
-    private const double DragThreshold = 6;
-    private const double HoverSlack = 16;
-    private const double RevealEdge = 4;
-    private const double RevealTolerance = 8;
-    private const double IndicatorLength = 80;
-    private const double IndicatorThickness = 6;
-    private const double IndicatorInset = 4;
-    private const double StashSeconds = 0.25;
-    private const double SnapSeconds = 0.25;
+    private const double DragThreshold = 4;
+    private const double HoverSlack = 4;
+    private const double StashSeconds = 0.15;
+    private const double SnapSeconds = 0.20;
     private static readonly TimeSpan IdleStashDelay = TimeSpan.FromMilliseconds(2200);
-    private static readonly TimeSpan LeaveStashDelay = TimeSpan.FromMilliseconds(800);
-    private static readonly TimeSpan RevealDelay = TimeSpan.FromMilliseconds(220);
+    private static readonly TimeSpan LeaveStashDelay = TimeSpan.FromMilliseconds(560);
+    private static readonly TimeSpan RevealDelay = TimeSpan.FromMilliseconds(230);
 
     private readonly DispatcherQueueTimer _stashTimer;
     private readonly DispatcherQueueTimer _revealTimer;
@@ -34,16 +29,17 @@ public sealed partial class FloatingToolbar : UserControl
     private bool _isActive;
     private bool _isRenderingHooked;
 
-    private FloatingToolbarEdge _edge;
+    private Rect _handleRect;
     private Size _barSize;
     private Point _barCenter;
 
     private Point? _pointerPosition;
     private bool _arePointerButtonsPressed;
     private bool _isPointerOverBar;
+    private bool _isPinned;
 
     private uint? _pressedPointerId;
-    private ButtonBase? _pressedButton;
+    private UIElement? _pressedSurface;
     private Point _pressPosition;
     private Point _pressCenter;
     private Point? _dragCenter;
@@ -62,11 +58,15 @@ public sealed partial class FloatingToolbar : UserControl
         InitializeComponent();
         Root.SizeChanged += (_, _) => ApplyLayout();
         BarHost.SizeChanged += (_, _) => ApplyLayout();
-        BarHost.AddHandler(PointerPressedEvent, new PointerEventHandler(OnBarPointerPressed), handledEventsToo: true);
-        BarHost.AddHandler(PointerMovedEvent, new PointerEventHandler(OnBarPointerMoved), handledEventsToo: true);
-        BarHost.AddHandler(PointerReleasedEvent, new PointerEventHandler(OnBarPointerReleased), handledEventsToo: true);
-        BarHost.PointerCanceled += OnBarPointerCanceled;
-        BarHost.PointerCaptureLost += OnBarPointerCaptureLost;
+        foreach (var surface in new[] { TitleArea, Handle })
+        {
+            surface.PointerPressed += OnDragPressed;
+            surface.PointerMoved += OnDragMoved;
+            surface.PointerReleased += OnDragReleased;
+            surface.PointerCanceled += OnDragCanceled;
+            surface.PointerCaptureLost += OnDragCanceled;
+        }
+        Commands.Items.CollectionChanged += (_, _) => BarHost.Width = ToolbarLayout.FloatingBarWidth(Commands.Items.Count);
         Commands.FlyoutStateChanged += OnFlyoutStateChanged;
 
         _stashTimer = DispatcherQueue.CreateTimer();
@@ -84,7 +84,7 @@ public sealed partial class FloatingToolbar : UserControl
         _revealTimer.Interval = RevealDelay;
         _revealTimer.Tick += (_, _) =>
         {
-            if (_isActive && _isStashed && _pointerPosition is { } position && IsInRevealZone(position))
+            if (_isActive && _isStashed && !_arePointerButtonsPressed && _pointerPosition is { } position && _handleRect.Contains(position))
             {
                 SetStashed(false);
                 UpdateHover();
@@ -95,12 +95,12 @@ public sealed partial class FloatingToolbar : UserControl
     public event EventHandler? StateChanged;
 
     public bool PausesPointerLock =>
-        _isActive && !_isStashed && (_isPointerOverBar || _dragCenter is not null || Commands.IsFlyoutOpen);
+        _isActive && !_isStashed && (_isPinned || _isPointerOverBar || _dragCenter is not null || Commands.IsFlyoutOpen);
 
     public int Slots => Commands.Slots;
 
     private bool HoldsOpen =>
-        _isPointerOverBar || _dragCenter is not null || _snapFrom is not null || Commands.IsFlyoutOpen;
+        _isPinned || _isPointerOverBar || _pressedSurface is not null || _snapFrom is not null || Commands.IsFlyoutOpen;
 
     private Size RootSize => new(Root.ActualWidth, Root.ActualHeight);
 
@@ -108,6 +108,9 @@ public sealed partial class FloatingToolbar : UserControl
     {
         _controller = controller;
         _actions = actions;
+        ComputerName.Text = controller.Title;
+        ToolTipService.SetToolTip(TitleArea, controller.Title);
+        DeviceIcon.Glyph = new DeviceAppearance(controller.Route.Model ?? "").Glyph;
         Commands.Attach(controller, actions);
         AppSettings.Shared.PropertyChanged += OnSettingsChanged;
     }
@@ -126,12 +129,15 @@ public sealed partial class FloatingToolbar : UserControl
     public void Activate()
     {
         _isActive = true;
-        _isStashed = false;
-        _stashProgress = 0;
+        _isPinned = false;
+        _isStashed = _controller!.IsPointerLockOn;
+        _stashProgress = _isStashed ? 1 : 0;
         _isAnimatingStash = false;
         _pointerPosition = null;
         _isPointerOverBar = false;
-        StashIndicator.IsHitTestVisible = false;
+        BarHost.Width = ToolbarLayout.FloatingBarWidth(Commands.Items.Count);
+        BarHost.IsHitTestVisible = !_isStashed;
+        IsHitTestVisible = !_controller.IsPointerLocked;
         Visibility = Visibility.Visible;
         ApplyLayout();
         ScheduleStash(IdleStashDelay);
@@ -148,12 +154,9 @@ public sealed partial class FloatingToolbar : UserControl
         _stashProgress = 0;
         _isAnimatingStash = false;
         _snapFrom = null;
-        _pressedPointerId = null;
-        _pressedButton = null;
-        _dragCenter = null;
+        EndPress();
         _pointerPosition = null;
         _isPointerOverBar = false;
-        BarHost.ReleasePointerCaptures();
         Visibility = Visibility.Collapsed;
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
@@ -189,7 +192,7 @@ public sealed partial class FloatingToolbar : UserControl
         }
         if (_isStashed)
         {
-            if (_arePointerButtonsPressed || !IsInRevealZone(position))
+            if (_arePointerButtonsPressed || !_handleRect.Contains(position))
             {
                 _revealTimer.Stop();
             }
@@ -205,7 +208,7 @@ public sealed partial class FloatingToolbar : UserControl
             _barCenter.Y - (_barSize.Height / 2.0) - HoverSlack,
             _barSize.Width + (2 * HoverSlack),
             _barSize.Height + (2 * HoverSlack));
-        SetPointerOverBar(_dragCenter is not null || bar.Contains(position));
+        SetPointerOverBar(_dragCenter is not null || _handleRect.Contains(position) || bar.Contains(position));
     }
 
     private void SetPointerOverBar(bool over)
@@ -246,7 +249,12 @@ public sealed partial class FloatingToolbar : UserControl
         _isStashed = stashed;
         _stashTimer.Stop();
         _revealTimer.Stop();
-        StashIndicator.IsHitTestVisible = stashed;
+        BarHost.IsHitTestVisible = !stashed;
+        if (stashed)
+        {
+            _isPinned = false;
+            _isPointerOverBar = false;
+        }
         _stashFrom = _stashProgress;
         _stashStart = MonotonicClock.Now;
         _isAnimatingStash = true;
@@ -254,20 +262,17 @@ public sealed partial class FloatingToolbar : UserControl
         StateChanged?.Invoke(this, EventArgs.Empty);
     }
 
-    private void OnStashIndicatorPointerPressed(object sender, PointerRoutedEventArgs e)
+    public void Dismiss()
     {
-        if (!_isActive)
+        if (_isActive && _pressedSurface is null)
         {
-            return;
+            SetStashed(true);
         }
-        SetStashed(false);
-        ScheduleStash(IdleStashDelay);
-        e.Handled = true;
     }
 
-    private void OnBarPointerPressed(object sender, PointerRoutedEventArgs e)
+    private void OnDragPressed(object sender, PointerRoutedEventArgs e)
     {
-        if (!_isActive || _isStashed || _pressedPointerId is not null)
+        if (!_isActive || _pressedSurface is not null || sender is not UIElement surface)
         {
             return;
         }
@@ -276,27 +281,20 @@ public sealed partial class FloatingToolbar : UserControl
         {
             return;
         }
+        if (!surface.CapturePointer(e.Pointer))
+        {
+            return;
+        }
+        _pressedSurface = surface;
         _pressedPointerId = e.Pointer.PointerId;
         _pressPosition = point.Position;
         _pressCenter = _barCenter;
-        _pressedButton = null;
-        for (var element = e.OriginalSource as DependencyObject;
-             element is not null && !ReferenceEquals(element, BarHost);
-             element = VisualTreeHelper.GetParent(element))
-        {
-            if (element is ButtonBase button)
-            {
-                _pressedButton = button;
-                break;
-            }
-        }
-        if (_pressedButton is null)
-        {
-            BarHost.CapturePointer(e.Pointer);
-        }
+        _stashTimer.Stop();
+        _revealTimer.Stop();
+        e.Handled = true;
     }
 
-    private void OnBarPointerMoved(object sender, PointerRoutedEventArgs e)
+    private void OnDragMoved(object sender, PointerRoutedEventArgs e)
     {
         if (_pressedPointerId != e.Pointer.PointerId)
         {
@@ -306,74 +304,76 @@ public sealed partial class FloatingToolbar : UserControl
         var dx = position.X - _pressPosition.X;
         var dy = position.Y - _pressPosition.Y;
         var started = _dragCenter is null;
-        if (started)
+        if (started && double.Hypot(dx, dy) < DragThreshold)
         {
-            if (double.Hypot(dx, dy) < DragThreshold)
-            {
-                return;
-            }
-            _pressedButton?.ReleasePointerCapture(e.Pointer);
-            _pressedButton = null;
-            BarHost.CapturePointer(e.Pointer);
-            _snapFrom = null;
-            _stashTimer.Stop();
+            return;
         }
-        _dragCenter = FloatingToolbarAnchor.ClampCenter(new Point(_pressCenter.X + dx, _pressCenter.Y + dy), RootSize, _barSize);
-        ApplyLayout();
+        var center = ReferenceEquals(_pressedSurface, Handle)
+            ? position
+            : new Point(_pressCenter.X + dx, _pressCenter.Y + dy);
+        _dragCenter = FloatingToolbarAnchor.ClampCenter(center, RootSize, _barSize);
         if (started)
         {
-            UpdateHover();
+            _snapFrom = null;
+            SetStashed(false);
             StateChanged?.Invoke(this, EventArgs.Empty);
         }
+        ApplyLayout();
         e.Handled = true;
     }
 
-    private void OnBarPointerReleased(object sender, PointerRoutedEventArgs e)
+    private void OnDragReleased(object sender, PointerRoutedEventArgs e)
     {
         if (_pressedPointerId != e.Pointer.PointerId)
         {
             return;
         }
-        if (_dragCenter is not null)
+        var fromHandle = ReferenceEquals(_pressedSurface, Handle);
+        var dropCenter = _dragCenter;
+        var position = e.GetCurrentPoint(Root).Position;
+        EndPress();
+        if (dropCenter is { } center)
         {
-            e.Handled = true;
+            _isPinned = true;
+            _snapFrom = center;
+            _snapStart = MonotonicClock.Now;
+            StartRendering();
+            AppSettings.Shared.FloatingToolbarAnchor = fromHandle
+                ? FloatingToolbarAnchor.SnapHandle(position, RootSize, _barSize)
+                : FloatingToolbarAnchor.Snap(center, RootSize, _barSize);
+            ApplyLayout();
         }
-        EndPress(e.Pointer);
+        else if (fromHandle)
+        {
+            _isPinned = !_isPinned;
+            SetStashed(!_isPinned);
+        }
+        else
+        {
+            ScheduleStash(LeaveStashDelay);
+        }
+        StateChanged?.Invoke(this, EventArgs.Empty);
+        e.Handled = true;
     }
 
-    private void OnBarPointerCanceled(object sender, PointerRoutedEventArgs e)
+    private void OnDragCanceled(object sender, PointerRoutedEventArgs e)
     {
         if (_pressedPointerId == e.Pointer.PointerId)
         {
-            EndPress(e.Pointer);
+            EndPress();
+            ApplyLayout();
+            UpdateHover();
+            ScheduleStash(LeaveStashDelay);
+            StateChanged?.Invoke(this, EventArgs.Empty);
         }
     }
 
-    private void OnBarPointerCaptureLost(object sender, PointerRoutedEventArgs e)
+    private void EndPress()
     {
-        if (_pressedPointerId == e.Pointer.PointerId && ReferenceEquals(e.OriginalSource, BarHost))
-        {
-            EndPress(e.Pointer);
-        }
-    }
-
-    private void EndPress(Pointer pointer)
-    {
-        var dropCenter = _dragCenter;
         _pressedPointerId = null;
-        _pressedButton = null;
         _dragCenter = null;
-        BarHost.ReleasePointerCapture(pointer);
-        if (dropCenter is not { } center)
-        {
-            return;
-        }
-        _snapFrom = center;
-        _snapStart = MonotonicClock.Now;
-        StartRendering();
-        AppSettings.Shared.FloatingToolbarAnchor = FloatingToolbarAnchor.Snap(center, RootSize, _barSize);
-        ApplyLayout();
-        StateChanged?.Invoke(this, EventArgs.Empty);
+        _pressedSurface?.ReleasePointerCaptures();
+        _pressedSurface = null;
     }
 
     private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e)
@@ -410,11 +410,14 @@ public sealed partial class FloatingToolbar : UserControl
             return;
         }
         var anchor = AppSettings.Shared.FloatingToolbarAnchor;
-        if (_dragCenter is null)
+        Commands.SetSlots(ToolbarLayout.FloatingSlots(size.Width));
+        Commands.FlyoutPlacement = anchor.Edge switch
         {
-            _edge = anchor.Edge;
-            ApplyEdge(_edge, size);
-        }
+            FloatingToolbarEdge.Left => FlyoutPlacementMode.Right,
+            FloatingToolbarEdge.Right => FlyoutPlacementMode.Left,
+            FloatingToolbarEdge.Top => FlyoutPlacementMode.Bottom,
+            _ => FlyoutPlacementMode.Top,
+        };
         BarHost.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         _barSize = BarHost.DesiredSize;
         var resting = anchor.Center(size, _barSize);
@@ -437,89 +440,29 @@ public sealed partial class FloatingToolbar : UserControl
         Canvas.SetLeft(BarHost, left);
         Canvas.SetTop(BarHost, top);
 
-        var p = _stashProgress;
-        BarTranslate.X = _edge switch
+        var offset = 10 * _stashProgress;
+        BarHost.Opacity = 1 - _stashProgress;
+        BarTranslate.X = anchor.Edge switch
         {
-            FloatingToolbarEdge.Left => -(left + _barSize.Width) * p,
-            FloatingToolbarEdge.Right => (size.Width - left) * p,
+            FloatingToolbarEdge.Left => -offset,
+            FloatingToolbarEdge.Right => offset,
             _ => 0,
         };
-        BarTranslate.Y = _edge switch
+        BarTranslate.Y = anchor.Edge switch
         {
-            FloatingToolbarEdge.Top => -(top + _barSize.Height) * p,
-            FloatingToolbarEdge.Bottom => (size.Height - top) * p,
+            FloatingToolbarEdge.Top => -offset,
+            FloatingToolbarEdge.Bottom => offset,
             _ => 0,
         };
 
-        var indicator = IndicatorRect(size);
-        Canvas.SetLeft(StashIndicator, indicator.X);
-        Canvas.SetTop(StashIndicator, indicator.Y);
-        StashIndicator.Width = indicator.Width;
-        StashIndicator.Height = indicator.Height;
-        StashIndicator.Opacity = p;
-    }
-
-    private void ApplyEdge(FloatingToolbarEdge edge, Size size)
-    {
-        var vertical = edge.IsVertical();
-        var orientation = vertical ? Orientation.Vertical : Orientation.Horizontal;
-        BarStack.Orientation = orientation;
-        Commands.Orientation = orientation;
-        SessionCommandBar.OrientDivider(GripperDivider, orientation);
-        var end = ToolbarLayout.FloatingBarEndPadding;
-        var side = ToolbarLayout.FloatingBarSidePadding;
-        BarHost.Padding = vertical ? new Thickness(side, end, side, end) : new Thickness(end, side, end, side);
-        foreach (var button in new[] { ExitFullScreenButton, CloseButton })
-        {
-            button.Width = vertical ? ToolbarLayout.FloatingItemThickness : ToolbarLayout.FloatingItemLength;
-            button.Height = vertical ? ToolbarLayout.FloatingItemLength : ToolbarLayout.FloatingItemThickness;
-        }
-        Gripper.Width = vertical ? ToolbarLayout.FloatingItemThickness : ToolbarLayout.FloatingGripperExtent;
-        Gripper.Height = vertical ? ToolbarLayout.FloatingGripperExtent : ToolbarLayout.FloatingItemThickness;
-        GripperLines.Orientation = vertical ? Orientation.Vertical : Orientation.Horizontal;
-        foreach (var line in new[] { GripperLine1, GripperLine2 })
-        {
-            line.Width = vertical ? 14 : 2;
-            line.Height = vertical ? 2 : 14;
-        }
-        Commands.SetSlots(ToolbarLayout.FloatingSlots(vertical ? size.Height : size.Width));
-
-        Commands.FlyoutPlacement = edge switch
-        {
-            FloatingToolbarEdge.Left => FlyoutPlacementMode.Right,
-            FloatingToolbarEdge.Right => FlyoutPlacementMode.Left,
-            FloatingToolbarEdge.Top => FlyoutPlacementMode.Bottom,
-            _ => FlyoutPlacementMode.Top,
-        };
-    }
-
-    private bool IsInRevealZone(Point position)
-    {
-        var size = RootSize;
-        var length = (_edge.IsVertical() ? _barSize.Height : _barSize.Width) + (2 * RevealTolerance);
-        var along = (_edge.IsVertical() ? _barCenter.Y : _barCenter.X) - (length / 2.0);
-        var edge = _edge switch
-        {
-            FloatingToolbarEdge.Left => new Rect(0, along, RevealEdge, length),
-            FloatingToolbarEdge.Right => new Rect(size.Width - RevealEdge, along, RevealEdge, length),
-            FloatingToolbarEdge.Top => new Rect(along, 0, length, RevealEdge),
-            _ => new Rect(along, size.Height - RevealEdge, length, RevealEdge),
-        };
-        return edge.Contains(position) || IndicatorRect(size).Contains(position);
-    }
-
-    private Rect IndicatorRect(Size size)
-    {
-        var vertical = _edge.IsVertical();
-        var length = Math.Min(IndicatorLength, vertical ? _barSize.Height : _barSize.Width);
-        var along = (vertical ? _barCenter.Y : _barCenter.X) - (length / 2.0);
-        return _edge switch
-        {
-            FloatingToolbarEdge.Left => new Rect(IndicatorInset, along, IndicatorThickness, length),
-            FloatingToolbarEdge.Right => new Rect(size.Width - IndicatorInset - IndicatorThickness, along, IndicatorThickness, length),
-            FloatingToolbarEdge.Top => new Rect(along, IndicatorInset, length, IndicatorThickness),
-            _ => new Rect(along, size.Height - IndicatorInset - IndicatorThickness, length, IndicatorThickness),
-        };
+        _handleRect = anchor.HandleRect(size, _barSize);
+        Canvas.SetLeft(Handle, _handleRect.X);
+        Canvas.SetTop(Handle, _handleRect.Y);
+        Handle.Width = _handleRect.Width;
+        Handle.Height = _handleRect.Height;
+        Indicator.Width = anchor.Edge.IsVertical() ? 6 : _handleRect.Width;
+        Indicator.Height = anchor.Edge.IsVertical() ? _handleRect.Height : 6;
+        Indicator.Opacity = _dragCenter is null ? 1 : 0;
     }
 
     private void StartRendering()
