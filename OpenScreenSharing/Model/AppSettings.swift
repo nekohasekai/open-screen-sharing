@@ -15,7 +15,6 @@ final class AppSettings {
         static let cursorStyle = "cursorStyle"
         static let pinchZooms = "pinchZooms"
         static let pictureFillsScreen = "pictureFillsScreen"
-        static let followsDeviceOrientation = "followsDeviceOrientation"
         static let usesTabBar = "usesTabBar"
         static let floatingToolbarAnchor = "floatingToolbarAnchor"
         static let computerLayout = "computerLayout"
@@ -45,10 +44,6 @@ final class AppSettings {
     #if os(iOS)
     var pinchZooms: Bool {
         didSet { store.set(pinchZooms, for: Key.pinchZooms) }
-    }
-
-    var followsDeviceOrientation: Bool {
-        didSet { store.set(followsDeviceOrientation, for: Key.followsDeviceOrientation) }
     }
 
     var usesTabBar: Bool {
@@ -98,7 +93,6 @@ final class AppSettings {
         pictureFillsScreen = store.value(Bool.self, for: Key.pictureFillsScreen) ?? true
         #if os(iOS)
         pinchZooms = store.value(Bool.self, for: Key.pinchZooms) ?? (UIDevice.current.userInterfaceIdiom == .phone && DeviceModel.identifier != "iPhone19,4")
-        followsDeviceOrientation = store.value(Bool.self, for: Key.followsDeviceOrientation) ?? false
         usesTabBar = store.value(Bool.self, for: Key.usesTabBar) ?? false
         #else
         hasCameraHousing = FullScreenCameraHousing.isAvailable

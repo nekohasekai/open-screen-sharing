@@ -22,8 +22,6 @@ final class ScreenInput: NSObject, UIGestureRecognizerDelegate, UIPointerInterac
     private var pointerInteraction: UIPointerInteraction!
     private var drag: ScreenDrag!
     private var drop: ScreenDrop!
-    private var secondaryTapGesture: UITapGestureRecognizer!
-    private var twoFingerPanGesture: UIPanGestureRecognizer!
     private var pinchGesture: UIPinchGestureRecognizer!
     private var rotationGesture: UIRotationGestureRecognizer!
 
@@ -83,7 +81,7 @@ final class ScreenInput: NSObject, UIGestureRecognizerDelegate, UIPointerInterac
         self.view = view
         self.controller = controller
         super.init()
-        installGestures()
+        installGestures(on: view)
         drag = ScreenDrag(view: view, controller: controller, input: self)
         drop = ScreenDrop(view: view, controller: controller, drag: drag)
         pointerInteraction = UIPointerInteraction(delegate: self)
@@ -104,36 +102,37 @@ final class ScreenInput: NSObject, UIGestureRecognizerDelegate, UIPointerInterac
     }
 
 
-    private func installGestures() {
-        secondaryTapGesture = UITapGestureRecognizer(target: self, action: #selector(handleSecondaryTap(_:)))
+    func installGestures(on surface: UIView) {
+        let secondaryTapGesture = UITapGestureRecognizer(target: self, action: #selector(handleSecondaryTap(_:)))
         secondaryTapGesture.numberOfTouchesRequired = 2
         secondaryTapGesture.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
 
-        twoFingerPanGesture = UIPanGestureRecognizer(target: self, action: #selector(handleTwoFingerPan(_:)))
+        let twoFingerPanGesture = UIPanGestureRecognizer(target: self, action: #selector(handleTwoFingerPan(_:)))
         twoFingerPanGesture.minimumNumberOfTouches = 2
         twoFingerPanGesture.maximumNumberOfTouches = 2
         twoFingerPanGesture.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
 
-        pinchGesture = UIPinchGestureRecognizer(target: self, action: #selector(handlePinch(_:)))
-        rotationGesture = UIRotationGestureRecognizer(target: self, action: #selector(handleRotation(_:)))
+        var recognizers: [UIGestureRecognizer] = [secondaryTapGesture, twoFingerPanGesture]
+        if surface === view {
+            pinchGesture = UIPinchGestureRecognizer(target: self, action: #selector(handlePinch(_:)))
+            rotationGesture = UIRotationGestureRecognizer(target: self, action: #selector(handleRotation(_:)))
 
-        let scrollGesture = UIPanGestureRecognizer(target: self, action: #selector(handleHardwareScroll(_:)))
-        scrollGesture.allowedScrollTypesMask = .continuous
-        scrollGesture.allowedTouchTypes = []
+            let scrollGesture = UIPanGestureRecognizer(target: self, action: #selector(handleHardwareScroll(_:)))
+            scrollGesture.allowedScrollTypesMask = .continuous
+            scrollGesture.allowedTouchTypes = []
 
-        let wheelGesture = UIPanGestureRecognizer(target: self, action: #selector(handleWheel(_:)))
-        wheelGesture.allowedScrollTypesMask = .discrete
-        wheelGesture.allowedTouchTypes = []
+            let wheelGesture = UIPanGestureRecognizer(target: self, action: #selector(handleWheel(_:)))
+            wheelGesture.allowedScrollTypesMask = .discrete
+            wheelGesture.allowedTouchTypes = []
 
-        let hoverGesture = UIHoverGestureRecognizer(target: self, action: #selector(handleHover(_:)))
+            let hoverGesture = UIHoverGestureRecognizer(target: self, action: #selector(handleHover(_:)))
 
-        let recognizers: [UIGestureRecognizer] = [
-            secondaryTapGesture, twoFingerPanGesture, pinchGesture, rotationGesture, scrollGesture, wheelGesture, hoverGesture,
-        ]
+            recognizers += [pinchGesture, rotationGesture, scrollGesture, wheelGesture, hoverGesture]
+        }
         for recognizer in recognizers {
             recognizer.delegate = self
             recognizer.delaysTouchesEnded = false
-            view.addGestureRecognizer(recognizer)
+            surface.addGestureRecognizer(recognizer)
         }
     }
 
@@ -147,10 +146,11 @@ final class ScreenInput: NSObject, UIGestureRecognizerDelegate, UIPointerInterac
         if drag.isDragging, !(gestureRecognizer is UIHoverGestureRecognizer) {
             return false
         }
-        if controller.isZoomModeOn, gestureRecognizer.numberOfTouches > 0 || gestureRecognizer === rotationGesture {
+        let touchesScreen = gestureRecognizer.view === view && gestureRecognizer.numberOfTouches > 0
+        if controller.isZoomModeOn, touchesScreen || gestureRecognizer === rotationGesture {
             return false
         }
-        if gestureRecognizer.numberOfTouches > 0, controller.touchesNatively || !nativeTouches.isEmpty {
+        if touchesScreen, controller.touchesNatively || !nativeTouches.isEmpty {
             return false
         }
         if gestureRecognizer === pinchGesture || gestureRecognizer === rotationGesture, gestureRecognizer.numberOfTouches > 0,
@@ -161,20 +161,25 @@ final class ScreenInput: NSObject, UIGestureRecognizerDelegate, UIPointerInterac
         if gestureRecognizer === rotationGesture {
             return gestureRecognizer.numberOfTouches == 0 && controller.sendsGesturesToMac
         }
-        if gestureRecognizer === secondaryTapGesture {
+        if gestureRecognizer is UITapGestureRecognizer {
             return controller.isControlling
         }
-        if gestureRecognizer === twoFingerPanGesture {
-            return gestureRecognizer.numberOfTouches <= 2
+        if let pan = gestureRecognizer as? UIPanGestureRecognizer {
+            return pan.numberOfTouches <= pan.maximumNumberOfTouches
         }
         return true
     }
 
 
-    func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
+    func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?, onTrackpad: Bool = false) {
         guard !drag.isDragging else { return }
         controller.stopScrollMomentum()
         view.takeKeyFocus()
+        if onTrackpad {
+            if let tap = view.lastNativeTap { controller.movePointer(to: tap) }
+            for touch in touches { fingerBegan(touch) }
+            return
+        }
         var began: [RemoteTouch] = []
         for touch in touches {
             switch touch.type {

@@ -4,17 +4,15 @@ import UIKit
 
 struct RemoteScreenView: UIViewRepresentable {
     let controller: SessionController
+    let hasInputArea: Bool
     let matchesWindow: Bool
-    let followsDeviceOrientation: Bool
-    let preferredOrientation: UIInterfaceOrientationMask?
     let fillsScreen: Bool
     let mode: SessionMode
 
     init(controller: SessionController) {
         self.controller = controller
+        hasInputArea = controller.hasInputArea
         matchesWindow = controller.wantsVirtualDisplay
-        followsDeviceOrientation = AppSettings.shared.followsDeviceOrientation
-        preferredOrientation = controller.preferredOrientation
         fillsScreen = AppSettings.shared.pictureFillsScreen
         mode = controller.mode
     }
@@ -24,43 +22,10 @@ struct RemoteScreenView: UIViewRepresentable {
     }
 
     func updateUIView(_ view: RemoteScreenUIView, context: Context) {
+        view.hasInputArea = hasInputArea
         view.windowTracker.setMatchesWindow(matchesWindow)
-        view.windowTracker.setFollowsDeviceOrientation(followsDeviceOrientation)
-        view.windowTracker.setPreferredOrientation(preferredOrientation)
         view.windowTracker.setFillsScreen(fillsScreen)
         view.accessibilityValue = String(localized: mode == .control ? "Controlling" : "Observing")
-    }
-}
-
-// UIHostingController takes its interface orientation lock preference from its last child view controller
-// (SwiftUI's override of childViewControllerForInterfaceOrientationLock).
-@available(iOS 26, *)
-struct SessionOrientationLock: UIViewControllerRepresentable {
-    func makeUIViewController(context: Context) -> Controller {
-        Controller()
-    }
-
-    func updateUIViewController(_ controller: Controller, context: Context) {}
-
-    final class Controller: UIViewController {
-        private var isTransitioning = false
-
-        override var prefersInterfaceOrientationLocked: Bool {
-            !isTransitioning && SessionOrientation.prefersLock(in: viewIfLoaded?.window?.windowScene)
-        }
-
-        override func viewDidAppear(_ animated: Bool) {
-            super.viewDidAppear(animated)
-            setNeedsUpdateOfPrefersInterfaceOrientationLocked()
-        }
-
-        override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
-            super.viewWillTransition(to: size, with: coordinator)
-            isTransitioning = coordinator.animate(alongsideTransition: nil) { [weak self] _ in
-                self?.isTransitioning = false
-                self?.setNeedsUpdateOfPrefersInterfaceOrientationLocked()
-            }
-        }
     }
 }
 
@@ -71,13 +36,13 @@ final class RemoteScreenUIView: UIView, RemoteScreen {
 
     private unowned let controller: SessionController
     private var presenter: ScreenPresenter!
-    private let keyInput = KeyInputProxy()
+    let keyInput = KeyInputProxy()
     let pressIndicator = PressIndicatorView()
     private let loupe = PointerLoupeView()
     private let systemInput = KeyInputProxy(systemInput: true)
     private var systemInputReturnsToKeyboard = false
     private var dictationPress: UIPress?
-    private var input: ScreenInput!
+    private(set) var input: ScreenInput!
     private(set) var windowTracker: ScreenWindowTracker!
 
     private(set) var zoom: CGFloat = 1
@@ -85,6 +50,13 @@ final class RemoteScreenUIView: UIView, RemoteScreen {
     private var keyboardLift: CGFloat = 0
     private var keyboardTop: CGFloat?
     var lastNativeTap: CGPoint?
+    fileprivate(set) var hasInputArea = false {
+        didSet {
+            if oldValue != hasInputArea, keyInput.isFirstResponder {
+                keyInput.reloadInputViews()
+            }
+        }
+    }
 
     private var metalLayer: CAMetalLayer { layer as! CAMetalLayer }
 
@@ -283,7 +255,7 @@ final class RemoteScreenUIView: UIView, RemoteScreen {
     }
 
     private var coveredKeyboardTop: CGFloat? {
-        guard keyInput.isFirstResponder else { return nil }
+        guard keyInput.isFirstResponder, !hasInputArea else { return nil }
         var top = keyboardLayoutGuide.layoutFrame.minY
         if KeyboardAccessoryBar.showsInSession {
             top = min(top, safeAreaLayoutGuide.layoutFrame.maxY) - KeyboardAccessoryBar.height
@@ -610,10 +582,9 @@ final class RemoteScreenUIView: UIView, RemoteScreen {
     }
 
     override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
-        if action == #selector(paste(_:)) {
-            return controller.clipboardSharing && controller.isControlling && UIPasteboard.general.hasStrings
-        }
-        return false
+        guard action == #selector(paste(_:)) else { return false }
+        let pasteboard = UIPasteboard.general
+        return (controller.canPasteText && pasteboard.hasStrings) || (controller.canPasteImages && pasteboard.hasImages)
     }
 
     override func paste(_ sender: Any?) {

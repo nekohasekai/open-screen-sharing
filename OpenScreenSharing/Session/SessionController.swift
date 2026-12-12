@@ -89,7 +89,7 @@ nonisolated struct SessionMemory: Equatable, Sendable {
 
     @MainActor static var defaultUsesNativeTouch: Bool {
         #if os(iOS)
-        UIDevice.current.userInterfaceIdiom == .pad
+        UIDevice.current.userInterfaceIdiom == .pad || DeviceModel.identifier == "iPhone19,4"
         #else
         true
         #endif
@@ -154,7 +154,23 @@ final class SessionController: Identifiable {
         }
     }
     var isSystemPointerOverPicture = false
-    private(set) var isKeyboardVisible = false
+    var isKeyboardVisible = false
+    #if os(iOS)
+    var sessionGeometry = SessionGeometry()
+
+    var hasInputArea: Bool {
+        if sessionGeometry.division != nil { return sessionGeometry.horizontalFold != nil }
+        return mode.controls && sessionGeometry.size.height > sessionGeometry.size.width
+    }
+
+    var inputBarCommands: Set<SessionCommand> { hasInputArea ? [.keyboard, .quickInput] : [] }
+
+    var softwareKeyboard: SoftwareKeyboard?
+    var softwareKeyboardHeight: CGFloat = 0
+    #if DEBUG
+    var isComposing = false
+    #endif
+    #endif
     private(set) var usesHardwareKeyboard = false
     var stickyModifiers: Set<ModifierKey> = []
     private(set) var lockedModifiers: Set<ModifierKey> = []
@@ -1637,17 +1653,6 @@ final class SessionController: Identifiable {
         wantsVirtualDisplay && capabilities.contains(.virtualDisplay)
     }
 
-    #if os(iOS)
-    var preferredOrientation: UIInterfaceOrientationMask? {
-        guard credentials != nil, credentialPrompt == nil else { return nil }
-        let followsWindow = wantsVirtualDisplay && (capabilities.isEmpty || capabilities.contains(.virtualDisplay))
-        if !followsWindow, imageSize.width > 0, imageSize.height > 0 {
-            return imageSize.width < imageSize.height ? .portrait : .landscape
-        }
-        return .landscape
-    }
-    #endif
-
     func displayAreaDidChange(_ area: CGSize, scale: CGFloat, screen: CGSize) {
         guard area.width > 0, area.height > 0 else { return }
         displayArea = area
@@ -1704,10 +1709,13 @@ final class SessionController: Identifiable {
         return true
     }
 
-    func pasteFromDevice() {
+    var canPasteText: Bool { isControlling && capabilities.contains(.clipboard) }
+    var canPasteImages: Bool { canPasteText && info.dialect == .apple }
+
+    func pasteFromDevice(_ suppliedContent: ClipboardContent? = nil) {
         guard isControlling else { return }
         commandTapPending = false
-        let content = ClipboardAccess.readClipboard().content
+        let content = suppliedContent ?? ClipboardAccess.readClipboard().content
         guard !content.isEmpty, sendClipboard(content, pasting: true) else { return }
         textCursorMayHaveMoved()
     }
@@ -1765,14 +1773,6 @@ final class SessionController: Identifiable {
     func toggleKeyboard() {
         setKeyboardVisible(!isKeyboardVisible)
     }
-
-    #if os(iOS)
-    func keyboardVisibilityDidChange(_ visible: Bool) {
-        let wasNative = touchesNatively
-        isKeyboardVisible = visible
-        if wasNative != touchesNatively { updatePointerForTouchMode() }
-    }
-    #endif
 
     func setUsesHardwareKeyboard(_ uses: Bool) {
         usesHardwareKeyboard = uses
@@ -1839,14 +1839,11 @@ final class SessionController: Identifiable {
     func setNativeTouch(_ on: Bool) {
         guard on != isNativeTouchOn else { return }
         isNativeTouchOn = on
-        #if os(iOS)
-        if !isKeyboardVisible { updatePointerForTouchMode() }
-        #endif
         rememberState()
     }
 
     #if os(iOS)
-    private func updatePointerForTouchMode() {
+    func updatePointerForTouchMode() {
         if touchesNatively {
             if !isSystemPointerOverPicture, !isPointerLocked { hidePointerForTouch() }
         } else if isControlling {
@@ -1890,8 +1887,19 @@ final class SessionController: Identifiable {
         sendPointer(buttons: pointerButtons)
     }
 
+    var automaticallyUsesNativeTouch: Bool {
+        #if os(iOS)
+        hasInputArea || PointerLock.hasTrackpad
+        #else
+        false
+        #endif
+    }
+
     var touchesNatively: Bool {
-        isNativeTouchOn && !isKeyboardVisible && capabilities.contains(.touch) && isControlling
+        #if os(iOS)
+        if isKeyboardVisible && !hasInputArea { return false }
+        #endif
+        return isControlling && capabilities.contains(.touch) && (automaticallyUsesNativeTouch || isNativeTouchOn)
     }
 
     func hidePointerForTouch() {

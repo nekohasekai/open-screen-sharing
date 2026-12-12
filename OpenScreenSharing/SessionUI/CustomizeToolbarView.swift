@@ -5,19 +5,21 @@ struct CustomizeToolbarView: View {
     let controller: SessionController
     private let layout: ToolbarLayout
     let slots: Int?
+    private let excluded: Set<SessionCommand>
 
     @Environment(\.dismiss) private var dismiss
     @State private var isConfirmingReset = false
 
-    init(controller: SessionController, slots: Int?) {
+    init(controller: SessionController, slots: Int?, excluding: Set<SessionCommand> = []) {
         self.controller = controller
         layout = .layout(for: controller)
         self.slots = slots
+        excluded = excluding
     }
 
     var body: some View {
         WithPerceptionTracking {
-            let plan = layout.plan(for: controller, slots: slots)
+            let plan = layout.plan(for: controller, slots: slots, excluding: excluded)
             let categories = SessionCommandCategory.allCases.filter { !layout.otherCommands(in: $0).isEmpty }
             NavigationStackCompat {
                 SheetForm(Text("Customize Toolbar")) {

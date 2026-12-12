@@ -1,6 +1,9 @@
 import Foundation
 import GRDB
 import os
+#if os(iOS)
+import UIKit
+#endif
 
 enum AppDatabase {
     private static let url: URL = {
@@ -66,7 +69,7 @@ enum AppDatabase {
     static let migrator: DatabaseMigrator = {
         var migrator = DatabaseMigrator()
         #if os(iOS)
-        let usesNativeTouch = SessionMemory.defaultUsesNativeTouch
+        let usesNativeTouch = UIDevice.current.userInterfaceIdiom == .pad
         #else
         let usesNativeTouch = false
         #endif

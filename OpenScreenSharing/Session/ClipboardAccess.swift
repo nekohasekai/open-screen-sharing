@@ -196,14 +196,18 @@ final class ClipboardAccess {
         let items = UIPasteboard.general.items
         let content: ClipboardContent = items.compactMap { item in
             var flavors: [String: Data] = [:]
+            var image: UIImage?
             for (type, value) in item {
                 switch value {
                 case let data as Data: flavors[type] = data
                 case let text as String: flavors[type] = Data(text.utf8)
                 case let url as URL: flavors[type] = Data(url.absoluteString.utf8)
-                case let image as UIImage: flavors[type] = image.pngData()
+                case let value as UIImage: image = value
                 default: break
                 }
+            }
+            if flavors[UTType.png.identifier] == nil, let image {
+                flavors[UTType.png.identifier] = image.pngData()
             }
             if flavors[UTType.utf8PlainText.identifier] == nil, let text = item[UTType.plainText.identifier] as? String ?? item[UTType.text.identifier] as? String {
                 flavors[UTType.utf8PlainText.identifier] = Data(text.utf8)

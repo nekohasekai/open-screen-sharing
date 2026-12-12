@@ -109,7 +109,7 @@ enum SessionCommand: String, CaseIterable, Identifiable {
                 && controller.networkSupportsHDR
         case .observe: return offers(.control) && offers(.observe)
         case .keyboard, .quickInput: return offers(.control)
-        case .nativeTouch: return capabilities.contains(.touch)
+        case .nativeTouch: return capabilities.contains(.touch) && !controller.automaticallyUsesNativeTouch
         #if os(iOS)
         case .pointerLock: return offers(.control) && PointerLock.hasMouse
         #else
@@ -308,7 +308,7 @@ private struct BarItemSelection: ViewModifier {
             .background {
                 if isSelected {
                     switch style {
-                    case .glass: Circle().fill(Color.accentColor).padding(3)
+                    case .glass, .accessory: Circle().fill(Color.accentColor).padding(3)
                     case .flat: SessionBarStyle.flatItemShape.fill(Color.accentColor)
                     }
                 }

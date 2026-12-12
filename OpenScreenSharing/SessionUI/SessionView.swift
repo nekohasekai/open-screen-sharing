@@ -26,9 +26,23 @@ struct SessionView: View {
 
     private var closesToolbar: Bool { controller.isFullScreen || !hasOwnWindow }
 
+    private var showsInputToolbar: Bool {
+        guard controller.hasInputArea, isSelectedTab == nil else { return false }
+        if controller.sessionGeometry.horizontalFold == nil { return true }
+        #if DEBUG
+        if controller.screen?.keyInput.embeddedKeyboardType != nil { return true }
+        #endif
+        return controller.softwareKeyboard == nil
+    }
+
+    private var isToolbarDocked: Bool { showsInputToolbar || dock != nil || isSelectedTab != nil }
+
     private var toolbarSlots: Int {
         if isSelectedTab != nil {
             return ToolbarLayout.tabBarSlots(width: tabBarWidth, itemWidth: toolbarItemWidth)
+        }
+        if showsInputToolbar {
+            return ToolbarLayout.accessorySlots(width: controller.sessionGeometry.size.width)
         }
         if let dock {
             return ToolbarLayout.capsuleSlots(width: dock.length, itemWidth: toolbarItemWidth)
@@ -44,7 +58,7 @@ struct SessionView: View {
 
     private var locksPointer: Bool {
         isActive && controller.isPointerLockOn && pointerLockAvailable && !pointerLockPaused && controller.pointerLockCanResume
-            && (dock == nil && isSelectedTab == nil || controller.isSystemPointerOverPicture)
+            && (!isToolbarDocked || controller.isSystemPointerOverPicture)
     }
     #else
     @State private var showsPointerLockHint = false
@@ -84,40 +98,148 @@ struct SessionView: View {
     }
 
     #if os(iOS)
+    private var showsKeyboardBar: Bool {
+        !controller.hasInputArea && KeyboardAccessoryBar.showsInSession && controller.isKeyboardVisible
+    }
+
+    private var sessionSurface: some View {
+        let split = inputLayout
+        let inputToolbar = showsInputToolbar
+        let plan = ToolbarLayout.layout(for: controller).plan(for: controller, slots: toolbarSlots, excluding: controller.inputBarCommands)
+        return Color.black
+            .ignoresSafeArea()
+            .overlay(alignment: .top) {
+                screen
+                    .ignoresSafeArea(split == nil ? .all : [])
+                    .overlay(alignment: .topTrailing) {
+                        if settings.showsDebugInfo, controller.phase.isActive {
+                            let inset = controller.debugInfoInset
+                            DebugInfoView(controller: controller)
+                                .padding(EdgeInsets(top: inset ?? 8, leading: 8, bottom: 8, trailing: inset ?? 8))
+                                .ignoresSafeArea(edges: inset == nil ? [] : [.top, .trailing])
+                                .allowsHitTesting(false)
+                        }
+                    }
+                    .overlay {
+                        if isSelectedTab == nil, !inputToolbar {
+                            FloatingToolbar(controller: controller, plan: plan, dock: dock, closes: closesToolbar, onClose: controller.close)
+                                .onGeometryChangeCompat(for: CGSize.self) { $0.size } action: { toolbarArea = $0 }
+                                .ignoresSafeArea(
+                                    controller.isFullScreen && split == nil ? .container : [],
+                                    edges: showsKeyboardBar ? [.top, .horizontal] : .all
+                                )
+                        }
+                    }
+                    .frame(height: split?.screenHeight)
+            }
+            .overlay(alignment: .top) {
+                if let split {
+                    lowerScreen(toolbar: inputToolbar ? plan : nil, topInset: split.inputInset)
+                        .padding(.top, split.screenHeight)
+                }
+            }
+            .ignoresSafeArea(split == nil ? [] : .all)
+            .background {
+                FullScreenReader(isFullScreen: $controller.isFullScreen)
+                    .onGeometryChangeCompat(for: SessionGeometry.self) { proxy in
+                        var geometry = SessionGeometry(size: proxy.size)
+                        if #available(iOS 27.1, *) {
+                            geometry.division = proxy.reservedRegions(kind: .division).first?.frame
+                        }
+                        return geometry
+                    } action: { controller.sessionGeometry = $0 }
+                    .ignoresSafeArea()
+            }
+    }
+
+    private var inputLayout: (screenHeight: CGFloat, inputInset: CGFloat)? {
+        guard controller.hasInputArea else { return nil }
+        let geometry = controller.sessionGeometry
+        let rowInset = (KeyboardAccessoryBar.height - ToolbarLayout.itemSize) / 2
+        if let fold = geometry.horizontalFold {
+            if !showsInputToolbar, controller.softwareKeyboard == .withCandidates {
+                return (fold.midY, 0)
+            }
+            return (fold.maxY - rowInset, rowInset)
+        }
+        let rows: CGFloat = showsInputToolbar ? 2 : 1
+        let screenHeight = geometry.size.height - inputHeight(for: geometry.size.width) - rows * KeyboardAccessoryBar.height - rowInset
+        return (max(0, screenHeight), rowInset)
+    }
+
+    private func inputHeight(for width: CGFloat) -> CGFloat {
+        if controller.softwareKeyboardHeight > 0 { return controller.softwareKeyboardHeight }
+        let input = controller.screen?.keyInput
+        #if DEBUG
+        if let input, input.embeddedKeyboardType != nil {
+            return DuoKeyboard.keyAreaHeight(for: width) + (input.window?.safeAreaInsets.bottom ?? 0)
+        }
+        #endif
+        if let size = input?.portraitKeyboardSize, size.width == width { return size.height }
+        // Before the first keyboard frame, use the 11-inch iPad's 340 pt docked keyboard at 834 pt wide.
+        return UIDevice.current.userInterfaceIdiom == .pad ? (width * 340 / 834).rounded() : 291
+    }
+
+    private func lowerScreen(toolbar: ToolbarPlan?, topInset: CGFloat) -> some View {
+        let onClose: (() -> Void)? = closesToolbar ? { controller.close() } : nil
+        return VStack(spacing: 0) {
+            if let toolbar {
+                SessionCommandBar(controller: controller, plan: toolbar, style: .accessory, onClose: onClose)
+                    .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                    .padding(.horizontal, ToolbarLayout.accessoryMargin)
+                    .frame(height: KeyboardAccessoryBar.height)
+            }
+            lowerInput(keyboard: controller.softwareKeyboard)
+        }
+        .padding(.top, topInset)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(Color(uiColor: .secondarySystemBackground))
+        .environment(\.colorScheme, .dark)
+    }
+
+    @ViewBuilder private func lowerInput(keyboard: SoftwareKeyboard?) -> some View {
+        #if DEBUG
+        if controller.isKeyboardVisible, let input = controller.screen?.keyInput, let keyboardType = input.embeddedKeyboardType {
+            let composing = controller.isComposing
+            DuoKeyboard(keyboardType: keyboardType, input: input, composing: composing)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .overlay(alignment: .top) {
+                    KeyboardAccessoryBar(controller: controller, divided: true, showsCandidates: composing, embedded: true)
+                }
+        } else {
+            systemInputArea(keyboard: keyboard)
+        }
+        #else
+        systemInputArea(keyboard: keyboard)
+        #endif
+    }
+
+    private func systemInputArea(keyboard: SoftwareKeyboard?) -> some View {
+        let folded = controller.sessionGeometry.horizontalFold != nil
+        let compact = folded && keyboard == .withCandidates
+        return VStack(spacing: 6) {
+            if controller.isControlling || controller.isKeyboardVisible {
+                KeyboardAccessoryBar(controller: controller, divided: true, compact: compact)
+            }
+            if keyboard == nil || !folded && controller.softwareKeyboardHeight == 0 {
+                trackpad
+            }
+        }
+    }
+
+    private var trackpad: some View {
+        SessionTrackpad(controller: controller)
+            .background {
+                RoundedRectangle(cornerRadius: 32, style: .continuous)
+                    .strokeBorder(.white.opacity(0.12))
+            }
+            .padding(.horizontal, 10)
+            .padding(.bottom, 10)
+    }
+
     var body: some View {
         WithPerceptionTracking {
-            let dock = dock
-            let showsKeyboardBar = KeyboardAccessoryBar.showsInSession && controller.isKeyboardVisible
-            let plan = ToolbarLayout.layout(for: controller).plan(for: controller, slots: toolbarSlots)
-            screen
-                .ignoresSafeArea()
-                .background {
-                    Color.black.ignoresSafeArea()
-                    FullScreenReader(isFullScreen: $controller.isFullScreen)
-                        .ignoresSafeArea()
-                    if #available(iOS 26, *) {
-                        SessionOrientationLock()
-                    }
-                }
-                .overlay(alignment: .topTrailing) {
-                    if settings.showsDebugInfo, controller.phase.isActive {
-                        let inset = controller.debugInfoInset
-                        DebugInfoView(controller: controller)
-                            .padding(EdgeInsets(top: inset ?? 8, leading: 8, bottom: 8, trailing: inset ?? 8))
-                            .ignoresSafeArea(edges: inset == nil ? [] : [.top, .trailing])
-                            .allowsHitTesting(false)
-                    }
-                }
-                .overlay {
-                    if isSelectedTab == nil {
-                        FloatingToolbar(controller: controller, plan: plan, dock: dock, closes: closesToolbar, onClose: controller.close)
-                            .onGeometryChangeCompat(for: CGSize.self) { $0.size } action: { toolbarArea = $0 }
-                            .ignoresSafeArea(
-                                controller.isFullScreen ? .container : [],
-                                edges: showsKeyboardBar ? [.top, .horizontal] : .all
-                            )
-                    }
-                }
+            sessionSurface
                 .onGeometryChangeCompat(for: CGFloat.self) { proxy in
                     proxy.size.width - proxy.safeAreaInsets.leading - proxy.safeAreaInsets.trailing
                 } action: { width in
@@ -133,6 +255,9 @@ struct SessionView: View {
                 .persistentSystemOverlaysCompat(controller.isFullScreen ? .hidden : .automatic)
                 .defersSystemGesturesCompat(on: isActive && controller.isControlling ? .all : [])
                 .background { PointerLockRequest(locked: locksPointer) }
+                .onChangeCompat(of: controller.touchesNatively) {
+                    controller.updatePointerForTouchMode()
+                }
                 .onChangeCompat(of: pointerLockAvailable) { available in
                     controller.pointerLockAvailabilityDidChange(available)
                 }
@@ -146,7 +271,7 @@ struct SessionView: View {
                 }
                 .sheet(isPresented: $controller.isCustomizingToolbar) {
                     WithPerceptionTracking {
-                        CustomizeToolbarView(controller: controller, slots: toolbarSlots)
+                        CustomizeToolbarView(controller: controller, slots: toolbarSlots, excluding: controller.inputBarCommands)
                     }
                 }
                 .sheet(isPresented: $controller.isEditingQuickInputs) {
@@ -187,7 +312,7 @@ struct SessionView: View {
                 .onReceive(NotificationCenter.default.publisher(for: UIApplication.willTerminateNotification)) { _ in
                     controller.abort()
                 }
-                .onChangeCompat(of: dock != nil || isSelectedTab != nil, initial: true) { docked in
+                .onChangeCompat(of: isToolbarDocked, initial: true) { docked in
                     controller.isToolbarDocked = docked
                 }
                 .onChangeCompat(of: isSelectedTab) { isSelected in
@@ -332,6 +457,16 @@ struct SessionView: View {
 }
 
 #if os(iOS)
+nonisolated struct SessionGeometry: Equatable {
+    var size: CGSize = .zero
+    var division: CGRect?
+
+    var horizontalFold: CGRect? {
+        guard let division, division.width >= division.height, division.minY > 0, division.maxY < size.height else { return nil }
+        return division
+    }
+}
+
 private struct FullScreenReader: UIViewRepresentable {
     @Binding var isFullScreen: Bool
 

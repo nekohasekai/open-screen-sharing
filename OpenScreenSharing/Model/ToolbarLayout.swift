@@ -81,8 +81,8 @@ final class ToolbarLayout {
         store.remove(key)
     }
 
-    func plan(for controller: SessionController, slots: Int?) -> ToolbarPlan {
-        let offered = bar.filter { $0.isOffered(by: controller) && $0.isEnabled(in: controller) }
+    func plan(for controller: SessionController, slots: Int?, excluding: Set<SessionCommand> = []) -> ToolbarPlan {
+        let offered = bar.filter { !excluding.contains($0) && $0.isOffered(by: controller) && $0.isEnabled(in: controller) }
         let count = min(max(slots ?? offered.count, 0), offered.count)
         return ToolbarPlan(inBar: Array(offered.prefix(count)), overflow: Array(offered.dropFirst(count)))
     }
@@ -95,6 +95,11 @@ final class ToolbarLayout {
     static func capsuleSlots(width: CGFloat, itemWidth: CGFloat) -> Int {
         let fixed = 2 * itemWidth + 2 * capsuleGroupPadding + 2 * capsuleGroupSpacing + 2 * capsuleMargin
         return slots(for: width - fixed, itemWidth: itemWidth)
+    }
+
+    static func accessorySlots(width: CGFloat) -> Int {
+        let inset = accessoryMargin + itemSize + capsuleGroupSpacing + capsuleGroupPadding
+        return slots(for: width - 2 * inset + accessoryItemSpacing, itemWidth: itemSize + accessoryItemSpacing)
     }
 
     static func tabBarSlots(width: CGFloat, itemWidth: CGFloat) -> Int {
@@ -113,6 +118,8 @@ final class ToolbarLayout {
     static let capsuleGroupSpacing: CGFloat = 8
     static let capsuleGroupPadding: CGFloat = 4
     static let capsuleMargin: CGFloat = 16
+    static let accessoryMargin: CGFloat = 12
+    static let accessoryItemSpacing: CGFloat = 2
     static let floatingMargin: CGFloat = 8
     static let dockClearance: CGFloat = 4
     static let dockMargin: CGFloat = 16

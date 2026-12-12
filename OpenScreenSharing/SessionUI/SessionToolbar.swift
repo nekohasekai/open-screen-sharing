@@ -411,6 +411,7 @@ private struct AssistiveBallLabel: View {
 
 enum SessionBarStyle {
     case glass
+    case accessory
     case flat
 
     static var flatItemShape: some Shape {
@@ -449,7 +450,7 @@ struct SessionCommandBar: View {
 
     var body: some View {
         WithPerceptionTracking {
-            GlassEffectContainerCompat(spacing: 0) {
+            GlassEffectContainerCompat(spacing: style == .accessory ? ToolbarLayout.capsuleGroupSpacing : 0) {
                 AxisStack(axis, spacing: style == .glass ? ToolbarLayout.capsuleGroupSpacing : 0) {
                     #if os(iOS)
                     if let onClose {
@@ -459,11 +460,16 @@ struct SessionCommandBar: View {
                             }
                             .accessibilityShowsLargeContentViewer(),
                             in: Circle())
+                    } else if style == .accessory {
+                        Color.clear.frame(width: ToolbarLayout.itemSize, height: ToolbarLayout.itemSize)
+                    }
+                    if style == .accessory {
+                        Spacer(minLength: ToolbarLayout.capsuleGroupSpacing)
                     }
                     #endif
                     if !plan.inBar.isEmpty {
                         backdrop(
-                            AxisStack(axis, spacing: 0) {
+                            AxisStack(axis, spacing: style == .accessory ? ToolbarLayout.accessoryItemSpacing : 0) {
                                 ForEach(plan.inBar) { command in
                                     SessionCommandView(command: command, controller: controller, style: .barItem)
                                         #if os(iOS)
@@ -473,10 +479,13 @@ struct SessionCommandBar: View {
                                         #endif
                                 }
                             }
-                            .padding(axis == .vertical ? .vertical : .horizontal, style == .glass ? ToolbarLayout.capsuleGroupPadding : 0),
+                            .padding(axis == .vertical ? .vertical : .horizontal, style == .flat ? 0 : ToolbarLayout.capsuleGroupPadding),
                             in: Capsule())
                     }
                     #if os(iOS)
+                    if style == .accessory {
+                        Spacer(minLength: ToolbarLayout.capsuleGroupSpacing)
+                    }
                     backdrop(
                         Menu {
                             SessionMoreMenuContent(controller: controller)
@@ -503,7 +512,7 @@ struct SessionCommandBar: View {
                 }
             }
             .menuOrderFixedCompat()
-            .labelStyle(ItemLabelStyle(size: itemSize, style: style))
+            .labelStyle(ItemLabelStyle(size: style == .accessory ? ToolbarLayout.itemSize : itemSize, style: style))
             .environment(\.sessionBarStyle, style)
             .buttonStyle(.plain)
             #if os(iOS)
@@ -513,7 +522,7 @@ struct SessionCommandBar: View {
             .menuIndicator(.hidden)
             .font(.title2.weight(.medium))
             #endif
-            .fixedSize()
+            .fixedSize(horizontal: style != .accessory, vertical: true)
         }
     }
 
@@ -521,6 +530,7 @@ struct SessionCommandBar: View {
     private func backdrop(_ content: some View, in shape: some Shape) -> some View {
         switch style {
         case .glass: content.glassEffectCompat(tint: glassTint, in: shape)
+        case .accessory: content.glassEffectCompat(in: shape)
         case .flat: content
         }
     }
@@ -536,7 +546,7 @@ struct SessionCommandBar: View {
                 .contentShape(Rectangle())
             #if os(iOS)
             switch style {
-            case .glass: label.contentShape(.hoverEffect, Circle()).hoverEffect(.highlight)
+            case .glass, .accessory: label.contentShape(.hoverEffect, Circle()).hoverEffect(.highlight)
             case .flat: label.contentShape(.hoverEffect, SessionBarStyle.flatItemShape).hoverEffect(.highlight)
             }
             #else

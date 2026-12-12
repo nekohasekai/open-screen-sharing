@@ -74,7 +74,7 @@ private struct SessionTabBar: View {
     var body: some View {
         WithPerceptionTracking {
             let plan = ToolbarLayout.layout(for: selected)
-                .plan(for: selected, slots: ToolbarLayout.tabBarSlots(width: width, itemWidth: itemSize))
+                .plan(for: selected, slots: ToolbarLayout.tabBarSlots(width: width, itemWidth: itemSize), excluding: selected.inputBarCommands)
             HStack(spacing: ToolbarLayout.capsuleGroupSpacing) {
                 GeometryReader { proxy in
                     WithPerceptionTracking {
