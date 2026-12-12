@@ -5,6 +5,15 @@
     <string name="settings_keyboard">Keyboard</string>
     <string name="settings_quick_input">Quick Input</string>
     <string name="settings_control">Control</string>
+    <string name="settings_crash_report">Crash report</string>
+    <string name="settings_no_crash_reports">No crash reports</string>
+    <string name="settings_report_files">Files</string>
+    <string name="settings_report_metadata">Metadata</string>
+    <string name="settings_go_crash_log">Go crash log</string>
+    <string name="settings_jvm_crash_log">JVM crash log</string>
+    <string name="settings_share">Share</string>
+    <string name="settings_delete_all">Delete all</string>
+    <string name="settings_confirm_delete_all">Delete all?</string>
     <string name="settings_about">About</string>
     <string name="settings_source_code">Source code</string>
     <string name="settings_open_link_failed">Couldn’t open link</string>

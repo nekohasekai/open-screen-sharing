@@ -252,6 +252,15 @@
     <string name="settings_keyboard">מקלדת</string>
     <string name="settings_quick_input">הזנה מהירה</string>
     <string name="settings_control">שליטה</string>
+    <string name="settings_crash_report">דוח קריסה</string>
+    <string name="settings_no_crash_reports">אין דוחות קריסה</string>
+    <string name="settings_report_files">קבצים</string>
+    <string name="settings_report_metadata">מטא-נתונים</string>
+    <string name="settings_go_crash_log">יומן קריסה של Go</string>
+    <string name="settings_jvm_crash_log">יומן קריסה של JVM</string>
+    <string name="settings_share">שיתוף</string>
+    <string name="settings_delete_all">מחיקת הכול</string>
+    <string name="settings_confirm_delete_all">למחוק הכול?</string>
     <string name="settings_about">מידע</string>
     <string name="settings_source_code">קוד מקור</string>
     <string name="settings_open_link_failed">לא ניתן לפתוח את הקישור</string>

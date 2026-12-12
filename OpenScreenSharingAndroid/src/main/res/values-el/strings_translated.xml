@@ -252,6 +252,15 @@
     <string name="settings_keyboard">Πληκτρολόγιο</string>
     <string name="settings_quick_input">Γρήγορη εισαγωγή</string>
     <string name="settings_control">Control</string>
+    <string name="settings_crash_report">Αναφορά κατάρρευσης</string>
+    <string name="settings_no_crash_reports">Δεν υπάρχουν αναφορές κατάρρευσης</string>
+    <string name="settings_report_files">Αρχεία</string>
+    <string name="settings_report_metadata">Μεταδεδομένα</string>
+    <string name="settings_go_crash_log">Αρχείο καταγραφής κατάρρευσης Go</string>
+    <string name="settings_jvm_crash_log">Αρχείο καταγραφής κατάρρευσης JVM</string>
+    <string name="settings_share">Κοινοποίηση</string>
+    <string name="settings_delete_all">Διαγραφή όλων</string>
+    <string name="settings_confirm_delete_all">Διαγραφή όλων;</string>
     <string name="settings_about">Πληροφορίες</string>
     <string name="settings_source_code">Πηγαίος κώδικας</string>
     <string name="settings_open_link_failed">Δεν ήταν δυνατό το άνοιγμα του συνδέσμου</string>

@@ -252,6 +252,15 @@
     <string name="settings_keyboard">键盘</string>
     <string name="settings_quick_input">快捷输入</string>
     <string name="settings_control">控制</string>
+    <string name="settings_crash_report">崩溃报告</string>
+    <string name="settings_no_crash_reports">没有崩溃报告</string>
+    <string name="settings_report_files">文件</string>
+    <string name="settings_report_metadata">元数据</string>
+    <string name="settings_go_crash_log">Go 崩溃日志</string>
+    <string name="settings_jvm_crash_log">JVM 崩溃日志</string>
+    <string name="settings_share">共享</string>
+    <string name="settings_delete_all">全部删除</string>
+    <string name="settings_confirm_delete_all">要全部删除吗？</string>
     <string name="settings_about">关于</string>
     <string name="settings_source_code">源代码</string>
     <string name="settings_open_link_failed">打开链接失败</string>

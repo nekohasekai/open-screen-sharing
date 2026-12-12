@@ -252,6 +252,15 @@
     <string name="settings_keyboard">キーボード</string>
     <string name="settings_quick_input">クイック入力</string>
     <string name="settings_control">コントロール</string>
+    <string name="settings_crash_report">クラッシュレポート</string>
+    <string name="settings_no_crash_reports">クラッシュレポートはありません</string>
+    <string name="settings_report_files">ファイル</string>
+    <string name="settings_report_metadata">メタデータ</string>
+    <string name="settings_go_crash_log">Go クラッシュログ</string>
+    <string name="settings_jvm_crash_log">JVM クラッシュログ</string>
+    <string name="settings_share">共有</string>
+    <string name="settings_delete_all">すべてを削除</string>
+    <string name="settings_confirm_delete_all">すべてを削除しますか?</string>
     <string name="settings_about">情報</string>
     <string name="settings_source_code">ソースコード</string>
     <string name="settings_open_link_failed">リンクを開けませんでした</string>

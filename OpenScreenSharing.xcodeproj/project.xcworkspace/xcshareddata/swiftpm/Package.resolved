@@ -1,5 +1,5 @@
 {
-  "originHash" : "4451a18d439b1decbf9fd8b05a8b2a7da28eab7fdff7861954844301a32168ac",
+  "originHash" : "172b24a76a271eed38427449eecdb242ec723ceb76c309d9136277af5b420800",
   "pins" : [
     {
       "identity" : "grdb.swift",
@@ -8,6 +8,15 @@
       "state" : {
         "revision" : "b83108d10f42680d78f23fe4d4d80fc88dab3212",
         "version" : "7.11.1"
+      }
+    },
+    {
+      "identity" : "plcrashreporter",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/microsoft/plcrashreporter.git",
+      "state" : {
+        "revision" : "0254f941c646b1ed17b243654723d0f071e990d0",
+        "version" : "1.12.2"
       }
     },
     {

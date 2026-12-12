@@ -1,6 +1,311 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    ".NET Crash Log" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "سجل أعطال .NET"
+          }
+        },
+        "bg" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дневник за сривове на .NET"
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ".NET ক্র্যাশ লগ"
+          }
+        },
+        "ca" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registre de fallades de .NET"
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Protokol pádu .NET"
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ".NET-nedbrudslog"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ".NET-Absturzprotokoll"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Αρχείο καταγραφής κατάρρευσης .NET"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registro de fallos de .NET"
+          }
+        },
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registro de fallas de .NET"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ".NET-kaatumisloki"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Journal de plantage .NET"
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Journal de plantage .NET"
+          }
+        },
+        "gu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ".NET ક્રેશ લૉગ"
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "יומן קריסה של .NET"
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ".NET क्रैश लॉग"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zapisnik rušenja za .NET"
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ".NET összeomlási napló"
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log Kerusakan .NET"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log degli arresti anomali di .NET"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ".NET クラッシュログ"
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ".NET істен шығу журналы"
+          }
+        },
+        "kn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ".NET ಕ್ರ್ಯಾಶ್ ಲಾಗ್"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ".NET 충돌 로그"
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ".NET strigties žurnalas"
+          }
+        },
+        "ml" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ".NET ക്രാഷ് ലോഗ്"
+          }
+        },
+        "mr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ".NET क्रॅश लॉग"
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Log Ranap .NET"
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ".NET-krasjlogg"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ".NET-crashlog"
+          }
+        },
+        "or" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ".NET କ୍ରାସ୍ ଲଗ୍"
+          }
+        },
+        "pa" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ".NET ਕ੍ਰੈਸ਼ ਲੌਗ"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dziennik awarii .NET"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registro de falhas do .NET"
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Registo de falhas do .NET"
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jurnal de blocare .NET"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Журнал сбоев .NET"
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Denník pádov .NET"
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dnevnik zrušitev .NET"
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ".NET-kraschlogg"
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ".NET செயலிழப்பு பதிவு"
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ".NET క్రాష్ లాగ్"
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "บันทึกการขัดข้องของ .NET"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ".NET Çökme Günlüğü"
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Журнал збоїв .NET"
+          }
+        },
+        "ur" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ".NET کریش لاگ"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nhật ký sự cố .NET"
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ".NET 當機日誌"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ".NET 崩溃日志"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ".NET 當機日誌"
+          }
+        }
+      }
+    },
     "About" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4066,6 +4371,311 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重新啟動應用程式後生效。"
+          }
+        }
+      }
+    },
+    "The ZIP file includes a memory dump that may contain personal information." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يتضمن ملف ZIP ملف تفريغ للذاكرة قد يحتوي على معلومات شخصية."
+          }
+        },
+        "bg" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZIP файлът включва дъмп на паметта, който може да съдържа лична информация."
+          }
+        },
+        "bn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZIP ফাইলে একটি মেমোরি ডাম্প রয়েছে যাতে ব্যক্তিগত তথ্য থাকতে পারে।"
+          }
+        },
+        "ca" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El fitxer ZIP inclou un bolcat de memòria que pot contenir informació personal."
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Soubor ZIP zahrnuje výpis paměti, který může obsahovat osobní údaje."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZIP-filen omfatter et hukommelsesdump, som kan indeholde personlige oplysninger."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die ZIP-Datei umfasst ein Speicherabbild, das persönliche Informationen enthalten kann."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το αρχείο ZIP περιλαμβάνει ένα αρχείο ένδειξης σφαλμάτων μνήμης που ενδέχεται να περιέχει προσωπικές πληροφορίες."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El archivo ZIP incluye un volcado de memoria que puede contener información personal."
+          }
+        },
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El archivo ZIP incluye un volcado de memoria que puede contener información personal."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZIP-tiedostoon sisältyy muistivedos, joka voi sisältää henkilötietoja."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le fichier ZIP inclut une image mémoire susceptible de contenir des informations personnelles."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le fichier ZIP inclut une image mémoire susceptible de contenir des informations personnelles."
+          }
+        },
+        "gu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZIP ફાઇલમાં મેમરી ડમ્પ શામેલ છે જેમાં વ્યક્તિગત માહિતી હોઈ શકે છે."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "קובץ ה-ZIP כולל Dump של הזיכרון שעשוי להכיל מידע אישי."
+          }
+        },
+        "hi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZIP फ़ाइल में एक मेमोरी डंप शामिल है जिसमें व्यक्तिगत जानकारी हो सकती है।"
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZIP datoteka uključuje ispis memorije koji može sadržavati osobne podatke."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A ZIP-fájlban egy memóriakép is található, amely személyes adatokat tartalmazhat."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "File ZIP menyertakan dump memori yang mungkin berisi informasi pribadi."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il file ZIP include un dump della memoria che potrebbe contenere informazioni personali."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZIP ファイルには、個人情報を含む可能性のあるメモリダンプが含まれます。"
+          }
+        },
+        "kk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZIP файлында жеке ақпарат болуы мүмкін жад дампы бар."
+          }
+        },
+        "kn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZIP ಫೈಲ್ ವೈಯಕ್ತಿಕ ಮಾಹಿತಿಯನ್ನು ಒಳಗೊಂಡಿರಬಹುದಾದ ಮೆಮೊರಿ ಡಂಪ್ ಅನ್ನು ಒಳಗೊಂಡಿದೆ."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZIP 파일에는 개인 정보가 포함될 수 있는 메모리 덤프가 들어 있습니다."
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZIP faile yra atminties išklotinė, kurioje gali būti asmeninės informacijos."
+          }
+        },
+        "ml" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "വ്യക്തിഗത വിവരങ്ങൾ അടങ്ങിയിരിക്കാൻ സാധ്യതയുള്ള ഒരു മെമ്മറി ഡംപ് ZIP ഫയലിൽ ഉൾപ്പെടുന്നു."
+          }
+        },
+        "mr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZIP फाइलमध्ये मेमरी डंप समाविष्ट आहे ज्यात वैयक्तिक माहिती असू शकते."
+          }
+        },
+        "ms" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fail ZIP termasuk longgokan memori yang mungkin mengandungi maklumat peribadi."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZIP-filen omfatter en minnedump som kan inneholde personlig informasjon."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het ZIP-bestand bevat een geheugendump waarin persoonlijke gegevens kunnen staan."
+          }
+        },
+        "or" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZIP ଫାଇଲରେ ଏକ ମେମୋରୀ ଡମ୍ପ ଅନ୍ତର୍ଭୁକ୍ତ ଅଛି ଯେଉଁଥିରେ ବ୍ୟକ୍ତିଗତ ସୂଚନା ଥାଇପାରେ।"
+          }
+        },
+        "pa" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZIP ਫ਼ਾਈਲ ਵਿੱਚ ਇੱਕ ਮੈਮਰੀ ਡੰਪ ਸ਼ਾਮਲ ਹੈ ਜਿਸ ਵਿੱਚ ਨਿੱਜੀ ਜਾਣਕਾਰੀ ਹੋ ਸਕਦੀ ਹੈ।"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plik ZIP obejmuje zrzut pamięci, w którym mogą znajdować się dane osobowe."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O arquivo ZIP inclui um despejo de memória que pode conter informações pessoais."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O ficheiro ZIP inclui uma captura de memória que pode conter informações pessoais."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fișierul ZIP include o imagine a memoriei care poate conține informații personale."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZIP-файл включает дамп памяти, который может содержать персональные данные."
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Súbor ZIP zahŕňa výpis pamäte, ktorý môže obsahovať osobné údaje."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Datoteka ZIP vključuje izpis pomnilnika, ki lahko vsebuje osebne podatke."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZIP-filen inkluderar en minnesdump som kan innehålla personlig information."
+          }
+        },
+        "ta" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZIP கோப்பில் தனிப்பட்ட தகவல்கள் இருக்கக்கூடிய நினைவக டம்ப் ஒன்று உள்ளது."
+          }
+        },
+        "te" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZIP ఫైల్‌లో వ్యక్తిగత సమాచారం ఉండే అవకాశం ఉన్న మెమరీ డంప్ ఉంది."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ไฟล์ ZIP รวมถึงดัมพ์หน่วยความจำที่อาจมีข้อมูลส่วนบุคคล"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZIP dosyası, kişisel bilgiler içerebilecek bir bellek dökümü içerir."
+          }
+        },
+        "uk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZIP-файл включає дамп пам’яті, що може містити особисту інформацію."
+          }
+        },
+        "ur" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZIP فائل میں ایک میموری ڈمپ شامل ہے جس میں ذاتی معلومات ہو سکتی ہیں۔"
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tệp ZIP bao gồm kết xuất bộ nhớ có thể chứa thông tin cá nhân."
+          }
+        },
+        "zh-HK" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZIP 檔案包含記憶體傾印，當中可能含有個人資料。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZIP 文件包含内存转储，其中可能含有个人信息。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ZIP 檔案包含記憶體傾印，其中可能含有個人資訊。"
           }
         }
       }

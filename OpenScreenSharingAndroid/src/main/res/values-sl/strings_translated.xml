@@ -252,6 +252,15 @@
     <string name="settings_keyboard">Tipkovnica</string>
     <string name="settings_quick_input">Hitri vnos</string>
     <string name="settings_control">Upravljanje</string>
+    <string name="settings_crash_report">Poročilo o zrušitvi</string>
+    <string name="settings_no_crash_reports">Ni poročil o zrušitvah</string>
+    <string name="settings_report_files">Datoteke</string>
+    <string name="settings_report_metadata">Metapodatki</string>
+    <string name="settings_go_crash_log">Dnevnik zrušitev Go</string>
+    <string name="settings_jvm_crash_log">Dnevnik zrušitev JVM</string>
+    <string name="settings_share">Deli</string>
+    <string name="settings_delete_all">Izbriši vse</string>
+    <string name="settings_confirm_delete_all">Želite izbrisati vse?</string>
     <string name="settings_about">Vizitka</string>
     <string name="settings_source_code">Izvorna koda</string>
     <string name="settings_open_link_failed">Povezave ni bilo mogoče odpreti</string>

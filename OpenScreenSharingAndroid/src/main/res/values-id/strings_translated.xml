@@ -252,6 +252,15 @@
     <string name="settings_keyboard">Papan Ketik</string>
     <string name="settings_quick_input">Input Cepat</string>
     <string name="settings_control">Kontrol</string>
+    <string name="settings_crash_report">Laporan Kerusakan</string>
+    <string name="settings_no_crash_reports">Tidak Ada Laporan Kerusakan</string>
+    <string name="settings_report_files">File</string>
+    <string name="settings_report_metadata">Metadata</string>
+    <string name="settings_go_crash_log">Log Kerusakan Go</string>
+    <string name="settings_jvm_crash_log">Log Kerusakan JVM</string>
+    <string name="settings_share">Bagikan</string>
+    <string name="settings_delete_all">Hapus Semua</string>
+    <string name="settings_confirm_delete_all">Hapus Semua?</string>
     <string name="settings_about">Mengenai</string>
     <string name="settings_source_code">Kode Sumber</string>
     <string name="settings_open_link_failed">Tidak Dapat Membuka Tautan</string>

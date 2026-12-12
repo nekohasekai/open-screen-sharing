@@ -252,6 +252,15 @@
     <string name="settings_keyboard">Tastatură</string>
     <string name="settings_quick_input">Introducere rapidă</string>
     <string name="settings_control">Control</string>
+    <string name="settings_crash_report">Raport de blocare</string>
+    <string name="settings_no_crash_reports">Niciun raport de blocare</string>
+    <string name="settings_report_files">Fișiere</string>
+    <string name="settings_report_metadata">Metadate</string>
+    <string name="settings_go_crash_log">Jurnal de blocare Go</string>
+    <string name="settings_jvm_crash_log">Jurnal de blocare JVM</string>
+    <string name="settings_share">Partajați</string>
+    <string name="settings_delete_all">Ștergeți tot</string>
+    <string name="settings_confirm_delete_all">Ștergeți tot?</string>
     <string name="settings_about">Informații</string>
     <string name="settings_source_code">Cod sursă</string>
     <string name="settings_open_link_failed">Nu s-a putut deschide linkul</string>

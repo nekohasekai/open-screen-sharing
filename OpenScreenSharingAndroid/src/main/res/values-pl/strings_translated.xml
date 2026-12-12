@@ -252,6 +252,15 @@
     <string name="settings_keyboard">Klawiatura</string>
     <string name="settings_quick_input">Szybkie wprowadzanie</string>
     <string name="settings_control">Sterowanie</string>
+    <string name="settings_crash_report">Raport o awarii</string>
+    <string name="settings_no_crash_reports">Brak raportów o awariach</string>
+    <string name="settings_report_files">Pliki</string>
+    <string name="settings_report_metadata">Metadane</string>
+    <string name="settings_go_crash_log">Dziennik awarii Go</string>
+    <string name="settings_jvm_crash_log">Dziennik awarii JVM</string>
+    <string name="settings_share">Udostępnij</string>
+    <string name="settings_delete_all">Usuń wszystko</string>
+    <string name="settings_confirm_delete_all">Usunąć wszystko?</string>
     <string name="settings_about">Informacje</string>
     <string name="settings_source_code">Kod źródłowy</string>
     <string name="settings_open_link_failed">Nie udało się otworzyć łącza</string>

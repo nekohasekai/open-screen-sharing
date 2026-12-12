@@ -252,6 +252,15 @@
     <string name="settings_keyboard">鍵盤</string>
     <string name="settings_quick_input">快速輸入</string>
     <string name="settings_control">控制</string>
+    <string name="settings_crash_report">當機報告</string>
+    <string name="settings_no_crash_reports">沒有當機報告</string>
+    <string name="settings_report_files">檔案</string>
+    <string name="settings_report_metadata">元數據</string>
+    <string name="settings_go_crash_log">Go 當機日誌</string>
+    <string name="settings_jvm_crash_log">JVM 當機日誌</string>
+    <string name="settings_share">分享</string>
+    <string name="settings_delete_all">全部刪除</string>
+    <string name="settings_confirm_delete_all">要全部刪除嗎？</string>
     <string name="settings_about">關於</string>
     <string name="settings_source_code">原始碼</string>
     <string name="settings_open_link_failed">打開連結失敗</string>

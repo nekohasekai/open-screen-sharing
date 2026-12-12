@@ -252,6 +252,15 @@
     <string name="settings_keyboard">Клавиатура</string>
     <string name="settings_quick_input">Бързо въвеждане</string>
     <string name="settings_control">Управление</string>
+    <string name="settings_crash_report">Доклад за срив</string>
+    <string name="settings_no_crash_reports">Няма доклади за сривове</string>
+    <string name="settings_report_files">Файлове</string>
+    <string name="settings_report_metadata">Метаданни</string>
+    <string name="settings_go_crash_log">Дневник за сривове на Go</string>
+    <string name="settings_jvm_crash_log">Дневник за сривове на JVM</string>
+    <string name="settings_share">Сподели</string>
+    <string name="settings_delete_all">Изтрий всички</string>
+    <string name="settings_confirm_delete_all">Да се изтрие ли всичко?</string>
     <string name="settings_about">Информация</string>
     <string name="settings_source_code">Изходен код</string>
     <string name="settings_open_link_failed">Неуспешно отваряне на връзката</string>

@@ -252,6 +252,15 @@
     <string name="settings_keyboard">Toetsenbord</string>
     <string name="settings_quick_input">Snelle invoer</string>
     <string name="settings_control">Control</string>
+    <string name="settings_crash_report">Crashrapport</string>
+    <string name="settings_no_crash_reports">Geen crashrapporten</string>
+    <string name="settings_report_files">Bestanden</string>
+    <string name="settings_report_metadata">Metadata</string>
+    <string name="settings_go_crash_log">Go-crashlog</string>
+    <string name="settings_jvm_crash_log">JVM-crashlog</string>
+    <string name="settings_share">Deel</string>
+    <string name="settings_delete_all">Verwijder alles</string>
+    <string name="settings_confirm_delete_all">Alles verwijderen?</string>
     <string name="settings_about">Info</string>
     <string name="settings_source_code">Broncode</string>
     <string name="settings_open_link_failed">Kon link niet openen</string>

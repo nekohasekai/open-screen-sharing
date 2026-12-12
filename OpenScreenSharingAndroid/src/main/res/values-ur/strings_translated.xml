@@ -252,6 +252,15 @@
     <string name="settings_keyboard">کی بورڈ</string>
     <string name="settings_quick_input">فوری ان پٹ</string>
     <string name="settings_control">کنٹرول</string>
+    <string name="settings_crash_report">کریش رپورٹ</string>
+    <string name="settings_no_crash_reports">کوئی کریش رپورٹ نہیں</string>
+    <string name="settings_report_files">فائلیں</string>
+    <string name="settings_report_metadata">میٹا ڈیٹا</string>
+    <string name="settings_go_crash_log">Go کریش لاگ</string>
+    <string name="settings_jvm_crash_log">JVM کریش لاگ</string>
+    <string name="settings_share">شیئر کریں</string>
+    <string name="settings_delete_all">سب حذف کریں</string>
+    <string name="settings_confirm_delete_all">سب حذف کریں؟</string>
     <string name="settings_about">بارے میں</string>
     <string name="settings_source_code">سورس کوڈ</string>
     <string name="settings_open_link_failed">لنک کھولا نہیں جا سکا</string>

@@ -252,6 +252,15 @@
     <string name="settings_keyboard">키보드</string>
     <string name="settings_quick_input">빠른 입력</string>
     <string name="settings_control">제어</string>
+    <string name="settings_crash_report">충돌 보고서</string>
+    <string name="settings_no_crash_reports">충돌 보고서 없음</string>
+    <string name="settings_report_files">파일</string>
+    <string name="settings_report_metadata">메타데이터</string>
+    <string name="settings_go_crash_log">Go 충돌 로그</string>
+    <string name="settings_jvm_crash_log">JVM 충돌 로그</string>
+    <string name="settings_share">공유</string>
+    <string name="settings_delete_all">모두 삭제</string>
+    <string name="settings_confirm_delete_all">모두 삭제하겠습니까?</string>
     <string name="settings_about">정보</string>
     <string name="settings_source_code">소스 코드</string>
     <string name="settings_open_link_failed">링크를 열 수 없음</string>

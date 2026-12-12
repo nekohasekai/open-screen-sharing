@@ -26,11 +26,10 @@ const (
 	ffmpegSourceRoot   = "build/ffmpeg-src"
 	ffmpegBuildRoot    = "build/ffmpeg-build"
 	ffmpegInstallRoot  = "build/ffmpeg-install"
-	nativeSourceDir    = "OpenScreenSharingWindows/Native/screensharing_av"
+	nativeSourceDir    = "OpenScreenSharingWindows/Native"
 	patchFileName      = "ffmpeg-low-delay.patch"
 	propsFileName      = "ScreensharingAv.props"
 	nativeOutputRoot   = "build/screensharing_av-windows"
-	outputLibraryName  = "screensharing_av.dll"
 	extraCompilerFlags = "-O3 -g0 -ffunction-sections -fdata-sections"
 )
 
@@ -88,11 +87,11 @@ func buildAll(archList string, forceRebuild bool) error {
 	if err != nil {
 		return E.Cause(err, "locate zig")
 	}
-	absNativeSourceDir, err := filepath.Abs(nativeSourceDir)
+	avSourceDir, err := filepath.Abs(filepath.Join(nativeSourceDir, "screensharing_av"))
 	if err != nil {
 		return err
 	}
-	absPatchPath := filepath.Join(absNativeSourceDir, patchFileName)
+	absPatchPath := filepath.Join(avSourceDir, patchFileName)
 	patchHash, err := fileSHA256(absPatchPath)
 	if err != nil {
 		return E.Cause(err, "hash ", patchFileName)
@@ -107,13 +106,13 @@ func buildAll(archList string, forceRebuild bool) error {
 	}
 
 	for _, target := range targets {
-		err = buildTarget(target, zigPath, absSourceDir, absNativeSourceDir, patchHash, forceRebuild)
+		err = buildTarget(target, zigPath, absSourceDir, avSourceDir, patchHash, forceRebuild)
 		if err != nil {
 			return E.Cause(err, "build ", target.name)
 		}
 	}
 
-	propsContent, err := os.ReadFile(filepath.Join(absNativeSourceDir, propsFileName))
+	propsContent, err := os.ReadFile(filepath.Join(avSourceDir, propsFileName))
 	if err != nil {
 		return E.Cause(err, "read ", propsFileName)
 	}
@@ -182,7 +181,7 @@ func buildTarget(
 	target targetSpec,
 	zigPath string,
 	ffmpegSourceDir string,
-	absNativeSourceDir string,
+	avSourceDir string,
 	patchHash string,
 	forceRebuild bool,
 ) error {
@@ -212,46 +211,48 @@ func buildTarget(
 	if err != nil {
 		return err
 	}
-	outputDLL, err := filepath.Abs(filepath.Join(outputDir, outputLibraryName))
-	if err != nil {
-		return err
-	}
 	tmpDir := filepath.Join(buildDir, "tmp")
 	err = os.MkdirAll(tmpDir, 0o755)
 	if err != nil {
 		return err
 	}
 
-	log.Print("linking ", filepath.Join(outputDir, outputLibraryName))
-	linkArgs := append([]string{
+	linkFlags := append([]string{
 		"cc",
 		"-target", target.zigTarget,
 		"-fno-sanitize=undefined",
 		"-std=c17",
 		"-s",
 		"-shared",
+		"-Wl,--gc-sections",
 	}, strings.Fields(extraCompilerFlags)...)
-	linkArgs = append(linkArgs,
+	linkDLL := func(name, source string, inputs ...string) error {
+		outputDLL := filepath.Join(outputDir, name+".dll")
+		log.Print("linking ", outputDLL)
+		args := append(linkFlags, "-o", outputDLL, source)
+		linkCmd := exec.Command(zigPath, append(args, inputs...)...)
+		linkCmd.Env = withTempEnv(tmpDir)
+		err := runCommand(linkCmd)
+		if err != nil {
+			return E.Cause(err, "link ", outputDLL)
+		}
+		base := filepath.Join(outputDir, strings.TrimSuffix(filepath.Base(source), ".c"))
+		_ = os.Remove(base + ".lib")
+		_ = os.Remove(base + ".pdb")
+		return nil
+	}
+	err = linkDLL("screensharing_av", filepath.Join(avSourceDir, "screensharing_av.c"),
 		"-I"+filepath.Join(installDir, "include"),
-		"-I"+absNativeSourceDir,
-		"-o", outputDLL,
-		filepath.Join(absNativeSourceDir, "screensharing_av.c"),
+		"-I"+avSourceDir,
 		filepath.Join(installDir, "lib", "libavcodec.a"),
 		filepath.Join(installDir, "lib", "libavutil.a"),
 		"-lbcrypt",
 		"-lm",
-		"-Wl,--gc-sections",
 	)
-	linkCmd := exec.Command(zigPath, linkArgs...)
-	linkCmd.Env = withTempEnv(tmpDir)
-	err = runCommand(linkCmd)
 	if err != nil {
-		return E.Cause(err, "link ", outputDLL)
+		return err
 	}
-	baseOutput := strings.TrimSuffix(outputDLL, ".dll")
-	_ = os.Remove(baseOutput + ".lib")
-	_ = os.Remove(baseOutput + ".pdb")
-	return nil
+	return linkDLL("OpenScreenSharing_wer", filepath.Join(nativeSourceDir, "wer", "wer.c"), "-ldbghelp", "-lpsapi")
 }
 
 func ffmpegConfigureArgs(target targetSpec, ffmpegSourceDir string, shimDir string, installDir string) []string {

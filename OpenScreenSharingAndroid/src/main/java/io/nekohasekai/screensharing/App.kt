@@ -1,6 +1,7 @@
 package io.nekohasekai.screensharing
 
 import android.app.Application
+import io.nekohasekai.screensharing.app.CrashReports
 import io.nekohasekai.screensharing.session.DecoderCapabilities
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -10,6 +11,7 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        CrashReports.install()
         DecoderCapabilities.prepare()
     }
 

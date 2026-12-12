@@ -47,6 +47,7 @@ struct SettingsView: View {
                         Label("Control", systemImage: "slider.horizontal.3")
                     }
                 }
+                CrashReportSection()
                 Section("About") {
                     Link(destination: Self.sourceCode) {
                         Label("Source Code", systemImage: "chevron.left.forwardslash.chevron.right")

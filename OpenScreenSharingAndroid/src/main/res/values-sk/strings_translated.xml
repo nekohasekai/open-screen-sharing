@@ -252,6 +252,15 @@
     <string name="settings_keyboard">Klávesnica</string>
     <string name="settings_quick_input">Rýchle zadanie</string>
     <string name="settings_control">Ovládanie</string>
+    <string name="settings_crash_report">Hlásenie o páde</string>
+    <string name="settings_no_crash_reports">Žiadne hlásenia o páde</string>
+    <string name="settings_report_files">Súbory</string>
+    <string name="settings_report_metadata">Metadáta</string>
+    <string name="settings_go_crash_log">Denník pádov Go</string>
+    <string name="settings_jvm_crash_log">Denník pádov JVM</string>
+    <string name="settings_share">Zdieľať</string>
+    <string name="settings_delete_all">Vymazať všetko</string>
+    <string name="settings_confirm_delete_all">Vymazať všetko?</string>
     <string name="settings_about">Informácie</string>
     <string name="settings_source_code">Zdrojový kód</string>
     <string name="settings_open_link_failed">Nepodarilo sa otvoriť odkaz</string>

@@ -252,6 +252,15 @@
     <string name="settings_keyboard">కీబోర్డ్</string>
     <string name="settings_quick_input">త్వరిత ఇన్‌పుట్</string>
     <string name="settings_control">నియంత్రణ</string>
+    <string name="settings_crash_report">క్రాష్ రిపోర్ట్</string>
+    <string name="settings_no_crash_reports">క్రాష్ రిపోర్ట్‌లు లేవు</string>
+    <string name="settings_report_files">ఫైల్‌లు</string>
+    <string name="settings_report_metadata">మెటాడేటా</string>
+    <string name="settings_go_crash_log">Go క్రాష్ లాగ్</string>
+    <string name="settings_jvm_crash_log">JVM క్రాష్ లాగ్</string>
+    <string name="settings_share">షేర్ చేయండి</string>
+    <string name="settings_delete_all">అన్నీ తొలగించండి</string>
+    <string name="settings_confirm_delete_all">అన్నీ తొలగించాలా?</string>
     <string name="settings_about">పరిచయం</string>
     <string name="settings_source_code">సోర్స్ కోడ్</string>
     <string name="settings_open_link_failed">లింక్‌ను తెరవడం సాధ్యపడలేదు</string>

@@ -252,6 +252,15 @@
     <string name="settings_keyboard">Клавиатура</string>
     <string name="settings_quick_input">Быстрый ввод</string>
     <string name="settings_control">Управление</string>
+    <string name="settings_crash_report">Отчет о сбое</string>
+    <string name="settings_no_crash_reports">Нет отчетов о сбоях</string>
+    <string name="settings_report_files">Файлы</string>
+    <string name="settings_report_metadata">Метаданные</string>
+    <string name="settings_go_crash_log">Журнал сбоев Go</string>
+    <string name="settings_jvm_crash_log">Журнал сбоев JVM</string>
+    <string name="settings_share">Поделиться</string>
+    <string name="settings_delete_all">Удалить все</string>
+    <string name="settings_confirm_delete_all">Удалить все?</string>
     <string name="settings_about">О приложении</string>
     <string name="settings_source_code">Исходный код</string>
     <string name="settings_open_link_failed">Не удалось открыть ссылку</string>

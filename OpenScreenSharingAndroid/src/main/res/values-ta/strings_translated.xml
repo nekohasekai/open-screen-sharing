@@ -252,6 +252,15 @@
     <string name="settings_keyboard">கீபோர்டு</string>
     <string name="settings_quick_input">விரைவு உள்ளீடு</string>
     <string name="settings_control">கட்டுப்பாடு</string>
+    <string name="settings_crash_report">செயலிழப்பு அறிக்கை</string>
+    <string name="settings_no_crash_reports">செயலிழப்பு அறிக்கைகள் இல்லை</string>
+    <string name="settings_report_files">கோப்புகள்</string>
+    <string name="settings_report_metadata">மெட்டாடேட்டா</string>
+    <string name="settings_go_crash_log">Go செயலிழப்பு பதிவு</string>
+    <string name="settings_jvm_crash_log">JVM செயலிழப்பு பதிவு</string>
+    <string name="settings_share">பகிர்</string>
+    <string name="settings_delete_all">அனைத்தையும் நீக்கு</string>
+    <string name="settings_confirm_delete_all">அனைத்தையும் நீக்கவா?</string>
     <string name="settings_about">அறிமுகம்</string>
     <string name="settings_source_code">மூலக் குறியீடு</string>
     <string name="settings_open_link_failed">இணைப்பைத் திறக்க முடியவில்லை</string>

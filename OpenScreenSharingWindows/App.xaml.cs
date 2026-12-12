@@ -119,9 +119,9 @@ public partial class ScreenSharingApp : Application
 
     private static void OnUnhandledException(object sender, Microsoft.UI.Xaml.UnhandledExceptionEventArgs e)
     {
-        Program.AppendCrashLog(e.Message, e.Exception);
-        Trace.TraceError($"[app] unhandled exception: {e.Message} {e.Exception}");
         e.Handled = e.Exception?.HResult != LayoutCycleError;
+        Program.AppendCrashLog(e.Message, e.Exception, fatal: !e.Handled);
+        Trace.TraceError($"[app] unhandled exception: {e.Message} {e.Exception}");
     }
 
     private static void OnUnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)

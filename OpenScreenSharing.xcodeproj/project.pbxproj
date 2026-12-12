@@ -11,6 +11,7 @@
 		5C0000000000000000000202 /* GRDB in Frameworks */ = {isa = PBXBuildFile; productRef = 5C0000000000000000000A02 /* GRDB */; };
 		5C0000000000000000000203 /* Atomics in Frameworks */ = {isa = PBXBuildFile; productRef = 5C0000000000000000000A04 /* Atomics */; };
 		5C0000000000000000000204 /* Perception in Frameworks */ = {isa = PBXBuildFile; productRef = 5C0000000000000000000A06 /* Perception */; };
+		5C0000000000000000000205 /* CrashReporter in Frameworks */ = {isa = PBXBuildFile; productRef = 5C0000000000000000000A08 /* CrashReporter */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -54,6 +55,7 @@
 				5C0000000000000000000202 /* GRDB in Frameworks */,
 				5C0000000000000000000203 /* Atomics in Frameworks */,
 				5C0000000000000000000204 /* Perception in Frameworks */,
+				5C0000000000000000000205 /* CrashReporter in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -108,6 +110,7 @@
 				5C0000000000000000000A02 /* GRDB */,
 				5C0000000000000000000A04 /* Atomics */,
 				5C0000000000000000000A06 /* Perception */,
+				5C0000000000000000000A08 /* CrashReporter */,
 			);
 			productName = OpenScreenSharing;
 			productReference = 5C0000000000000000000101 /* Screen Sharing.app */;
@@ -191,6 +194,7 @@
 				5C0000000000000000000A01 /* XCRemoteSwiftPackageReference "GRDB" */,
 				5C0000000000000000000A03 /* XCRemoteSwiftPackageReference "swift-atomics" */,
 				5C0000000000000000000A05 /* XCRemoteSwiftPackageReference "swift-perception" */,
+				5C0000000000000000000A07 /* XCRemoteSwiftPackageReference "plcrashreporter" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 5C0000000000000000000013 /* Products */;
@@ -486,6 +490,14 @@
 				minimumVersion = 2.0.12;
 			};
 		};
+		5C0000000000000000000A07 /* XCRemoteSwiftPackageReference "plcrashreporter" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/microsoft/plcrashreporter.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 1.12.2;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -503,6 +515,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = 5C0000000000000000000A05 /* XCRemoteSwiftPackageReference "swift-perception" */;
 			productName = Perception;
+		};
+		5C0000000000000000000A08 /* CrashReporter */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 5C0000000000000000000A07 /* XCRemoteSwiftPackageReference "plcrashreporter" */;
+			productName = CrashReporter;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

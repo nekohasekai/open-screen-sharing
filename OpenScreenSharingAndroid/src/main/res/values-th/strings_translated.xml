@@ -252,6 +252,15 @@
     <string name="settings_keyboard">แป้นพิมพ์</string>
     <string name="settings_quick_input">ป้อนข้อมูลด่วน</string>
     <string name="settings_control">ควบคุม</string>
+    <string name="settings_crash_report">รายงานการขัดข้อง</string>
+    <string name="settings_no_crash_reports">ไม่มีรายงานการขัดข้อง</string>
+    <string name="settings_report_files">ไฟล์</string>
+    <string name="settings_report_metadata">ข้อมูลเมตา</string>
+    <string name="settings_go_crash_log">บันทึกการขัดข้องของ Go</string>
+    <string name="settings_jvm_crash_log">บันทึกการขัดข้องของ JVM</string>
+    <string name="settings_share">แชร์</string>
+    <string name="settings_delete_all">ลบทั้งหมด</string>
+    <string name="settings_confirm_delete_all">ลบทั้งหมดหรือไม่</string>
     <string name="settings_about">เกี่ยวกับ</string>
     <string name="settings_source_code">ซอร์สโค้ด</string>
     <string name="settings_open_link_failed">ไม่สามารถเปิดลิงก์ได้</string>

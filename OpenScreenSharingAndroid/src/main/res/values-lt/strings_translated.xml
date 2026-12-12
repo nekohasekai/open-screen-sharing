@@ -252,6 +252,15 @@
     <string name="settings_keyboard">Klaviatūra</string>
     <string name="settings_quick_input">Spartusis įvedimas</string>
     <string name="settings_control">Valdymas</string>
+    <string name="settings_crash_report">Strigties ataskaita</string>
+    <string name="settings_no_crash_reports">Strigties ataskaitų nėra</string>
+    <string name="settings_report_files">Failai</string>
+    <string name="settings_report_metadata">Metaduomenys</string>
+    <string name="settings_go_crash_log">Go strigties žurnalas</string>
+    <string name="settings_jvm_crash_log">JVM strigties žurnalas</string>
+    <string name="settings_share">Bendrinti</string>
+    <string name="settings_delete_all">Ištrinti viską</string>
+    <string name="settings_confirm_delete_all">Ištrinti viską?</string>
     <string name="settings_about">Apie</string>
     <string name="settings_source_code">Šaltinio kodas</string>
     <string name="settings_open_link_failed">Nepavyko atidaryti nuorodos</string>

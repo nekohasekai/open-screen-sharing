@@ -252,6 +252,15 @@
     <string name="settings_keyboard">କୀ’ବୋର୍ଡ୍</string>
     <string name="settings_quick_input">ଦ୍ରୁତ ଇନପୁଟ୍</string>
     <string name="settings_control">କଣ୍ଟ୍ରୋଲ୍</string>
+    <string name="settings_crash_report">କ୍ରାସ୍ ରିପୋର୍ଟ</string>
+    <string name="settings_no_crash_reports">କୌଣସି କ୍ରାସ୍ ରିପୋର୍ଟ ନାହିଁ</string>
+    <string name="settings_report_files">ଫାଇଲ୍‌ଗୁଡ଼ିକ</string>
+    <string name="settings_report_metadata">ମେଟାଡାଟା</string>
+    <string name="settings_go_crash_log">Go କ୍ରାସ୍ ଲଗ୍</string>
+    <string name="settings_jvm_crash_log">JVM କ୍ରାସ୍ ଲଗ୍</string>
+    <string name="settings_share">ସେୟାର୍ କରନ୍ତୁ</string>
+    <string name="settings_delete_all">ସବୁ ଡିଲିଟ୍ କରନ୍ତୁ</string>
+    <string name="settings_confirm_delete_all">ସବୁ ଡିଲିଟ୍ କରିବେ?</string>
     <string name="settings_about">ବିଷୟରେ</string>
     <string name="settings_source_code">ସୋର୍ସ୍ କୋଡ୍</string>
     <string name="settings_open_link_failed">ଲିଙ୍କ୍ ଖୋଲାଯାଇପାରିଲା ନାହିଁ</string>

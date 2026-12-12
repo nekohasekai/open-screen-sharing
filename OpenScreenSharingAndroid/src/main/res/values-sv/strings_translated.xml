@@ -252,6 +252,15 @@
     <string name="settings_keyboard">Tangentbord</string>
     <string name="settings_quick_input">Snabbinmatning</string>
     <string name="settings_control">Kontroll</string>
+    <string name="settings_crash_report">Kraschrapport</string>
+    <string name="settings_no_crash_reports">Inga kraschrapporter</string>
+    <string name="settings_report_files">Filer</string>
+    <string name="settings_report_metadata">Metadata</string>
+    <string name="settings_go_crash_log">Go-kraschlogg</string>
+    <string name="settings_jvm_crash_log">JVM-kraschlogg</string>
+    <string name="settings_share">Dela</string>
+    <string name="settings_delete_all">Radera alla</string>
+    <string name="settings_confirm_delete_all">Vill du radera alla?</string>
     <string name="settings_about">Om</string>
     <string name="settings_source_code">Källkod</string>
     <string name="settings_open_link_failed">Det gick inte att öppna länken</string>

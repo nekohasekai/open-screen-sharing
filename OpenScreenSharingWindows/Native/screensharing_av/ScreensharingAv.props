@@ -9,11 +9,12 @@
       <_ScreensharingAvRid Condition="'$(_ScreensharingAvRid)' == '' and '$(Platform)' == 'x64'">win-x64</_ScreensharingAvRid>
       <_ScreensharingAvRid Condition="'$(_ScreensharingAvRid)' == '' and (('$(NETCoreSdkRuntimeIdentifier)' != '' and $(NETCoreSdkRuntimeIdentifier.Contains('arm64'))) or '$(PROCESSOR_ARCHITECTURE)' == 'ARM64')">win-arm64</_ScreensharingAvRid>
       <_ScreensharingAvRid Condition="'$(_ScreensharingAvRid)' == ''">win-x64</_ScreensharingAvRid>
-      <_ScreensharingAvDll>$(MSBuildThisFileDirectory)runtimes\$(_ScreensharingAvRid)\native\screensharing_av.dll</_ScreensharingAvDll>
+      <_ScreensharingNativeDir>$(MSBuildThisFileDirectory)runtimes\$(_ScreensharingAvRid)\native</_ScreensharingNativeDir>
     </PropertyGroup>
-    <Error Condition="!Exists('$(_ScreensharingAvDll)')" Text="$(_ScreensharingAvDll) does not exist; build screensharing_av for $(_ScreensharingAvRid)." />
     <ItemGroup>
-      <ContentWithTargetPath Include="$(_ScreensharingAvDll)" TargetPath="screensharing_av.dll" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+      <_ScreensharingNativeDll Include="$(_ScreensharingNativeDir)\screensharing_av.dll;$(_ScreensharingNativeDir)\OpenScreenSharing_wer.dll" />
+      <ContentWithTargetPath Include="@(_ScreensharingNativeDll)" TargetPath="%(_ScreensharingNativeDll.Filename)%(_ScreensharingNativeDll.Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
+    <Error Condition="!Exists('%(_ScreensharingNativeDll.Identity)')" Text="%(_ScreensharingNativeDll.Identity) does not exist; run make av_windows." />
   </Target>
 </Project>

@@ -252,6 +252,15 @@
     <string name="settings_keyboard">Clavier</string>
     <string name="settings_quick_input">Saisie rapide</string>
     <string name="settings_control">Contrôle</string>
+    <string name="settings_crash_report">Rapport de plantage</string>
+    <string name="settings_no_crash_reports">Aucun rapport de plantage</string>
+    <string name="settings_report_files">Fichiers</string>
+    <string name="settings_report_metadata">Métadonnées</string>
+    <string name="settings_go_crash_log">Journal de plantage Go</string>
+    <string name="settings_jvm_crash_log">Journal de plantage JVM</string>
+    <string name="settings_share">Partager</string>
+    <string name="settings_delete_all">Tout supprimer</string>
+    <string name="settings_confirm_delete_all">Tout supprimer?</string>
     <string name="settings_about">Informations</string>
     <string name="settings_source_code">Code source</string>
     <string name="settings_open_link_failed">Impossible d’ouvrir le lien</string>

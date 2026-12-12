@@ -252,6 +252,15 @@
     <string name="settings_keyboard">Пернетақта</string>
     <string name="settings_quick_input">Жылдам енгізу</string>
     <string name="settings_control">Басқару</string>
+    <string name="settings_crash_report">Істен шығу туралы есеп</string>
+    <string name="settings_no_crash_reports">Істен шығу туралы есептер жоқ</string>
+    <string name="settings_report_files">Файлдар</string>
+    <string name="settings_report_metadata">Метадеректер</string>
+    <string name="settings_go_crash_log">Go істен шығу журналы</string>
+    <string name="settings_jvm_crash_log">JVM істен шығу журналы</string>
+    <string name="settings_share">Бөлісу</string>
+    <string name="settings_delete_all">Барлығын жою</string>
+    <string name="settings_confirm_delete_all">Барлығын жою керек пе?</string>
     <string name="settings_about">Туралы</string>
     <string name="settings_source_code">Бастапқы код</string>
     <string name="settings_open_link_failed">Сілтемені ашу мүмкін болмады</string>

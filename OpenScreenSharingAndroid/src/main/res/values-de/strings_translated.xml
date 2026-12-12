@@ -252,6 +252,15 @@
     <string name="settings_keyboard">Tastatur</string>
     <string name="settings_quick_input">Schnelleingabe</string>
     <string name="settings_control">Steuerung</string>
+    <string name="settings_crash_report">Absturzbericht</string>
+    <string name="settings_no_crash_reports">Keine Absturzberichte</string>
+    <string name="settings_report_files">Dateien</string>
+    <string name="settings_report_metadata">Metadaten</string>
+    <string name="settings_go_crash_log">Go-Absturzprotokoll</string>
+    <string name="settings_jvm_crash_log">JVM-Absturzprotokoll</string>
+    <string name="settings_share">Teilen</string>
+    <string name="settings_delete_all">Alle löschen</string>
+    <string name="settings_confirm_delete_all">Alle löschen?</string>
     <string name="settings_about">Info</string>
     <string name="settings_source_code">Quellcode</string>
     <string name="settings_open_link_failed">Link konnte nicht geöffnet werden</string>

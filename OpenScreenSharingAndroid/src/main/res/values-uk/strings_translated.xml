@@ -252,6 +252,15 @@
     <string name="settings_keyboard">Клавіатура</string>
     <string name="settings_quick_input">Швидке введення</string>
     <string name="settings_control">Керування</string>
+    <string name="settings_crash_report">Звіт про збій</string>
+    <string name="settings_no_crash_reports">Немає звітів про збої</string>
+    <string name="settings_report_files">Файли</string>
+    <string name="settings_report_metadata">Метадані</string>
+    <string name="settings_go_crash_log">Журнал збоїв Go</string>
+    <string name="settings_jvm_crash_log">Журнал збоїв JVM</string>
+    <string name="settings_share">Поширити</string>
+    <string name="settings_delete_all">Видалити все</string>
+    <string name="settings_confirm_delete_all">Видалити все?</string>
     <string name="settings_about">Про програму</string>
     <string name="settings_source_code">Вихідний код</string>
     <string name="settings_open_link_failed">Не вдалося відкрити посилання</string>

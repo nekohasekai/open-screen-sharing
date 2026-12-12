@@ -252,6 +252,15 @@
     <string name="settings_keyboard">Billentyűzet</string>
     <string name="settings_quick_input">Gyors bevitel</string>
     <string name="settings_control">Vezérlés</string>
+    <string name="settings_crash_report">Összeomlási jelentés</string>
+    <string name="settings_no_crash_reports">Nincsenek összeomlási jelentések</string>
+    <string name="settings_report_files">Fájlok</string>
+    <string name="settings_report_metadata">Metaadatok</string>
+    <string name="settings_go_crash_log">Go összeomlási napló</string>
+    <string name="settings_jvm_crash_log">JVM összeomlási napló</string>
+    <string name="settings_share">Megosztás</string>
+    <string name="settings_delete_all">Összes törlése</string>
+    <string name="settings_confirm_delete_all">Törli az összeset?</string>
     <string name="settings_about">Névjegy</string>
     <string name="settings_source_code">Forráskód</string>
     <string name="settings_open_link_failed">Nem sikerült megnyitni a hivatkozást</string>

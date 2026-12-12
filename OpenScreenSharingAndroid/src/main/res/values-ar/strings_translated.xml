@@ -252,6 +252,15 @@
     <string name="settings_keyboard">لوحة المفاتيح</string>
     <string name="settings_quick_input">إدخال سريع</string>
     <string name="settings_control">التحكم</string>
+    <string name="settings_crash_report">تقرير الأعطال</string>
+    <string name="settings_no_crash_reports">لا توجد تقارير أعطال</string>
+    <string name="settings_report_files">الملفات</string>
+    <string name="settings_report_metadata">البيانات الوصفية</string>
+    <string name="settings_go_crash_log">سجل أعطال Go</string>
+    <string name="settings_jvm_crash_log">سجل أعطال JVM</string>
+    <string name="settings_share">مشاركة</string>
+    <string name="settings_delete_all">حذف الكل</string>
+    <string name="settings_confirm_delete_all">هل تريد حذف الكل؟</string>
     <string name="settings_about">حول</string>
     <string name="settings_source_code">الشفرة المصدرية</string>
     <string name="settings_open_link_failed">تعذر فتح الرابط</string>

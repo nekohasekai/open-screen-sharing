@@ -252,6 +252,15 @@
     <string name="settings_keyboard">Tastiera</string>
     <string name="settings_quick_input">Inserimento rapido</string>
     <string name="settings_control">Controllo</string>
+    <string name="settings_crash_report">Rapporto di arresto anomalo</string>
+    <string name="settings_no_crash_reports">Nessun rapporto di arresto anomalo</string>
+    <string name="settings_report_files">File</string>
+    <string name="settings_report_metadata">Metadati</string>
+    <string name="settings_go_crash_log">Log degli arresti anomali di Go</string>
+    <string name="settings_jvm_crash_log">Log degli arresti anomali della JVM</string>
+    <string name="settings_share">Condividi</string>
+    <string name="settings_delete_all">Elimina tutto</string>
+    <string name="settings_confirm_delete_all">Vuoi eliminare tutto?</string>
     <string name="settings_about">Informazioni</string>
     <string name="settings_source_code">Codice sorgente</string>
     <string name="settings_open_link_failed">Impossibile aprire il link</string>

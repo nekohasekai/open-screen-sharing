@@ -27,6 +27,16 @@
                                     Click="OnControlClick" />
             </local:SettingsGroup>
 
+            <TextBlock Style="{StaticResource SettingsSectionHeaderTextStyle}" Text="{x:Bind app:L.Tr('Debug')}" />
+            <local:SettingsGroup>
+                <local:SettingsCard Style="{StaticResource SettingsNavigationCardStyle}"
+                                    Header="{x:Bind app:L.Tr('Crash Report')}"
+                                    Glyph="&#xE9D9;"
+                                    Click="OnCrashReportsClick">
+                    <InfoBadge x:Name="UnreadReports" Visibility="Collapsed" />
+                </local:SettingsCard>
+            </local:SettingsGroup>
+
             <TextBlock Style="{StaticResource SettingsSectionHeaderTextStyle}" Text="{x:Bind app:L.Tr('About')}" />
             <local:SettingsGroup>
                 <local:SettingsCard Style="{StaticResource SettingsActionCardStyle}"

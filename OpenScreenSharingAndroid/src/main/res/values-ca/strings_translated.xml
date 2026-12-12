@@ -252,6 +252,15 @@
     <string name="settings_keyboard">Teclat</string>
     <string name="settings_quick_input">Entrada ràpida</string>
     <string name="settings_control">Control</string>
+    <string name="settings_crash_report">Informe de fallada</string>
+    <string name="settings_no_crash_reports">Cap informe de fallada</string>
+    <string name="settings_report_files">Arxius</string>
+    <string name="settings_report_metadata">Metadades</string>
+    <string name="settings_go_crash_log">Registre de fallades de Go</string>
+    <string name="settings_jvm_crash_log">Registre de fallades de la JVM</string>
+    <string name="settings_share">Comparteix</string>
+    <string name="settings_delete_all">Elimina-ho tot</string>
+    <string name="settings_confirm_delete_all">Vols eliminar-ho tot?</string>
     <string name="settings_about">Informació</string>
     <string name="settings_source_code">Codi font</string>
     <string name="settings_open_link_failed">No s’ha pogut obrir l’enllaç</string>

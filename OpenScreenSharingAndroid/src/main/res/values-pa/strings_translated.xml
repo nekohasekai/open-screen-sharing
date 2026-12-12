@@ -252,6 +252,15 @@
     <string name="settings_keyboard">ਕੀਬੋਰਡ</string>
     <string name="settings_quick_input">ਤੇਜ਼ ਇਨਪੁੱਟ</string>
     <string name="settings_control">ਕੰਟਰੋਲ</string>
+    <string name="settings_crash_report">ਕ੍ਰੈਸ਼ ਰਿਪੋਰਟ</string>
+    <string name="settings_no_crash_reports">ਕੋਈ ਕ੍ਰੈਸ਼ ਰਿਪੋਰਟ ਨਹੀਂ</string>
+    <string name="settings_report_files">ਫ਼ਾਈਲਾਂ</string>
+    <string name="settings_report_metadata">ਮੈਟਾਡਾਟਾ</string>
+    <string name="settings_go_crash_log">Go ਕ੍ਰੈਸ਼ ਲੌਗ</string>
+    <string name="settings_jvm_crash_log">JVM ਕ੍ਰੈਸ਼ ਲੌਗ</string>
+    <string name="settings_share">ਸਾਂਝਾ ਕਰੋ</string>
+    <string name="settings_delete_all">ਸਭ ਮਿਟਾਓ</string>
+    <string name="settings_confirm_delete_all">ਕੀ ਸਭ ਮਿਟਾਉਣਾ ਹੈ?</string>
     <string name="settings_about">ਇਸ ਬਾਰੇ</string>
     <string name="settings_source_code">ਸਰੋਤ ਕੋਡ</string>
     <string name="settings_open_link_failed">ਲਿੰਕ ਖੋਲ੍ਹਿਆ ਨਹੀਂ ਜਾ ਸਕਿਆ</string>

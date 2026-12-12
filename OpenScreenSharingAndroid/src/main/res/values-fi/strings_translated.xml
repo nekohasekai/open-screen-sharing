@@ -252,6 +252,15 @@
     <string name="settings_keyboard">Näppäimistö</string>
     <string name="settings_quick_input">Pikasyöttö</string>
     <string name="settings_control">Ohjaus</string>
+    <string name="settings_crash_report">Kaatumisraportti</string>
+    <string name="settings_no_crash_reports">Ei kaatumisraportteja</string>
+    <string name="settings_report_files">Tiedostot</string>
+    <string name="settings_report_metadata">Metatiedot</string>
+    <string name="settings_go_crash_log">Go-kaatumisloki</string>
+    <string name="settings_jvm_crash_log">JVM-kaatumisloki</string>
+    <string name="settings_share">Jaa</string>
+    <string name="settings_delete_all">Poista kaikki</string>
+    <string name="settings_confirm_delete_all">Poistetaanko kaikki?</string>
     <string name="settings_about">Tietoja</string>
     <string name="settings_source_code">Lähdekoodi</string>
     <string name="settings_open_link_failed">Linkin avaaminen ei onnistunut</string>

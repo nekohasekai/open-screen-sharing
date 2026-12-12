@@ -252,6 +252,15 @@
     <string name="settings_keyboard">Tastatur</string>
     <string name="settings_quick_input">Hurtiginntasting</string>
     <string name="settings_control">Kontroll</string>
+    <string name="settings_crash_report">Krasjrapport</string>
+    <string name="settings_no_crash_reports">Ingen krasjrapporter</string>
+    <string name="settings_report_files">Filer</string>
+    <string name="settings_report_metadata">Metadata</string>
+    <string name="settings_go_crash_log">Go-krasjlogg</string>
+    <string name="settings_jvm_crash_log">JVM-krasjlogg</string>
+    <string name="settings_share">Del</string>
+    <string name="settings_delete_all">Slett alle</string>
+    <string name="settings_confirm_delete_all">Vil du slette alle?</string>
     <string name="settings_about">Om</string>
     <string name="settings_source_code">Kildekode</string>
     <string name="settings_open_link_failed">Kunne ikke åpne lenken</string>

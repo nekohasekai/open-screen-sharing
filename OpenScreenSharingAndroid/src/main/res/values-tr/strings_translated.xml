@@ -252,6 +252,15 @@
     <string name="settings_keyboard">Klavye</string>
     <string name="settings_quick_input">Hızlı Giriş</string>
     <string name="settings_control">Kontrol</string>
+    <string name="settings_crash_report">Çökme Raporu</string>
+    <string name="settings_no_crash_reports">Çökme Raporu Yok</string>
+    <string name="settings_report_files">Dosyalar</string>
+    <string name="settings_report_metadata">Meta Veriler</string>
+    <string name="settings_go_crash_log">Go Çökme Günlüğü</string>
+    <string name="settings_jvm_crash_log">JVM Çökme Günlüğü</string>
+    <string name="settings_share">Paylaş</string>
+    <string name="settings_delete_all">Tümünü Sil</string>
+    <string name="settings_confirm_delete_all">Tümü Silinsin mi?</string>
     <string name="settings_about">Hakkında</string>
     <string name="settings_source_code">Kaynak Kod</string>
     <string name="settings_open_link_failed">Bağlantı Açılamadı</string>

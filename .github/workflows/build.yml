@@ -83,7 +83,7 @@ jobs:
           echo "build_number=$((PREVIOUS + 1))"
           echo "build_number=$((PREVIOUS + 1))" >> "$GITHUB_OUTPUT"
           echo "library_hash=${{ hashFiles('go.mod', 'go.sum', 'libsharing/**', 'internal/**', 'cmd/internal/build_libsharing/**') }}" >> "$GITHUB_OUTPUT"
-          echo "windows_av_hash=${{ hashFiles('cmd/internal/build_windows_av/**', 'OpenScreenSharingWindows/Native/screensharing_av/**') }}" >> "$GITHUB_OUTPUT"
+          echo "windows_av_hash=${{ hashFiles('cmd/internal/build_windows_av/**', 'OpenScreenSharingWindows/Native/**') }}" >> "$GITHUB_OUTPUT"
         env:
           ASC_KEY: ${{ secrets.ASC_KEY }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -513,13 +513,13 @@ jobs:
         if: steps.library.outputs.cache-hit != 'true'
         run: go run ./cmd/internal/build_libsharing -target windows
   build_windows_av:
-    name: Build Windows media library
+    name: Build Windows native libraries
     if: needs.calculate_version.outputs.windows_changed == 'true'
     runs-on: ubuntu-latest
     needs:
       - calculate_version
     steps:
-      - name: Cache media library
+      - name: Cache native libraries
         id: av
         uses: actions/cache@v4
         with:
@@ -551,7 +551,7 @@ jobs:
           path: ~/go/pkg/mod
           key: go-mod-${{ hashFiles('go.sum') }}
           restore-keys: go-mod-
-      - name: Build media library
+      - name: Build native libraries
         if: steps.av.outputs.cache-hit != 'true'
         run: go run ./cmd/internal/build_windows_av
   build_windows:
@@ -595,7 +595,7 @@ jobs:
           key: libsharing-windows-${{ needs.calculate_version.outputs.library_hash }}
           fail-on-cache-miss: true
           enableCrossOsArchive: true
-      - name: Restore media library
+      - name: Restore native libraries
         uses: actions/cache/restore@v4
         with:
           path: build/screensharing_av-windows

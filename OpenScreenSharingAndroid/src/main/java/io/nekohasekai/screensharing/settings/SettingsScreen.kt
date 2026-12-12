@@ -13,6 +13,7 @@ import androidx.compose.material.icons.automirrored.outlined.Input
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.AspectRatio
+import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Fullscreen
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.outlined.ScreenRotation
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.ZoomIn
+import androidx.compose.material3.Badge
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Text
@@ -215,6 +217,23 @@ fun NavGraphBuilder.settingsDestinations(navController: NavController) {
     ) {
         CursorStyleView(back)
     }
+    for (path in listOf("crash_reports", "crash_reports/{name}", "crash_reports/{name}/{file}")) {
+        composable(
+            "settings/$path",
+            enterTransition = slideInFromRight,
+            exitTransition = slideOutToLeft,
+            popEnterTransition = slideInFromLeft,
+            popExitTransition = slideOutToRight,
+        ) { entry ->
+            CrashReportView(
+                name = entry.arguments?.getString("name"),
+                file = entry.arguments?.getString("file"),
+                navigationIcon = back,
+                onOpen = { navController.navigate("settings/crash_reports/$it") },
+                onClose = { navController.navigateUp() },
+            )
+        }
+    }
 }
 
 @Composable
@@ -229,6 +248,17 @@ private fun SettingsScreen(navController: NavController) {
             SettingsLink(Icons.Outlined.Keyboard, stringResource(R.string.settings_keyboard)) { navController.navigate("settings/keyboard") }
             SettingsLink(Icons.AutoMirrored.Outlined.Input, stringResource(R.string.settings_quick_input)) { navController.navigate("settings/quick_input") }
             SettingsLink(Icons.Outlined.Tune, stringResource(R.string.settings_control)) { navController.navigate("settings/control") }
+        }
+        SectionHeader(stringResource(R.string.model_debug))
+        ListGroup {
+            val unread = crashReports().orEmpty().count { !it.isRead }
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_crash_report)) },
+                leadingContent = { Icon(Icons.Outlined.BugReport, contentDescription = null) },
+                trailingContent = if (unread > 0) ({ Badge { Text(unread.toString()) } }) else null,
+                colors = groupItemColors(),
+                modifier = Modifier.clickable { navController.navigate("settings/crash_reports") },
+            )
         }
         SectionHeader(stringResource(R.string.settings_about))
         ListGroup {

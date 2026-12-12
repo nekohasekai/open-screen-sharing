@@ -252,6 +252,15 @@
     <string name="settings_keyboard">Teclado</string>
     <string name="settings_quick_input">Introdução rápida</string>
     <string name="settings_control">Controlo</string>
+    <string name="settings_crash_report">Relatório de falhas</string>
+    <string name="settings_no_crash_reports">Sem relatórios de falhas</string>
+    <string name="settings_report_files">Ficheiros</string>
+    <string name="settings_report_metadata">Metadados</string>
+    <string name="settings_go_crash_log">Registo de falhas do Go</string>
+    <string name="settings_jvm_crash_log">Registo de falhas da JVM</string>
+    <string name="settings_share">Partilhar</string>
+    <string name="settings_delete_all">Apagar tudo</string>
+    <string name="settings_confirm_delete_all">Apagar tudo?</string>
     <string name="settings_about">Informações</string>
     <string name="settings_source_code">Código‑fonte</string>
     <string name="settings_open_link_failed">Não foi possível abrir a ligação</string>

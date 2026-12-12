@@ -252,6 +252,15 @@
     <string name="settings_keyboard">Bàn phím</string>
     <string name="settings_quick_input">Nhập nhanh</string>
     <string name="settings_control">Điều khiển</string>
+    <string name="settings_crash_report">Báo cáo sự cố</string>
+    <string name="settings_no_crash_reports">Không có báo cáo sự cố</string>
+    <string name="settings_report_files">Tệp</string>
+    <string name="settings_report_metadata">Siêu dữ liệu</string>
+    <string name="settings_go_crash_log">Nhật ký sự cố Go</string>
+    <string name="settings_jvm_crash_log">Nhật ký sự cố JVM</string>
+    <string name="settings_share">Chia sẻ</string>
+    <string name="settings_delete_all">Xóa tất cả</string>
+    <string name="settings_confirm_delete_all">Xóa tất cả?</string>
     <string name="settings_about">Giới thiệu</string>
     <string name="settings_source_code">Mã nguồn</string>
     <string name="settings_open_link_failed">Không thể mở liên kết</string>

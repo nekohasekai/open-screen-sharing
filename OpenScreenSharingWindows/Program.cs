@@ -29,7 +29,7 @@ public static class Program
         {
             if (!ReferenceEquals(e.ExceptionObject, _loggedException))
             {
-                AppendCrashLog("unhandled exception", e.ExceptionObject);
+                AppendCrashLog("unhandled exception", e.ExceptionObject, fatal: true);
             }
         };
         try
@@ -44,6 +44,7 @@ public static class Program
             }
             instance.Activated += OnActivated;
 
+            CrashReports.Install();
             LibsharingLog.Install();
             JumpListManager.InitializeAppUserModelId();
             AppLanguage.Initialize();
@@ -68,22 +69,23 @@ public static class Program
                     UiDispatcher.Post(() => app.HandleActivation(activation, bringToFront: true));
                 }
             });
+            CrashReports.Uninstall();
         }
         catch (Exception ex)
         {
-            AppendCrashLog("startup failed", ex);
+            AppendCrashLog("startup failed", ex, fatal: true);
             _loggedException = ex;
             throw;
         }
     }
 
-    internal static void AppendCrashLog(string message, object? exception)
+    internal static void AppendCrashLog(string message, object? exception, bool fatal)
     {
         try
         {
             lock (CrashLogGate)
             {
-                var path = Path.Combine(AppDirectory.Data, "crash.log");
+                var path = fatal && CrashReports.ManagedLog is { } log ? log : Path.Combine(AppDirectory.Data, "crash.log");
                 var file = new FileInfo(path);
                 if (file.Exists && file.Length > CrashLogLimit)
                 {
