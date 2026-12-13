@@ -1,4 +1,5 @@
 using System.Globalization;
+using Io.Nekohasekai.ScreenSharing.App;
 
 namespace Io.Nekohasekai.ScreenSharing.Model;
 
@@ -51,9 +52,9 @@ public sealed record DeviceAppearance(DeviceAppearance.DeviceKind Kind, DeviceAp
     public string Glyph =>
         Kind switch
         {
-            DeviceKind.Laptop => "\uE7F8",
-            DeviceKind.MacMini or DeviceKind.MacStudio or DeviceKind.MacPro => "\uE977",
-            _ => "\uE7F4",
+            DeviceKind.Laptop => AppIcons.Laptop,
+            DeviceKind.MacMini or DeviceKind.MacStudio or DeviceKind.MacPro => AppIcons.DesktopTower,
+            _ => AppIcons.Desktop,
         };
 
     private static Dictionary<string, DeviceKind> BuildAppleSiliconKinds()

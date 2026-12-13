@@ -22,7 +22,7 @@
                                                   Click="{x:Bind Invoke}"
                                                   ToolTipService.ToolTip="{x:Bind ToolTip}"
                                                   AutomationProperties.Name="{x:Bind Title, Mode=OneWay}">
-                    <FontIcon Glyph="{x:Bind Glyph, Mode=OneWay}" FontSize="{x:Bind IconSize}" />
+                    <FontIcon FontFamily="{StaticResource FilledIconFont}" Glyph="{x:Bind Glyph, Mode=OneWay}" FontSize="{x:Bind IconSize}" />
                 </local:SessionCommandToggleButton>
             </DataTemplate>
 
@@ -35,7 +35,7 @@
                         Click="{x:Bind Invoke}"
                         ToolTipService.ToolTip="{x:Bind ToolTip}"
                         AutomationProperties.Name="{x:Bind Title, Mode=OneWay}">
-                    <FontIcon Glyph="{x:Bind Glyph, Mode=OneWay}" FontSize="{x:Bind IconSize}" />
+                    <FontIcon FontFamily="{StaticResource FilledIconFont}" Glyph="{x:Bind Glyph, Mode=OneWay}" FontSize="{x:Bind IconSize}" />
                 </Button>
             </DataTemplate>
 
@@ -69,7 +69,7 @@
                 Height="32"
                 ToolTipService.ToolTip="{x:Bind app:L.Tr('More')}"
                 AutomationProperties.Name="{x:Bind app:L.Tr('More')}">
-            <FontIcon x:Name="MoreIcon" Glyph="&#xE712;" FontSize="16" />
+            <FontIcon x:Name="MoreIcon" FontFamily="{StaticResource FilledIconFont}" Glyph="{x:Bind app:AppIcons.MoreHorizontal}" FontSize="16" />
         </Button>
     </StackPanel>
 </UserControl>

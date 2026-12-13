@@ -48,10 +48,11 @@
                         AutomationProperties.Name="{x:Bind app:L.Tr('Remove from Toolbar')}">
                     <Grid Width="18" Height="18">
                         <Ellipse Fill="{ThemeResource SystemFillColorCriticalBrush}" />
-                        <FontIcon Glyph="&#xE738;" FontSize="10" Foreground="White" />
+                        <FontIcon FontFamily="{StaticResource FilledIconFont}" Glyph="{x:Bind app:AppIcons.Subtract}" FontSize="10" Foreground="White" />
                     </Grid>
                 </Button>
                 <FontIcon Grid.Column="1"
+                          FontFamily="{StaticResource FilledIconFont}"
                           Glyph="{x:Bind Glyph}"
                           FontSize="16"
                           VerticalAlignment="Center"
@@ -69,7 +70,8 @@
                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                            VerticalAlignment="Center" />
                 <FontIcon Grid.Column="4"
-                          Glyph="&#xE76F;"
+                          FontFamily="{StaticResource FilledIconFont}"
+                          Glyph="{x:Bind app:AppIcons.ReOrderDotsVertical}"
                           FontSize="14"
                           VerticalAlignment="Center"
                           Foreground="{ThemeResource TextFillColorTertiaryBrush}"
@@ -92,9 +94,10 @@
                       VerticalAlignment="Center"
                       AutomationProperties.AccessibilityView="Raw">
                     <Ellipse Fill="{ThemeResource SystemFillColorSuccessBrush}" />
-                    <FontIcon Glyph="&#xE710;" FontSize="10" Foreground="White" />
+                    <FontIcon FontFamily="{StaticResource FilledIconFont}" Glyph="{x:Bind app:AppIcons.Add}" FontSize="10" Foreground="White" />
                 </Grid>
                 <FontIcon Grid.Column="1"
+                          FontFamily="{StaticResource FilledIconFont}"
                           Glyph="{x:Bind Glyph}"
                           FontSize="16"
                           VerticalAlignment="Center"

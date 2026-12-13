@@ -11,19 +11,19 @@
             <local:SettingsGroup>
                 <local:SettingsCard Style="{StaticResource SettingsNavigationCardStyle}"
                                     Header="{x:Bind app:L.Tr('App')}"
-                                    Glyph="&#xECAA;"
+                                    Glyph="{x:Bind app:AppIcons.WindowSettings}"
                                     Click="OnAppClick" />
                 <local:SettingsCard Style="{StaticResource SettingsNavigationCardStyle}"
                                     Header="{x:Bind app:L.Tr('Keyboard')}"
-                                    Glyph="&#xE765;"
+                                    Glyph="{x:Bind app:AppIcons.Keyboard}"
                                     Click="OnKeyboardClick" />
                 <local:SettingsCard Style="{StaticResource SettingsNavigationCardStyle}"
                                     Header="{x:Bind app:L.Tr('Quick Input')}"
-                                    Glyph="&#xE8D2;"
+                                    Glyph="{x:Bind app:AppIcons.TextT}"
                                     Click="OnQuickInputClick" />
                 <local:SettingsCard Style="{StaticResource SettingsNavigationCardStyle}"
                                     Header="{x:Bind app:L.Tr('Control')}"
-                                    Glyph="&#xE9E9;"
+                                    Glyph="{x:Bind app:AppIcons.DesktopCursor}"
                                     Click="OnControlClick" />
             </local:SettingsGroup>
 
@@ -31,7 +31,7 @@
             <local:SettingsGroup>
                 <local:SettingsCard Style="{StaticResource SettingsNavigationCardStyle}"
                                     Header="{x:Bind app:L.Tr('Crash Report')}"
-                                    Glyph="&#xE9D9;"
+                                    Glyph="{x:Bind app:AppIcons.DocumentError}"
                                     Click="OnCrashReportsClick">
                     <InfoBadge x:Name="UnreadReports" Visibility="Collapsed" />
                 </local:SettingsCard>
@@ -41,7 +41,7 @@
             <local:SettingsGroup>
                 <local:SettingsCard Style="{StaticResource SettingsActionCardStyle}"
                                     Header="{x:Bind app:L.Tr('Source Code')}"
-                                    Glyph="&#xE943;"
+                                    Glyph="{x:Bind app:AppIcons.Code}"
                                     Click="OnSourceCodeClick" />
             </local:SettingsGroup>
         </StackPanel>

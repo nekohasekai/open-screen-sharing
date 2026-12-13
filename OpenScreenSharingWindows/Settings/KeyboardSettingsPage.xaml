@@ -14,7 +14,7 @@
                 Padding="0"
                 AutomationProperties.Name="{x:Bind app:L.Tr('Others')}"
                 ToolTipService.ToolTip="{x:Bind app:L.Tr('Others')}">
-            <FontIcon FontSize="16" Glyph="&#xE712;" />
+            <FontIcon FontFamily="{StaticResource FilledIconFont}" FontSize="16" Glyph="{x:Bind app:AppIcons.MoreHorizontal}" />
             <Button.Flyout>
                 <MenuFlyout Placement="BottomEdgeAlignedRight">
                     <MenuFlyoutItem Foreground="{ThemeResource SystemFillColorCriticalBrush}"
@@ -22,7 +22,7 @@
                                     Text="{x:Bind app:L.Tr('Restore Defaults')}"
                                     Click="OnRestoreDefaultsClick">
                         <MenuFlyoutItem.Icon>
-                            <FontIcon Glyph="&#xE75C;" />
+                            <FontIcon FontFamily="{StaticResource FilledIconFont}" Glyph="{x:Bind app:AppIcons.ArrowUndo}" />
                         </MenuFlyoutItem.Icon>
                     </MenuFlyoutItem>
                 </MenuFlyout>
@@ -72,10 +72,11 @@
                                                     </Grid.ColumnDefinitions>
                                                     <TextBlock VerticalAlignment="Center" Text="{x:Bind Trigger, Mode=OneWay}" />
                                                     <FontIcon Grid.Column="1"
+                                                              FontFamily="{StaticResource FilledIconFont}"
                                                               VerticalAlignment="Center"
                                                               FontSize="12"
                                                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                                              Glyph="&#xE72A;"
+                                                              Glyph="{x:Bind app:AppIcons.ArrowRight}"
                                                               MirroredWhenRightToLeft="True" />
                                                     <TextBlock Grid.Column="2"
                                                                VerticalAlignment="Center"
@@ -87,7 +88,7 @@
                                                     <Button Style="{StaticResource SettingsIconButtonStyle}"
                                                             AutomationProperties.Name="{x:Bind app:L.Tr('Delete Mapping')}"
                                                             Click="{x:Bind Delete}">
-                                                        <FontIcon FontSize="12" Glyph="&#xE711;" />
+                                                        <FontIcon FontFamily="{StaticResource FilledIconFont}" FontSize="12" Glyph="{x:Bind app:AppIcons.Dismiss}" />
                                                     </Button>
                                                 </local:SettingsCard.TrailingContent>
                                             </local:SettingsCard>
@@ -96,7 +97,7 @@
                                 </local:SettingsGroup>
                                 <local:SettingsCard Style="{StaticResource SettingsActionCardStyle}"
                                                     Header="{x:Bind app:L.Tr('Add Mapping')}"
-                                                    Glyph="&#xE710;"
+                                                    Glyph="{x:Bind app:AppIcons.Add}"
                                                     Click="{x:Bind Add}" />
                             </local:SettingsGroup>
                         </StackPanel>

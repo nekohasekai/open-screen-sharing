@@ -14,7 +14,7 @@
             <local:SettingsGroup>
                 <local:SettingsCard Style="{StaticResource SettingsNavigationCardStyle}"
                                     Header="{x:Bind app:L.Tr('Cursor Style')}"
-                                    Glyph="&#xE962;"
+                                    Glyph="{x:Bind app:AppIcons.Cursor}"
                                     Click="OnCursorStyleClick">
                     <TextBlock Style="{StaticResource SettingsValueTextStyle}" Text="{x:Bind CursorStyleSummary, Mode=OneWay}" />
                 </local:SettingsCard>

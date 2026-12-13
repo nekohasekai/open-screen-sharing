@@ -24,6 +24,7 @@
                         Source="{ThemeResource TailscaleLogoImage}"
                         Visibility="{x:Bind IsTailscale}" />
                     <FontIcon
+                        FontFamily="{StaticResource FilledIconFont}"
                         FontSize="16"
                         Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
                         Glyph="{x:Bind Glyph}"
@@ -90,7 +91,7 @@
                                 Foreground="{ThemeResource SystemFillColorCriticalBrush}"
                                 Text="{x:Bind app:L.Tr('Delete')}">
                                 <MenuFlyoutItem.Icon>
-                                    <FontIcon Foreground="{ThemeResource SystemFillColorCriticalBrush}" Glyph="&#xE74D;" />
+                                    <FontIcon FontFamily="{StaticResource FilledIconFont}" Foreground="{ThemeResource SystemFillColorCriticalBrush}" Glyph="{x:Bind app:AppIcons.Delete}" />
                                 </MenuFlyoutItem.Icon>
                             </MenuFlyoutItem>
                         </MenuFlyout>
@@ -104,11 +105,12 @@
                                 </Grid.ColumnDefinitions>
                                 <ContentPresenter Content="{x:Bind}" ContentTemplate="{StaticResource EndpointTemplate}" />
                                 <FontIcon
+                                    FontFamily="{StaticResource FilledIconFont}"
                                     Grid.Column="1"
                                     VerticalAlignment="Center"
                                     FontSize="13"
                                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                    Glyph="&#xE974;" />
+                                    Glyph="{x:Bind app:AppIcons.ChevronRight}" />
                             </Grid>
                         </DataTemplate>
                     </ListView.ItemTemplate>
@@ -135,11 +137,12 @@
                                     </Grid.ColumnDefinitions>
                                     <ContentPresenter Content="{x:Bind}" ContentTemplate="{StaticResource EndpointTemplate}" />
                                     <FontIcon
+                                        FontFamily="{StaticResource FilledIconFont}"
                                         Grid.Column="1"
                                         VerticalAlignment="Center"
                                         FontSize="16"
                                         Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
-                                        Glyph="&#xECC8;" />
+                                        Glyph="{x:Bind app:AppIcons.AddCircle}" />
                                 </Grid>
                             </DataTemplate>
                         </ListView.ItemTemplate>

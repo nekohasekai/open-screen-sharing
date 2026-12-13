@@ -15,14 +15,14 @@
                 AutomationProperties.Name="{x:Bind app:L.Tr('Others')}"
                 ToolTipService.ToolTip="{x:Bind app:L.Tr('Others')}"
                 Visibility="Collapsed">
-            <FontIcon FontSize="16" Glyph="&#xE712;" />
+            <FontIcon FontFamily="{StaticResource FilledIconFont}" FontSize="16" Glyph="{x:Bind app:AppIcons.MoreHorizontal}" />
             <Button.Flyout>
                 <MenuFlyout Placement="BottomEdgeAlignedRight">
                     <MenuFlyoutItem Foreground="{ThemeResource SystemFillColorCriticalBrush}"
                                     Text="{x:Bind app:L.Tr('Delete All')}"
                                     Click="OnDeleteAllClick">
                         <MenuFlyoutItem.Icon>
-                            <FontIcon Glyph="&#xE74D;" />
+                            <FontIcon FontFamily="{StaticResource FilledIconFont}" Glyph="{x:Bind app:AppIcons.Delete}" />
                         </MenuFlyoutItem.Icon>
                     </MenuFlyoutItem>
                 </MenuFlyout>
@@ -37,9 +37,10 @@
                     VerticalAlignment="Center"
                     Spacing="16"
                     Visibility="Collapsed">
-            <FontIcon FontSize="48"
+            <FontIcon FontFamily="{StaticResource FilledIconFont}"
+                      FontSize="48"
                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                      Glyph="&#xE9D9;" />
+                      Glyph="{x:Bind app:AppIcons.DocumentError}" />
             <TextBlock Style="{StaticResource SubtitleTextBlockStyle}"
                        Text="{x:Bind app:L.Tr('No Crash Reports')}"
                        TextAlignment="Center"

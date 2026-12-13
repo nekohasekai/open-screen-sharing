@@ -235,7 +235,7 @@ public sealed partial class InputStepItem : INotifyPropertyChanged
     private MenuFlyout BuildKeyMenu(MappingTarget target)
     {
         var menu = new MenuFlyout { Placement = FlyoutPlacementMode.BottomEdgeAlignedLeft };
-        var typeKey = new MenuFlyoutItem { Text = L.Tr("Type Key"), Icon = new FontIcon { Glyph = "" } };
+        var typeKey = new MenuFlyoutItem { Text = L.Tr("Type Key"), Icon = AppIcons.Create(AppIcons.Keyboard) };
         typeKey.Click += (_, _) => _editor.Recorder.Recording = this;
         menu.Items.Add(typeKey);
 
@@ -312,7 +312,7 @@ public sealed partial class InputStepsEditor : UserControl
         for (var index = 0; index < keyKinds.Count; index++)
         {
             var kind = keyKinds[index];
-            var item = new MenuFlyoutItem { Text = kind.Title, Icon = new FontIcon { Glyph = "" } };
+            var item = new MenuFlyoutItem { Text = kind.Title, Icon = AppIcons.Create(AppIcons.Keyboard) };
             item.Click += (_, _) => Items.Add(new InputStepItem(this, new InputStep.KeyStep(KeyCombo.Empty, kind.Target)));
             AddMenu.Items.Insert(index, item);
         }

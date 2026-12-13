@@ -37,7 +37,7 @@
                         <MenuFlyout x:Name="NearbyMenu">
                             <MenuFlyoutItem Click="OnViewDetailsClick" Text="{x:Bind app:L.Tr('View Details')}">
                                 <MenuFlyoutItem.Icon>
-                                    <FontIcon Glyph="&#xE946;" />
+                                    <FontIcon FontFamily="{StaticResource FilledIconFont}" Glyph="{x:Bind app:AppIcons.Info}" />
                                 </MenuFlyoutItem.Icon>
                             </MenuFlyoutItem>
                         </MenuFlyout>

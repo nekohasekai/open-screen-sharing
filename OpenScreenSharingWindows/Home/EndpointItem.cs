@@ -14,7 +14,7 @@ public sealed partial class EndpointItem
         var isLocal = usesHighPerformance
             ? endpoint.NetworkConfiguration.Quality == NetworkQuality.LocalNetwork
             : endpoint.Address.Kind == AddressKind.PrivateNetwork;
-        Glyph = isLocal ? "" : "";
+        Glyph = isLocal ? AppIcons.Wifi4 : AppIcons.Globe;
     }
 
     public ComputerEndpoint Endpoint { get; }

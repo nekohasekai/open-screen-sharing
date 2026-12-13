@@ -40,7 +40,7 @@ internal static class SessionCommandMenus
                 var submenu = new MenuFlyoutSubItem
                 {
                     Text = category.Title(),
-                    Icon = new FontIcon { Glyph = category.Glyph() },
+                    Icon = AppIcons.Create(category.Glyph()),
                 };
                 int? section = null;
                 foreach (var command in offered)
@@ -60,7 +60,7 @@ internal static class SessionCommandMenus
             var customize = new MenuFlyoutItem
             {
                 Text = L.Tr("Customize Toolbar…"),
-                Icon = new FontIcon { Glyph = "" },
+                Icon = AppIcons.Create(AppIcons.Options),
             };
             customize.Click += (_, _) => actions.OpenCustomizeToolbar();
             items.Add(customize);
@@ -105,7 +105,7 @@ internal static class SessionCommandMenus
                 var submenu = new MenuFlyoutSubItem
                 {
                     Text = command.Title(),
-                    Icon = new FontIcon { Glyph = command.Glyph() },
+                    Icon = AppIcons.Create(command.Glyph()),
                 };
                 if (command == SessionCommand.Resolution)
                 {
@@ -122,7 +122,7 @@ internal static class SessionCommandMenus
                     ? new ToggleMenuFlyoutItem { IsChecked = command.IsSelected(controller) }
                     : new MenuFlyoutItem();
                 item.Text = command.Title(controller);
-                item.Icon = new FontIcon { Glyph = command.Glyph(controller) };
+                item.Icon = AppIcons.Create(command.Glyph(controller));
                 item.Click += (_, _) => command.Perform(controller);
                 items.Add(item);
                 break;
@@ -191,7 +191,7 @@ internal static class SessionCommandMenus
         var sync = new ToggleMenuFlyoutItem
         {
             Text = L.Tr("Sync Clipboard"),
-            Icon = new FontIcon { Glyph = "" },
+            Icon = AppIcons.Create(AppIcons.ArrowSync),
             IsChecked = controller.ClipboardSharing,
         };
         sync.Click += (_, _) => controller.SetClipboardSharing(!controller.ClipboardSharing);
@@ -201,7 +201,7 @@ internal static class SessionCommandMenus
         var receive = new MenuFlyoutItem
         {
             Text = L.Tr("Receive Clipboard"),
-            Icon = new FontIcon { Glyph = "" },
+            Icon = AppIcons.Create(AppIcons.ArrowDownload),
             IsEnabled = controller.CanReceiveClipboard(),
         };
         receive.Click += (_, _) => controller.GetClipboardFromRemote();
@@ -210,7 +210,7 @@ internal static class SessionCommandMenus
         var send = new MenuFlyoutItem
         {
             Text = L.Tr("Send Clipboard"),
-            Icon = new FontIcon { Glyph = "" },
+            Icon = AppIcons.Create(AppIcons.ArrowUpload),
             IsEnabled = controller.CanSendClipboard(),
         };
         send.Click += (_, _) => controller.SendClipboardToRemote();

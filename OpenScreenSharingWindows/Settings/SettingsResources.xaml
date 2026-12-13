@@ -5,6 +5,8 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:local="using:Io.Nekohasekai.ScreenSharing.Settings">
 
+    <FontFamily x:Key="FilledIconFont">ms-appx:///Assets/FluentSystemIcons-Filled.ttf#FluentSystemIcons-Filled</FontFamily>
+
     <Style x:Key="SettingsCardButtonStyle" TargetType="Button">
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="BorderThickness" Value="0" />
@@ -89,13 +91,13 @@
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
 
-                            <TextBlock x:Name="GlyphIcon"
-                                       Margin="2,0,16,0"
-                                       VerticalAlignment="Center"
-                                       FontFamily="{ThemeResource SymbolThemeFontFamily}"
-                                       FontSize="16"
-                                       Text="{TemplateBinding Glyph}"
-                                       Visibility="Collapsed" />
+                            <FontIcon x:Name="GlyphIcon"
+                                      Margin="0,2,12,0"
+                                      VerticalAlignment="Center"
+                                      FontFamily="{StaticResource FilledIconFont}"
+                                      FontSize="20"
+                                      Glyph="{TemplateBinding Glyph}"
+                                      Visibility="Collapsed" />
 
                             <TextBlock x:Name="HeaderText"
                                        Grid.Column="1"
@@ -113,6 +115,7 @@
                                               ContentTransitions="{TemplateBinding ContentTransitions}" />
 
                             <FontIcon x:Name="ActionIcon"
+                                      FontFamily="{StaticResource FilledIconFont}"
                                       Grid.Column="3"
                                       Margin="12,0,0,0"
                                       VerticalAlignment="Center"
@@ -139,7 +142,7 @@
 
     <Style x:Key="SettingsNavigationCardStyle" TargetType="local:SettingsCard" BasedOn="{StaticResource DefaultSettingsCardStyle}">
         <Setter Property="IsClickEnabled" Value="True" />
-        <Setter Property="ActionGlyph" Value="&#xE974;" />
+        <Setter Property="ActionGlyph" Value="&#xF2AE;" />
     </Style>
 
     <Style x:Key="SettingsActionCardStyle" TargetType="local:SettingsCard" BasedOn="{StaticResource DefaultSettingsCardStyle}">

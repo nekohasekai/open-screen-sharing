@@ -26,12 +26,14 @@
             VerticalAlignment="Center">
             <Grid AutomationProperties.AccessibilityView="Raw">
                 <FontIcon
+                    FontFamily="{StaticResource FilledIconFont}"
                     FontSize="22"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     Glyph="{x:Bind Device.Glyph, Mode=OneWay}"
                     Opacity="{x:Bind local:ComputerSymbol.Opacity(Availability), Mode=OneWay}"
                     Visibility="{x:Bind local:ComputerSymbol.NeutralVisibility(Device, Availability), Mode=OneWay}" />
                 <FontIcon
+                    FontFamily="{StaticResource FilledIconFont}"
                     FontSize="22"
                     Foreground="{x:Bind local:ComputerSymbol.Tint(Device), Mode=OneWay}"
                     Glyph="{x:Bind Device.Glyph, Mode=OneWay}"

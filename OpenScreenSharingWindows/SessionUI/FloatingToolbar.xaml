@@ -54,6 +54,7 @@
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <FontIcon x:Name="DeviceIcon"
+                                      FontFamily="{StaticResource FilledIconFont}"
                                       FontSize="15"
                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                       AutomationProperties.AccessibilityView="Raw" />
@@ -70,7 +71,7 @@
                                 Click="OnExitFullScreenClick"
                                 ToolTipService.ToolTip="{x:Bind app:L.Tr('Exit Full Screen')}"
                                 AutomationProperties.Name="{x:Bind app:L.Tr('Exit Full Screen')}">
-                            <FontIcon Glyph="&#xE73F;" FontSize="12" />
+                            <FontIcon FontFamily="{StaticResource FilledIconFont}" Glyph="{x:Bind app:AppIcons.FullScreenMinimize}" FontSize="12" />
                         </Button>
                         <Button Grid.Column="2"
                                 Style="{StaticResource PanelCaptionButtonStyle}"
@@ -83,7 +84,7 @@
                                 <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="White" />
                                 <SolidColorBrush x:Key="ButtonForegroundPressed" Color="White" />
                             </Button.Resources>
-                            <FontIcon Glyph="&#xE711;" FontSize="12" />
+                            <FontIcon FontFamily="{StaticResource FilledIconFont}" Glyph="{x:Bind app:AppIcons.Dismiss}" FontSize="12" />
                         </Button>
                     </Grid>
 

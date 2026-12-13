@@ -64,7 +64,7 @@ public sealed partial class ComputersView : UserControl, INotifyPropertyChanged
 
     public bool ShowsList => !IsEmpty && IsListLayout;
 
-    public string LayoutGlyph => IsGridLayout ? "\uECA5" : "\uE8FD";
+    public string LayoutGlyph => IsGridLayout ? AppIcons.Grid : AppIcons.List;
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {

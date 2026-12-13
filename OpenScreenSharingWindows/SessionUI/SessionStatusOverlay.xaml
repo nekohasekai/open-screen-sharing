@@ -48,7 +48,7 @@
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal" Spacing="10">
-                    <FontIcon Glyph="&#xE898;" FontSize="18" />
+                    <FontIcon FontFamily="{StaticResource FilledIconFont}" Glyph="{x:Bind app:AppIcons.ArrowUpload}" FontSize="18" />
                     <TextBlock Text="{x:Bind app:L.Tr('Send to Desktop')}"
                                Style="{StaticResource BodyStrongTextBlockStyle}"
                                VerticalAlignment="Center" />

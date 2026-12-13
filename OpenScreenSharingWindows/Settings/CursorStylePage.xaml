@@ -34,17 +34,19 @@
                 <local:SettingsCard Header="{x:Bind app:L.Tr('System Style')}"
                                     IsClickEnabled="True"
                                     Click="OnSystemStyleClick">
-                    <FontIcon FontSize="16"
+                    <FontIcon FontFamily="{StaticResource FilledIconFont}"
+                              FontSize="16"
                               Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
-                              Glyph="&#xE73E;"
+                              Glyph="{x:Bind app:AppIcons.Checkmark}"
                               Visibility="{x:Bind SystemCheckVisibility(SelectedStyle), Mode=OneWay}" />
                 </local:SettingsCard>
                 <local:SettingsCard Header="{x:Bind app:L.Tr('Remote Style')}"
                                     IsClickEnabled="True"
                                     Click="OnRemoteStyleClick">
-                    <FontIcon FontSize="16"
+                    <FontIcon FontFamily="{StaticResource FilledIconFont}"
+                              FontSize="16"
                               Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
-                              Glyph="&#xE73E;"
+                              Glyph="{x:Bind app:AppIcons.Checkmark}"
                               Visibility="{x:Bind RemoteCheckVisibility(SelectedStyle), Mode=OneWay}" />
                 </local:SettingsCard>
             </local:SettingsGroup>
@@ -53,19 +55,19 @@
             <local:SettingsGroup>
                 <local:SettingsCard Style="{StaticResource SettingsActionCardStyle}"
                                     Header="{x:Bind app:L.Tr('Import')}"
-                                    Glyph="&#xE8E5;"
+                                    Glyph="{x:Bind app:AppIcons.ArrowImport}"
                                     IsBusy="{x:Bind IsImporting, Mode=OneWay}"
                                     IsEnabled="{x:Bind app:XamlBind.Not(IsImporting), Mode=OneWay}">
                     <local:SettingsCard.Flyout>
                         <MenuFlyout Placement="BottomEdgeAlignedLeft">
                             <MenuFlyoutItem Text="{x:Bind app:L.Tr('Files…')}" Click="OnImportFilesClick">
                                 <MenuFlyoutItem.Icon>
-                                    <FontIcon Glyph="&#xE8A5;" />
+                                    <FontIcon FontFamily="{StaticResource FilledIconFont}" Glyph="{x:Bind app:AppIcons.Document}" />
                                 </MenuFlyoutItem.Icon>
                             </MenuFlyoutItem>
                             <MenuFlyoutItem Text="{x:Bind app:L.Tr('Folder…')}" Click="OnImportFolderClick">
                                 <MenuFlyoutItem.Icon>
-                                    <FontIcon Glyph="&#xE8B7;" />
+                                    <FontIcon FontFamily="{StaticResource FilledIconFont}" Glyph="{x:Bind app:AppIcons.FolderOpen}" />
                                 </MenuFlyoutItem.Icon>
                             </MenuFlyoutItem>
                         </MenuFlyout>
@@ -80,9 +82,10 @@
                                                 IsClickEnabled="True"
                                                 Tag="{x:Bind Theme}"
                                                 Click="OnThemeClick">
-                                <FontIcon FontSize="16"
+                                <FontIcon FontFamily="{StaticResource FilledIconFont}"
+                                          FontSize="16"
                                           Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}"
-                                          Glyph="&#xE73E;"
+                                          Glyph="{x:Bind app:AppIcons.Checkmark}"
                                           Visibility="{x:Bind IsSelected, Mode=OneWay}" />
                                 <local:SettingsCard.ContextFlyout>
                                     <MenuFlyout>
@@ -91,7 +94,7 @@
                                                         Text="{x:Bind app:L.Tr('Delete')}"
                                                         Click="OnDeleteThemeClick">
                                             <MenuFlyoutItem.Icon>
-                                                <FontIcon Glyph="&#xE74D;" />
+                                                <FontIcon FontFamily="{StaticResource FilledIconFont}" Glyph="{x:Bind app:AppIcons.Delete}" />
                                             </MenuFlyoutItem.Icon>
                                         </MenuFlyoutItem>
                                     </MenuFlyout>

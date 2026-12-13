@@ -17,7 +17,7 @@
                     ToolTipService.ToolTip="{x:Bind app:L.Tr('Save')}"
                     Click="OnSaveClick">
                 <Grid>
-                    <FontIcon x:Name="SaveIcon" FontSize="16" Glyph="&#xE74E;" />
+                    <FontIcon x:Name="SaveIcon" FontFamily="{StaticResource FilledIconFont}" FontSize="16" Glyph="{x:Bind app:AppIcons.Save}" />
                     <ProgressRing x:Name="Saving" Width="16" Height="16" IsActive="False" />
                 </Grid>
             </Button>
@@ -28,7 +28,7 @@
                     AutomationProperties.Name="{x:Bind app:L.Tr('Delete')}"
                     ToolTipService.ToolTip="{x:Bind app:L.Tr('Delete')}"
                     Click="OnDeleteClick">
-                <FontIcon FontSize="16" Glyph="&#xE74D;" />
+                <FontIcon FontFamily="{StaticResource FilledIconFont}" FontSize="16" Glyph="{x:Bind app:AppIcons.Delete}" />
             </Button>
         </StackPanel>
     </root:PageHeader.Actions>

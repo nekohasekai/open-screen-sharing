@@ -26,7 +26,7 @@
                                     <Button Style="{StaticResource SettingsIconButtonStyle}"
                                             AutomationProperties.Name="{x:Bind app:L.Tr('Delete Quick Input')}"
                                             Click="{x:Bind Delete}">
-                                        <FontIcon FontSize="12" Glyph="&#xE711;" />
+                                        <FontIcon FontFamily="{StaticResource FilledIconFont}" FontSize="12" Glyph="{x:Bind app:AppIcons.Dismiss}" />
                                     </Button>
                                 </local:SettingsCard.TrailingContent>
                             </local:SettingsCard>
@@ -35,7 +35,7 @@
                 </local:SettingsGroup>
                 <local:SettingsCard Style="{StaticResource SettingsActionCardStyle}"
                                     Header="{x:Bind app:L.Tr('Add Quick Input')}"
-                                    Glyph="&#xE710;"
+                                    Glyph="{x:Bind app:AppIcons.Add}"
                                     Click="OnAddClick" />
             </local:SettingsGroup>
         </StackPanel>

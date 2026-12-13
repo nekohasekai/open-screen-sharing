@@ -17,7 +17,7 @@
                                         AutomationProperties.Name="{x:Bind app:L.Tr('Clear Shortcut')}"
                                         Visibility="{x:Bind ClearVisibility, Mode=OneWay}"
                                         Click="{x:Bind Clear}">
-                                    <FontIcon FontSize="12" Glyph="&#xE711;" />
+                                    <FontIcon FontFamily="{StaticResource FilledIconFont}" FontSize="12" Glyph="{x:Bind app:AppIcons.Dismiss}" />
                                 </Button>
                                 <ToggleButton Style="{StaticResource SettingsShortcutButtonStyle}"
                                               AutomationProperties.Name="{x:Bind Title}"

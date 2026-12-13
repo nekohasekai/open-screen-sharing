@@ -27,12 +27,14 @@
             </Path>
             <Grid AutomationProperties.AccessibilityView="Raw" Visibility="{x:Bind local:ComputerCard.SymbolVisibility(Thumbnail), Mode=OneWay}">
                 <FontIcon
+                    FontFamily="{StaticResource FilledIconFont}"
                     x:Name="NeutralSymbol"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                     Glyph="{x:Bind Device.Glyph, Mode=OneWay}"
                     Opacity="{x:Bind local:ComputerSymbol.Opacity(Availability), Mode=OneWay}"
                     Visibility="{x:Bind local:ComputerSymbol.NeutralVisibility(Device, Availability), Mode=OneWay}" />
                 <FontIcon
+                    FontFamily="{StaticResource FilledIconFont}"
                     x:Name="TintedSymbol"
                     Foreground="{x:Bind local:ComputerSymbol.Tint(Device), Mode=OneWay}"
                     Glyph="{x:Bind Device.Glyph, Mode=OneWay}"

@@ -40,11 +40,12 @@
                                  Content="{x:Bind app:L.Tr('Generate a Token')}"
                                  NavigateUri="https://github.com/settings/personal-access-tokens/new" />
                 <FontIcon x:Name="UsableIcon"
+                          FontFamily="{StaticResource FilledIconFont}"
                           Grid.Column="1"
                           VerticalAlignment="Center"
                           FontSize="14"
                           Foreground="{ThemeResource SystemFillColorSuccessBrush}"
-                          Glyph="&#xEC61;"
+                          Glyph="{x:Bind app:AppIcons.CheckmarkCircle}"
                           Visibility="Collapsed" />
             </Grid>
         </StackPanel>

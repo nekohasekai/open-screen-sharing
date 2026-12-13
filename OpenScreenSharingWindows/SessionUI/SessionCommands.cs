@@ -60,24 +60,24 @@ public static class SessionCommands
     public static string Glyph(this SessionCommand command) =>
         command switch
         {
-            SessionCommand.ZoomMode => "",
-            SessionCommand.Scale => "",
-            SessionCommand.Displays => "",
-            SessionCommand.Quality => "",
-            SessionCommand.Resolution => "",
-            SessionCommand.Hdr => "",
-            SessionCommand.Audio => "",
-            SessionCommand.SendAudio => "",
-            SessionCommand.Observe => "",
-            SessionCommand.PointerLock => "",
-            SessionCommand.NativeTouch => "",
-            SessionCommand.QuickInput => "",
-            SessionCommand.MissionControl => "",
-            SessionCommand.AppWindows => "",
-            SessionCommand.ShowDesktop => "",
-            SessionCommand.Launchpad => "",
-            SessionCommand.Clipboard => "",
-            SessionCommand.DebugInfo => "",
+            SessionCommand.ZoomMode => AppIcons.ZoomIn,
+            SessionCommand.Scale => AppIcons.ArrowMaximizeTopLeftBottomRight,
+            SessionCommand.Displays => AppIcons.Desktop,
+            SessionCommand.Quality => AppIcons.RectangleLandscapeSparkle,
+            SessionCommand.Resolution => AppIcons.ResizeImage,
+            SessionCommand.Hdr => AppIcons.BrightnessHigh,
+            SessionCommand.Audio => AppIcons.Speaker2,
+            SessionCommand.SendAudio => AppIcons.Mic,
+            SessionCommand.Observe => AppIcons.Eye,
+            SessionCommand.PointerLock => AppIcons.Cursor,
+            SessionCommand.NativeTouch => AppIcons.HandPoint,
+            SessionCommand.QuickInput => AppIcons.TextT,
+            SessionCommand.MissionControl => AppIcons.Board,
+            SessionCommand.AppWindows => AppIcons.WindowMultiple,
+            SessionCommand.ShowDesktop => AppIcons.DesktopMac,
+            SessionCommand.Launchpad => AppIcons.Apps,
+            SessionCommand.Clipboard => AppIcons.Clipboard,
+            SessionCommand.DebugInfo => AppIcons.DesktopPulse,
             _ => throw new ArgumentOutOfRangeException(nameof(command)),
         };
 
@@ -95,11 +95,11 @@ public static class SessionCommands
     public static string Glyph(this SessionCommandCategory category) =>
         category switch
         {
-            SessionCommandCategory.View => "",
-            SessionCommandCategory.Sound => "",
-            SessionCommandCategory.Control => "",
-            SessionCommandCategory.Clipboard => "",
-            SessionCommandCategory.Debug => "",
+            SessionCommandCategory.View => AppIcons.Desktop,
+            SessionCommandCategory.Sound => AppIcons.Speaker2,
+            SessionCommandCategory.Control => AppIcons.DesktopCursor,
+            SessionCommandCategory.Clipboard => AppIcons.Clipboard,
+            SessionCommandCategory.Debug => AppIcons.Bug,
             _ => throw new ArgumentOutOfRangeException(nameof(category)),
         };
 
@@ -210,7 +210,7 @@ public static class SessionCommands
         : L.Tr("Zoom to Fit");
 
     public static string Glyph(this SessionCommand command, SessionController controller) =>
-        command == SessionCommand.Scale && controller.ScaleMode != ScaleMode.Fit ? "" : command.Glyph();
+        command == SessionCommand.Scale && controller.ScaleMode != ScaleMode.Fit ? AppIcons.ArrowFit : command.Glyph();
 
     public static void Perform(this SessionCommand command, SessionController controller)
     {

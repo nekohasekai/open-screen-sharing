@@ -10,7 +10,7 @@
     <ScrollViewer>
         <StackPanel Style="{StaticResource SettingsPageContentStyle}">
             <local:SettingsGroup>
-                <local:SettingsCard Header="{x:Bind app:L.Tr('Language')}" Glyph="&#xE774;">
+                <local:SettingsCard Header="{x:Bind app:L.Tr('Language')}" Glyph="{x:Bind app:AppIcons.Globe}">
                     <ComboBox x:Name="LanguageBox"
                               Style="{StaticResource SettingsComboBoxStyle}"
                               AutomationProperties.Name="{x:Bind app:L.Tr('Language')}">
@@ -25,24 +25,24 @@
 
             <TextBlock Style="{StaticResource SettingsSectionHeaderTextStyle}" Text="{x:Bind app:L.Tr('Cache')}" />
             <local:SettingsGroup>
-                <local:SettingsCard Header="{x:Bind app:L.Tr('Cache Size')}" Glyph="&#xEDA2;">
+                <local:SettingsCard Header="{x:Bind app:L.Tr('Cache Size')}" Glyph="{x:Bind app:AppIcons.HardDrive}">
                     <TextBlock Style="{StaticResource SettingsValueTextStyle}" Text="{x:Bind CacheSizeText(CacheSize), Mode=OneWay}" />
                 </local:SettingsCard>
                 <local:SettingsCard Style="{StaticResource SettingsDestructiveCardStyle}"
                                     Header="{x:Bind app:L.Tr('Clear Cache')}"
-                                    Glyph="&#xE74D;"
+                                    Glyph="{x:Bind app:AppIcons.Delete}"
                                     Visibility="{x:Bind ClearCacheVisibility(CacheSize), Mode=OneWay}"
                                     Click="OnClearCacheClick" />
             </local:SettingsGroup>
 
             <TextBlock Style="{StaticResource SettingsSectionHeaderTextStyle}" Text="{x:Bind app:L.Tr('Updates')}" />
             <local:SettingsGroup>
-                <local:SettingsCard Header="{x:Bind app:L.Tr('Check for Updates Automatically')}" Glyph="&#xE823;">
+                <local:SettingsCard Header="{x:Bind app:L.Tr('Check for Updates Automatically')}" Glyph="{x:Bind app:AppIcons.ArrowSync}">
                     <ToggleSwitch Style="{StaticResource SettingsToggleSwitchStyle}"
                                   AutomationProperties.Name="{x:Bind app:L.Tr('Check for Updates Automatically')}"
                                   IsOn="{x:Bind update:UpdateManager.Shared.ChecksAutomatically, Mode=TwoWay}" />
                 </local:SettingsCard>
-                <local:SettingsCard Header="{x:Bind app:L.Tr('Update Track')}" Glyph="&#xE8AD;">
+                <local:SettingsCard Header="{x:Bind app:L.Tr('Update Track')}" Glyph="{x:Bind app:AppIcons.Branch}">
                     <ComboBox Style="{StaticResource SettingsComboBoxStyle}"
                               AutomationProperties.Name="{x:Bind app:L.Tr('Update Track')}"
                               SelectedIndex="{x:Bind TrackIndex(update:UpdateManager.Shared.Track), BindBack=SetTrackIndex, Mode=TwoWay}">
@@ -50,13 +50,13 @@
                         <ComboBoxItem Content="{x:Bind app:L.Tr('Nightly')}" />
                     </ComboBox>
                 </local:SettingsCard>
-                <local:SettingsCard Header="{x:Bind app:L.Tr('GitHub Token')}" Glyph="&#xE8D7;">
+                <local:SettingsCard Header="{x:Bind app:L.Tr('GitHub Token')}" Glyph="{x:Bind app:AppIcons.Key}">
                     <Button Content="{x:Bind app:L.Tr('Set')}"
                             Click="OnSetTokenClick" />
                 </local:SettingsCard>
                 <local:SettingsCard Style="{StaticResource SettingsActionCardStyle}"
                                     Header="{x:Bind CheckUpdatesHeader(update:UpdateManager.Shared.IsChecking), Mode=OneWay}"
-                                    Glyph="&#xE72C;"
+                                    Glyph="{x:Bind app:AppIcons.ArrowClockwise}"
                                     IsBusy="{x:Bind update:UpdateManager.Shared.IsChecking, Mode=OneWay}"
                                     IsEnabled="{x:Bind app:XamlBind.Not(update:UpdateManager.Shared.IsChecking), Mode=OneWay}"
                                     Click="OnCheckUpdatesClick" />

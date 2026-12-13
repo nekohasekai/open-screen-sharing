@@ -30,7 +30,7 @@ public sealed partial class SettingsCard : ContentControl
         nameof(TrailingContent), typeof(object), typeof(SettingsCard), new PropertyMetadata(null, OnStatePropertyChanged));
 
     private Button? _cardButton;
-    private UIElement? _glyphIcon;
+    private FontIcon? _glyphIcon;
     private UIElement? _headerText;
     private UIElement? _actionIcon;
     private UIElement? _trailingPresenter;
@@ -97,7 +97,7 @@ public sealed partial class SettingsCard : ContentControl
         }
         base.OnApplyTemplate();
         _cardButton = (Button)GetTemplateChild("CardButton");
-        _glyphIcon = (UIElement)GetTemplateChild("GlyphIcon");
+        _glyphIcon = (FontIcon)GetTemplateChild("GlyphIcon");
         _headerText = (UIElement)GetTemplateChild("HeaderText");
         _actionIcon = (UIElement)GetTemplateChild("ActionIcon");
         _trailingPresenter = (UIElement)GetTemplateChild("TrailingPresenter");
@@ -157,12 +157,11 @@ public sealed partial class SettingsCard : ContentControl
         _glyphIcon!.Visibility = Visible(!IsBusy && !string.IsNullOrEmpty(Glyph));
         if (IsBusy && _busyRing is null)
         {
-            var glyph = (TextBlock)_glyphIcon;
             _busyRing = new ProgressRing
             {
-                Width = glyph.FontSize,
-                Height = glyph.FontSize,
-                Margin = glyph.Margin,
+                Width = _glyphIcon.FontSize,
+                Height = _glyphIcon.FontSize,
+                Margin = _glyphIcon.Margin,
                 VerticalAlignment = VerticalAlignment.Center,
             };
             _cardContentGrid.Children.Add(_busyRing);

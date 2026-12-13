@@ -14,7 +14,7 @@
                 Click="OnNewConnectionClick"
                 Style="{StaticResource AccentButtonStyle}">
                 <StackPanel Orientation="Horizontal" Spacing="6">
-                    <FontIcon FontSize="12" Glyph="&#xE710;" />
+                    <FontIcon FontFamily="{StaticResource FilledIconFont}" FontSize="12" Glyph="{x:Bind app:AppIcons.Add}" />
                     <TextBlock Text="{x:Bind app:L.Tr('New Connection')}" />
                 </StackPanel>
             </Button>
@@ -22,7 +22,7 @@
                 Height="32"
                 AutomationProperties.Name="{x:Bind app:L.Tr('View As')}"
                 ToolTipService.ToolTip="{x:Bind app:L.Tr('View As')}">
-                <FontIcon FontSize="14" Glyph="{x:Bind LayoutGlyph, Mode=OneWay}" />
+                <FontIcon FontFamily="{StaticResource FilledIconFont}" FontSize="14" Glyph="{x:Bind LayoutGlyph, Mode=OneWay}" />
                 <DropDownButton.Flyout>
                     <MenuFlyout Placement="BottomEdgeAlignedRight">
                         <RadioMenuFlyoutItem
@@ -31,7 +31,7 @@
                             IsChecked="{x:Bind IsGridLayout, Mode=OneWay}"
                             Text="{x:Bind app:L.Tr('Icons')}">
                             <RadioMenuFlyoutItem.Icon>
-                                <FontIcon Glyph="&#xECA5;" />
+                                <FontIcon FontFamily="{StaticResource FilledIconFont}" Glyph="{x:Bind app:AppIcons.Grid}" />
                             </RadioMenuFlyoutItem.Icon>
                         </RadioMenuFlyoutItem>
                         <RadioMenuFlyoutItem
@@ -40,7 +40,7 @@
                             IsChecked="{x:Bind IsListLayout, Mode=OneWay}"
                             Text="{x:Bind app:L.Tr('List')}">
                             <RadioMenuFlyoutItem.Icon>
-                                <FontIcon Glyph="&#xE8FD;" />
+                                <FontIcon FontFamily="{StaticResource FilledIconFont}" Glyph="{x:Bind app:AppIcons.List}" />
                             </RadioMenuFlyoutItem.Icon>
                         </RadioMenuFlyoutItem>
                     </MenuFlyout>
@@ -100,7 +100,7 @@
                     Click="OnEditMenuClick"
                     Text="{x:Bind app:L.Tr('Edit…')}">
                     <MenuFlyoutItem.Icon>
-                        <FontIcon Glyph="&#xE70F;" />
+                        <FontIcon FontFamily="{StaticResource FilledIconFont}" Glyph="{x:Bind app:AppIcons.Edit}" />
                     </MenuFlyoutItem.Icon>
                 </MenuFlyoutItem>
                 <MenuFlyoutSeparator />
@@ -109,7 +109,7 @@
                     Foreground="{ThemeResource SystemFillColorCriticalBrush}"
                     Text="{x:Bind app:L.Tr('Delete')}">
                     <MenuFlyoutItem.Icon>
-                        <FontIcon Foreground="{ThemeResource SystemFillColorCriticalBrush}" Glyph="&#xE74D;" />
+                        <FontIcon FontFamily="{StaticResource FilledIconFont}" Foreground="{ThemeResource SystemFillColorCriticalBrush}" Glyph="{x:Bind app:AppIcons.Delete}" />
                     </MenuFlyoutItem.Icon>
                 </MenuFlyoutItem>
             </MenuFlyout>
@@ -136,10 +136,11 @@
                 Spacing="8"
                 Visibility="{x:Bind IsEmpty, Mode=OneWay}">
                 <FontIcon
+                    FontFamily="{StaticResource FilledIconFont}"
                     Margin="0,0,0,8"
                     FontSize="48"
                     Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                    Glyph="&#xE7F4;" />
+                    Glyph="{x:Bind app:AppIcons.Desktop}" />
                 <TextBlock
                     HorizontalAlignment="Center"
                     Style="{StaticResource SubtitleTextBlockStyle}"
@@ -153,12 +154,14 @@
                     IsTextSelectionEnabled="False"
                     TextAlignment="Center">
                     <Paragraph><Run x:Name="EmptyMessagePrefix" /><InlineUIContainer>
-                            <PathIcon
+                            <FontIcon
+                                FontFamily="{StaticResource FilledIconFont}"
                                 Width="12"
                                 Height="12"
                                 Margin="1,0,1,-1"
                                 AutomationProperties.AccessibilityView="Raw"
-                                Data="M5.375,1 L6.625,1 L6.625,5.375 L11,5.375 L11,6.625 L6.625,6.625 L6.625,11 L5.375,11 L5.375,6.625 L1,6.625 L1,5.375 L5.375,5.375 Z" />
+                                FontSize="12"
+                                Glyph="{x:Bind app:AppIcons.Add}" />
                         </InlineUIContainer><Run x:Name="EmptyMessageSuffix" /></Paragraph>
                 </RichTextBlock>
             </StackPanel>

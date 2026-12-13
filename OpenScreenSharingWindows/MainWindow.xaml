@@ -37,15 +37,20 @@
             OpenPaneLength="190"
             PaneDisplayMode="Left"
             SelectionChanged="OnNavigationSelectionChanged">
+            <NavigationView.Resources>
+                <x:Double x:Key="NavigationViewItemOnLeftIconBoxHeight">20</x:Double>
+                <Thickness x:Key="NavigationViewItemOnLeftIconBoxMargin">0,2,0,0</Thickness>
+                <Thickness x:Key="NavigationViewItemContentPresenterMargin">0,0,8,0</Thickness>
+            </NavigationView.Resources>
             <NavigationView.MenuItems>
                 <NavigationViewItem x:Name="ConnectionsNavItem" Content="{x:Bind app:L.Tr('Connections')}">
                     <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE7F4;" />
+                        <FontIcon FontFamily="{StaticResource FilledIconFont}" FontSize="20" Glyph="{x:Bind app:AppIcons.Desktop}" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
                 <NavigationViewItem x:Name="SettingsNavItem" Content="{x:Bind app:L.Tr('Settings')}">
                     <NavigationViewItem.Icon>
-                        <FontIcon Glyph="&#xE713;" />
+                        <FontIcon FontFamily="{StaticResource FilledIconFont}" FontSize="20" Glyph="{x:Bind app:AppIcons.Settings}" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
             </NavigationView.MenuItems>
