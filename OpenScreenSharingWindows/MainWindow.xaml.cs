@@ -128,7 +128,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         }
         else
         {
-            _settingsView?.PopToRoot();
+            _settingsView?.GoBackTo(0);
         }
         OnPropertyChanged(nameof(IsConnectionsSelected));
         OnPropertyChanged(nameof(IsSettingsSelected));
@@ -150,7 +150,9 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
             _headerTitleToken = source.RegisterPropertyChangedCallback(PageHeader.TitleProperty, (_, _) => UpdateHeader());
             _headerActionsToken = source.RegisterPropertyChangedCallback(PageHeader.ActionsProperty, (_, _) => UpdateHeader());
         }
-        PageTitleText.Text = PageHeader.GetTitle(source) ?? "";
+        var title = PageHeader.GetTitle(source) ?? "";
+        PageTitleText.Text = title;
+        SettingsBreadcrumbs.ItemsSource = CanGoBack ? _settingsView!.ParentTitles.Append(title).ToArray() : null;
         var actions = PageHeader.GetActions(source);
         if (!ReferenceEquals(ActionsHost.Content, actions))
         {
@@ -158,6 +160,9 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         }
         OnPropertyChanged(nameof(CanGoBack));
     }
+
+    private void OnSettingsBreadcrumbClicked(BreadcrumbBar sender, BreadcrumbBarItemClickedEventArgs args) =>
+        _settingsView!.GoBackTo(args.Index);
 
     private void OnTitleBarBackRequested(TitleBar sender, object args)
     {

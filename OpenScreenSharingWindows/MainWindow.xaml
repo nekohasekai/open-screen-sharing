@@ -71,7 +71,35 @@
                         MaxLines="1"
                         Style="{StaticResource TitleTextBlockStyle}"
                         TextTrimming="CharacterEllipsis"
-                        TextWrapping="NoWrap" />
+                        TextWrapping="NoWrap"
+                        Visibility="{x:Bind app:XamlBind.VisibleIfNot(CanGoBack), Mode=OneWay}" />
+                    <BreadcrumbBar
+                        x:Name="SettingsBreadcrumbs"
+                        Margin="-1,-3"
+                        VerticalAlignment="Center"
+                        AutomationProperties.HeadingLevel="Level1"
+                        AutomationProperties.Name="{x:Bind PageTitleText.Text, Mode=OneWay}"
+                        ItemClicked="OnSettingsBreadcrumbClicked"
+                        Visibility="{x:Bind CanGoBack, Mode=OneWay}">
+                        <BreadcrumbBar.Resources>
+                            <ResourceDictionary>
+                                <ResourceDictionary.ThemeDictionaries>
+                                    <ResourceDictionary x:Key="Light">
+                                        <StaticResource x:Key="BreadcrumbBarForegroundBrush" ResourceKey="TextFillColorSecondaryBrush" />
+                                        <StaticResource x:Key="BreadcrumbBarHoverForegroundBrush" ResourceKey="TextFillColorPrimaryBrush" />
+                                    </ResourceDictionary>
+                                    <ResourceDictionary x:Key="Dark">
+                                        <StaticResource x:Key="BreadcrumbBarForegroundBrush" ResourceKey="TextFillColorSecondaryBrush" />
+                                        <StaticResource x:Key="BreadcrumbBarHoverForegroundBrush" ResourceKey="TextFillColorPrimaryBrush" />
+                                    </ResourceDictionary>
+                                </ResourceDictionary.ThemeDictionaries>
+                                <StaticResource x:Key="BreadcrumbBarItemThemeFontSize" ResourceKey="TitleTextBlockFontSize" />
+                                <FontWeight x:Key="BreadcrumbBarItemFontWeight">SemiBold</FontWeight>
+                                <x:Double x:Key="BreadcrumbBarChevronFontSize">16</x:Double>
+                                <Thickness x:Key="BreadcrumbBarChevronPadding">8,0</Thickness>
+                            </ResourceDictionary>
+                        </BreadcrumbBar.Resources>
+                    </BreadcrumbBar>
                     <ContentPresenter
                         x:Name="ActionsHost"
                         Grid.Column="1"

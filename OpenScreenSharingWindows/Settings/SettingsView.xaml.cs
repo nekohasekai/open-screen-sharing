@@ -19,7 +19,9 @@ public sealed partial class SettingsView : UserControl, IDisposable
 
     public bool CanGoBack => ContentFrame.CanGoBack;
 
-    public Page? CurrentPage => ContentFrame.Content as Page;
+    public SettingsPage? CurrentPage { get; private set; }
+
+    public IEnumerable<string?> ParentTitles => ContentFrame.BackStack.Select(PageHeader.GetTitle);
 
     public void GoBack()
     {
@@ -29,27 +31,30 @@ public sealed partial class SettingsView : UserControl, IDisposable
         }
     }
 
-    public void PopToRoot()
+    public void GoBackTo(int index)
     {
-        if (!ContentFrame.CanGoBack)
+        var stack = ContentFrame.BackStack;
+        if (index >= stack.Count)
         {
             return;
         }
-        while (ContentFrame.BackStack.Count > 1)
+        while (stack.Count > index + 1)
         {
-            ContentFrame.BackStack.RemoveAt(ContentFrame.BackStack.Count - 1);
+            stack.RemoveAt(stack.Count - 1);
         }
         ContentFrame.GoBack();
     }
 
-    public void Dispose() => (ContentFrame.Content as SettingsPage)?.SetAttached(false);
+    public void Dispose() => CurrentPage?.SetAttached(false);
 
     private void OnFrameNavigated(object sender, NavigationEventArgs e)
     {
-        if (e.Content is SettingsPage page)
+        if (CurrentPage is { } previous && e.NavigationMode is NavigationMode.New or NavigationMode.Forward)
         {
-            page.Dialogs = _dialogs;
+            PageHeader.SetTitle(ContentFrame.BackStack[^1], PageHeader.GetTitle(previous));
         }
+        CurrentPage = (SettingsPage)e.Content;
+        CurrentPage.Dialogs = _dialogs;
         Navigated?.Invoke(this, EventArgs.Empty);
     }
 }
