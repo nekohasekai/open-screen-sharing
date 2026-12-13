@@ -5,6 +5,11 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      version:
+        description: Minimum app version (X.Y.Z). Leave blank for automatic versioning.
+        type: string
+        required: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -40,12 +45,16 @@ jobs:
       - name: Set outputs
         id: outputs
         run: |-
+          if [[ -n "$REQUESTED_VERSION" && ! "$REQUESTED_VERSION" =~ ^(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*)){2}$ ]]; then
+            echo "Expected a version in X.Y.Z format" >&2
+            exit 1
+          fi
+          NEXT_VERSION=
           if [ -n "$ASC_KEY" ]; then
             export ASC_KEY_PATH=$RUNNER_TEMP/ApiKey_$ASC_KEY_ID.p8
             echo -n "$ASC_KEY" | base64 --decode > "$ASC_KEY_PATH"
-            VERSION=$(go run ./cmd/internal/app_store_connect next_marketing_version "$(gh release view --json tagName --jq '.tagName | ltrimstr("v")')")
-            echo "version=$VERSION"
-            echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+            RELEASED_VERSION=$(gh release view --json tagName --jq '.tagName | ltrimstr("v")')
+            NEXT_VERSION=$(go run ./cmd/internal/app_store_connect next_marketing_version "$RELEASED_VERSION")
           fi
           if [ -n "$ANDROID_PUBLISHER_CREDENTIALS" ]; then
             PLAY_VERSION_CODE=$(go run ./cmd/internal/google_play next_version_code)
@@ -53,32 +62,39 @@ jobs:
             echo "play_version_code=$PLAY_VERSION_CODE" >> "$GITHUB_OUTPUT"
           fi
           PREVIOUS=0
+          NIGHTLY_VERSION=
+          NIGHTLY_BUILD=
+          if git fetch --depth=1 origin tag nightly; then
+            PREVIOUS=$(git tag -l --format='%(contents:subject)' nightly)
+            METADATA=$(curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/nightly/metadata.json")
+            NIGHTLY_VERSION=$(jq -er .version <<< "$METADATA")
+            NIGHTLY_BUILD=$(jq -er .nightly <<< "$METADATA")
+          fi
+          VERSION=$(printf '%s\n' "$NEXT_VERSION" "$NIGHTLY_VERSION" "$REQUESTED_VERSION" | sort -V | tail -n 1)
+          echo "version=$VERSION"
           APPLE_CHANGED=true
           ANDROID_CHANGED=true
           WINDOWS_CHANGED=true
-          if git fetch --depth=1 origin tag nightly; then
-            PREVIOUS=$(git tag -l --format='%(contents:subject)' nightly)
-            RELEASED=$(curl -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/nightly/metadata.json" | jq -r '"\(.version) \(.nightly)"' || true)
-            if [ "$GITHUB_EVENT_NAME" = push ] && [ "$RELEASED" = "$VERSION $PREVIOUS" ]; then
-              UNBUILT_PATHS=(':!.github' ':!assets' ':!*.md' ':!LICENSE' ':!.gitignore' ':!*_test.go' ':!cmd/internal/app_store_connect' ':!cmd/internal/build_android_strings'
-                ':!cmd/internal/build_windows_strings' ':!cmd/internal/format_xcstrings' ':!cmd/internal/google_play' ':!cmd/internal/screenshots*' ':!cmd/internal/xcstrings')
-              APPLE_PATHS=(':!OpenScreenSharing' ':!OpenScreenSharing.xcodeproj' ':!cmd/internal/build_altstore_source')
-              ANDROID_PATHS=(':!OpenScreenSharingAndroid' ':!*.gradle.kts' ':!gradle*')
-              WINDOWS_PATHS=(':!OpenScreenSharingWindows' ':!cmd/internal/build_windows_av')
-              if git diff --quiet 'nightly^{commit}' HEAD -- . "${UNBUILT_PATHS[@]}" "${ANDROID_PATHS[@]}" "${WINDOWS_PATHS[@]}"; then
-                APPLE_CHANGED=false
-              fi
-              if git diff --quiet 'nightly^{commit}' HEAD -- . "${UNBUILT_PATHS[@]}" "${APPLE_PATHS[@]}" "${WINDOWS_PATHS[@]}"; then
-                ANDROID_CHANGED=false
-              fi
-              if git diff --quiet 'nightly^{commit}' HEAD -- . "${UNBUILT_PATHS[@]}" "${APPLE_PATHS[@]}" "${ANDROID_PATHS[@]}"; then
-                WINDOWS_CHANGED=false
-              fi
+          if [ "$GITHUB_EVENT_NAME" = push ] && [ "$NIGHTLY_VERSION" = "$VERSION" ] && [ "$NIGHTLY_BUILD" = "$PREVIOUS" ]; then
+            UNBUILT_PATHS=(':!.github' ':!assets' ':!*.md' ':!LICENSE' ':!.gitignore' ':!*_test.go' ':!cmd/internal/app_store_connect' ':!cmd/internal/build_android_strings'
+              ':!cmd/internal/build_windows_strings' ':!cmd/internal/format_xcstrings' ':!cmd/internal/google_play' ':!cmd/internal/screenshots*' ':!cmd/internal/xcstrings')
+            APPLE_PATHS=(':!OpenScreenSharing' ':!OpenScreenSharing.xcodeproj' ':!cmd/internal/build_altstore_source')
+            ANDROID_PATHS=(':!OpenScreenSharingAndroid' ':!*.gradle.kts' ':!gradle*')
+            WINDOWS_PATHS=(':!OpenScreenSharingWindows' ':!cmd/internal/build_windows_av')
+            if git diff --quiet 'nightly^{commit}' HEAD -- . "${UNBUILT_PATHS[@]}" "${ANDROID_PATHS[@]}" "${WINDOWS_PATHS[@]}"; then
+              APPLE_CHANGED=false
+            fi
+            if git diff --quiet 'nightly^{commit}' HEAD -- . "${UNBUILT_PATHS[@]}" "${APPLE_PATHS[@]}" "${WINDOWS_PATHS[@]}"; then
+              ANDROID_CHANGED=false
+            fi
+            if git diff --quiet 'nightly^{commit}' HEAD -- . "${UNBUILT_PATHS[@]}" "${APPLE_PATHS[@]}" "${ANDROID_PATHS[@]}"; then
+              WINDOWS_CHANGED=false
             fi
           fi
           echo "apple_changed=$APPLE_CHANGED android_changed=$ANDROID_CHANGED windows_changed=$WINDOWS_CHANGED"
           echo "build_number=$((PREVIOUS + 1))"
           {
+            echo "version=$VERSION"
             echo "apple_changed=$APPLE_CHANGED"
             echo "android_changed=$ANDROID_CHANGED"
             echo "windows_changed=$WINDOWS_CHANGED"
@@ -87,6 +103,7 @@ jobs:
             echo "windows_av_hash=${{ hashFiles('cmd/internal/build_windows_av/**', 'OpenScreenSharingWindows/Native/**') }}"
           } >> "$GITHUB_OUTPUT"
         env:
+          REQUESTED_VERSION: ${{ inputs.version }}
           ASC_KEY: ${{ secrets.ASC_KEY }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ANDROID_PUBLISHER_CREDENTIALS: ${{ secrets.ANDROID_PUBLISHER_CREDENTIALS }}
