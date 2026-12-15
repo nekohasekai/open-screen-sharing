@@ -672,7 +672,7 @@ public sealed class LibsharingSession
             }
 
             var sorted = result.OrderBy(display => !display.IsMain).ToList();
-            var selection = currentId == GoLibsharing.AllDisplays
+            DisplaySelection selection = currentId == GoLibsharing.AllDisplays
                 ? new DisplaySelection.All()
                 : new DisplaySelection.Display(currentId);
             Sink()?.DisplaysChanged(sorted, selection);

@@ -24,6 +24,7 @@ jobs:
       android_changed: ${{ steps.outputs.outputs.android_changed }}
       windows_changed: ${{ steps.outputs.outputs.windows_changed }}
       version: ${{ steps.outputs.outputs.version }}
+      testflight_version: ${{ steps.outputs.outputs.testflight_version }}
       build_number: ${{ steps.outputs.outputs.build_number }}
       play_version_code: ${{ steps.outputs.outputs.play_version_code }}
       library_hash: ${{ steps.outputs.outputs.library_hash }}
@@ -95,6 +96,7 @@ jobs:
           echo "build_number=$((PREVIOUS + 1))"
           {
             echo "version=$VERSION"
+            echo "testflight_version=${VERSION%.*}.100"
             echo "apple_changed=$APPLE_CHANGED"
             echo "android_changed=$ANDROID_CHANGED"
             echo "windows_changed=$WINDOWS_CHANGED"
@@ -161,7 +163,7 @@ jobs:
         if: steps.library.outputs.cache-hit != 'true'
         run: make lib TARGET=${{ matrix.target }}
   build_ios:
-    name: Build iOS (App Store)
+    name: Build iOS (App Store and TestFlight)
     if: needs.calculate_version.outputs.app_store == 'true'
     runs-on: xcode-27
     needs:
@@ -228,11 +230,6 @@ jobs:
         env:
           ASC_KEY: ${{ secrets.ASC_KEY }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-      - name: Calculate project version
-        run: |-
-          PROJECT_VERSION=$(go run ./cmd/internal/app_store_connect next_project_version "${{ needs.calculate_version.outputs.version }}")
-          echo "PROJECT_VERSION=$PROJECT_VERSION"
-          echo "PROJECT_VERSION=$PROJECT_VERSION" >> "$GITHUB_ENV"
       - name: Restore library
         uses: actions/cache/restore@v4
         with:
@@ -248,17 +245,28 @@ jobs:
           path: ${{ runner.temp }}/CompilationCache
           key: swift-app-store-${{ steps.xcode.outputs.build }}-${{ hashFiles('OpenScreenSharing/**', 'OpenScreenSharing.xcodeproj/**', 'Frameworks/Libsharing/**') }}
           restore-keys: swift-app-store-${{ steps.xcode.outputs.build }}-
-      - name: Build
-        run: make archive_ios export_ios
+      - name: Build and upload App Store version
+        if: needs.calculate_version.outputs.version != needs.calculate_version.outputs.testflight_version
         env:
-          XCODEBUILD_FLAGS: MARKETING_VERSION=${{ needs.calculate_version.outputs.version }} CURRENT_PROJECT_VERSION=${{ env.PROJECT_VERSION }} COMPILATION_CACHE_ENABLE_CACHING=YES COMPILATION_CACHE_CAS_PATH=${{ runner.temp }}/CompilationCache COMPILATION_CACHE_LIMIT_SIZE=2G
-      - name: Upload to App Store Connect
-        run: |-
+          MARKETING_VERSION: ${{ needs.calculate_version.outputs.version }}
+        run: &upload_ios |-
+          PROJECT_VERSION=$(go run ./cmd/internal/app_store_connect next_project_version "$MARKETING_VERSION")
+          echo "$MARKETING_VERSION ($PROJECT_VERSION)"
+          XCODEBUILD_FLAGS="MARKETING_VERSION=$MARKETING_VERSION CURRENT_PROJECT_VERSION=$PROJECT_VERSION COMPILATION_CACHE_ENABLE_CACHING=YES COMPILATION_CACHE_CAS_PATH=$RUNNER_TEMP/CompilationCache COMPILATION_CACHE_LIMIT_SIZE=2G" \
+            make archive_ios export_ios
           xcrun altool --upload-app \
             -f build/OpenScreenSharing-iOS/*.ipa \
             -t ios \
             --api-key "$ASC_KEY_ID" \
             --api-issuer 00000000-0000-0000-0000-000000000000
+          echo "project_version=$PROJECT_VERSION" >> "$GITHUB_OUTPUT"
+      - name: Build and upload TestFlight version
+        id: testflight
+        env:
+          MARKETING_VERSION: ${{ needs.calculate_version.outputs.testflight_version }}
+        run: *upload_ios
+      - name: Publish to TestFlight
+        run: go run ./cmd/internal/app_store_connect publish_testflight "${{ needs.calculate_version.outputs.testflight_version }}" "${{ steps.testflight.outputs.project_version }}"
   build_ios_ipa:
     name: Build iOS (IPA)
     runs-on: xcode-27

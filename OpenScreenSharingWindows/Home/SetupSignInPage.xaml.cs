@@ -90,7 +90,7 @@ public sealed partial class SetupSignInPage : SheetPage
         {
             return;
         }
-        var credentials = AsksForUsername
+        SessionCredentials credentials = AsksForUsername
             ? new SessionCredentials.Account(TrimmedUsername, _password)
             : new SessionCredentials.VncPassword(_password);
         Attempt(credentials, failure =>

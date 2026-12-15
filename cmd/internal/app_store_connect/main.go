@@ -157,9 +157,13 @@ func publishTestflight(ctx context.Context, marketingVersion string, projectVers
 			continue
 		}
 		build := builds.Data[0]
-		if *build.Attributes.ProcessingState != "VALID" {
-			log.Print(name, " waiting for process: ", *build.Attributes.ProcessingState)
+		state := *build.Attributes.ProcessingState
+		if state == "PROCESSING" {
+			log.Print(name, " is processing")
 			continue
+		}
+		if state != "VALID" {
+			return E.New(name, " processing state: ", state)
 		}
 		localizations, _, err := client.TestFlight.ListBetaBuildLocalizationsForBuild(ctx, build.ID, nil)
 		if err != nil {
@@ -185,6 +189,16 @@ func publishTestflight(ctx context.Context, marketingVersion string, projectVers
 			continue
 		} else if err != nil {
 			return err
+		}
+		detail, _, err := client.TestFlight.GetBuildBetaDetailForBuild(ctx, build.ID, nil)
+		if err != nil {
+			return err
+		}
+		if attributes := detail.Data.Attributes; attributes != nil && attributes.ExternalBuildState != nil {
+			switch *attributes.ExternalBuildState {
+			case asc.ExternalBetaStateInTesting, asc.ExternalBetaStateApproved:
+				return nil
+			}
 		}
 		submissions, _, err := client.TestFlight.ListBetaAppReviewSubmissions(ctx, &asc.ListBetaAppReviewSubmissionsQuery{
 			FilterBuild: []string{build.ID},
