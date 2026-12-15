@@ -12,7 +12,6 @@ nonisolated final class Framebuffer: @unchecked Sendable {
     let baseAddress: UnsafeMutableRawPointer
 
     init(width: Int, height: Int) throws {
-        guard width > 0, height > 0 else { throw MessageError("framebuffer size \(width)x\(height)") }
         let attributes: [CFString: Any] = [
             kCVPixelBufferIOSurfacePropertiesKey: [CFString: Any](),
             kCVPixelBufferMetalCompatibilityKey: true,
@@ -63,16 +62,15 @@ nonisolated enum PixelBufferImage {
         thumbnail(of: CIImage(cvPixelBuffer: pixelBuffer))
     }
 
-    static func makeThumbnail(strips: [CVPixelBuffer?], stripHeight: Int, canvasHeight: Int) -> Data? {
+    static func makeThumbnail(strips: [CVPixelBuffer], stripHeight: Int, canvasHeight: Int) -> Data? {
         guard let image = composed(strips: strips, stripHeight: stripHeight, canvasHeight: canvasHeight) else { return nil }
         return thumbnail(of: image)
     }
 
-    private static func composed(strips: [CVPixelBuffer?], stripHeight: Int, canvasHeight: Int) -> CIImage? {
-        guard let width = strips.compactMap({ $0 }).first.map(CVPixelBufferGetWidth), stripHeight > 0, canvasHeight > 0 else { return nil }
+    private static func composed(strips: [CVPixelBuffer], stripHeight: Int, canvasHeight: Int) -> CIImage? {
+        guard let width = strips.first.map(CVPixelBufferGetWidth) else { return nil }
         var image = CIImage(color: .black).cropped(to: CGRect(x: 0, y: 0, width: width, height: canvasHeight))
         for (band, strip) in strips.enumerated() {
-            guard let strip else { continue }
             let top = band * stripHeight
             let placed = CIImage(cvPixelBuffer: strip).transformed(by: CGAffineTransform(translationX: 0, y: CGFloat(canvasHeight - top - stripHeight)))
             image = placed.composited(over: image)

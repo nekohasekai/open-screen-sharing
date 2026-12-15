@@ -45,7 +45,7 @@
                         Padding="0"
                         IsTabStop="True"
                         Click="{x:Bind Remove}"
-                        AutomationProperties.Name="{x:Bind app:L.Tr('Remove from Toolbar')}">
+                        AutomationProperties.Name="{x:Bind app:L.Tr('Remove')}">
                     <Grid Width="18" Height="18">
                         <Ellipse Fill="{ThemeResource SystemFillColorCriticalBrush}" />
                         <FontIcon FontFamily="{StaticResource FilledIconFont}" Glyph="{x:Bind app:AppIcons.Subtract}" FontSize="10" Foreground="White" />
@@ -119,8 +119,7 @@
                   VerticalScrollBarVisibility="Auto">
         <StackPanel x:Name="ContentPanel" Width="420">
             <Border x:Name="ShownCard" Style="{StaticResource SettingsGroupBorderStyle}">
-                <ListView x:Name="ShownList"
-                          Style="{StaticResource ToolbarRowListStyle}"
+                <ListView Style="{StaticResource ToolbarRowListStyle}"
                           ItemsSource="{x:Bind Shown}"
                           ItemTemplate="{StaticResource ShownRowTemplate}"
                           CanDragItems="True"

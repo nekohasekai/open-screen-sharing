@@ -34,19 +34,10 @@ public static class AppTheme
         titleBar.ButtonInactiveForegroundColor = ThemeColor("TextFillColorDisabledBrush", theme);
     }
 
-    public static Style? Style(string key) =>
-        Application.Current?.Resources is { } resources && resources.TryGetValue(key, out var found) ? found as Style : null;
+    public static Style Style(string key) => (Style)Application.Current.Resources[key];
 
-    private static Color ThemeColor(string key, ElementTheme theme)
-    {
-        if (Application.Current?.Resources is not { } resources)
-        {
-            return Colors.Transparent;
-        }
-        var brush = FindThemeBrush(resources, key, theme == ElementTheme.Light ? "Light" : "Dark") ??
-                    (resources.TryGetValue(key, out var found) ? found as Brush : null);
-        return brush is SolidColorBrush solid ? solid.Color : Colors.Transparent;
-    }
+    private static Color ThemeColor(string key, ElementTheme theme) =>
+        ((SolidColorBrush)FindThemeBrush(Application.Current.Resources, key, theme == ElementTheme.Light ? "Light" : "Dark")!).Color;
 
     private static Brush? FindThemeBrush(ResourceDictionary dictionary, string key, string themeKey)
     {

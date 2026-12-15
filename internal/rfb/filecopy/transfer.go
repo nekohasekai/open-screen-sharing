@@ -8,11 +8,11 @@ import (
 	"time"
 )
 
-type Direction int
+type transferDirection int
 
 const (
-	ToMac Direction = iota
-	FromMac
+	toMac transferDirection = iota
+	fromMac
 )
 
 type Progress struct {
@@ -20,26 +20,34 @@ type Progress struct {
 	Total       int64
 	Transferred int64
 	Item        string
-	Paused      bool
 }
 
 type Result struct {
 	Name string
 }
 
+type RemoteStatus int16
+
+const (
+	RemoteStatusNotAllowed  RemoteStatus = 1
+	RemoteStatusNotFound    RemoteStatus = 2
+	RemoteStatusNotWritable RemoteStatus = 3
+	RemoteStatusDiskFull    RemoteStatus = 4
+)
+
 type RemoteError struct {
-	Status int16
+	Status RemoteStatus
 }
 
 func (e *RemoteError) Error() string {
 	switch e.Status {
-	case 1:
+	case RemoteStatusNotAllowed:
 		return "filecopy: the Mac does not allow file transfer"
-	case 2:
+	case RemoteStatusNotFound:
 		return "filecopy: the item is not available"
-	case 3:
+	case RemoteStatusNotWritable:
 		return "filecopy: the Mac cannot write to the destination"
-	case 4:
+	case RemoteStatusDiskFull:
 		return "filecopy: the Mac's disk is full"
 	default:
 		return fmt.Sprint("filecopy: the Mac failed the transfer (status ", e.Status, ")")
@@ -68,7 +76,7 @@ func (e *SourceError) Unwrap() error {
 type Transfer struct {
 	manager    *Manager
 	session    uint32
-	direction  Direction
+	direction  transferDirection
 	onProgress func(Progress)
 
 	startAccess sync.Mutex
@@ -77,7 +85,6 @@ type Transfer struct {
 
 	access     sync.Mutex
 	progress   Progress
-	wake       chan struct{}
 	stopOnce   sync.Once
 	stop       chan struct{}
 	stopError  error
@@ -94,19 +101,17 @@ type Transfer struct {
 	}
 }
 
-func newTransfer(manager *Manager, direction Direction, onProgress func(Progress)) *Transfer {
-	transfer := &Transfer{
+func newTransfer(manager *Manager, direction transferDirection, onProgress func(Progress)) *Transfer {
+	return &Transfer{
 		manager:      manager,
 		direction:    direction,
 		onProgress:   onProgress,
-		wake:         make(chan struct{}),
 		stop:         make(chan struct{}),
 		done:         make(chan struct{}),
 		notify:       make(chan struct{}, 1),
 		finishing:    make(chan struct{}),
 		notifierDone: make(chan struct{}),
 	}
-	return transfer
 }
 
 func (t *Transfer) ID() uint32 {
@@ -117,32 +122,6 @@ func (t *Transfer) Progress() Progress {
 	t.access.Lock()
 	defer t.access.Unlock()
 	return t.progress
-}
-
-func (t *Transfer) Pause() error {
-	t.access.Lock()
-	if t.progress.Paused || t.stopped() {
-		t.access.Unlock()
-		return nil
-	}
-	t.progress.Paused = true
-	t.access.Unlock()
-	t.report()
-	return t.manager.conn.SendMessage(sessionStateMessage(commandPause, t.session))
-}
-
-func (t *Transfer) Resume() error {
-	t.access.Lock()
-	if !t.progress.Paused || t.stopped() {
-		t.access.Unlock()
-		return nil
-	}
-	t.progress.Paused = false
-	close(t.wake)
-	t.wake = make(chan struct{})
-	t.access.Unlock()
-	t.report()
-	return t.manager.conn.SendMessage(sessionStateMessage(commandContinue, t.session))
 }
 
 func (t *Transfer) Cancel() error {
@@ -193,7 +172,7 @@ func (t *Transfer) stopRemote() error {
 		return nil
 	}
 	t.stopSent = true
-	err := t.manager.conn.SendMessage(sessionStateMessage(commandStop, t.session))
+	err := t.manager.conn.SendMessage(appendHeader(nil, commandStop, t.session, 0))
 	if err != nil {
 		t.manager.removeSender(t)
 		return err
@@ -220,27 +199,6 @@ func (t *Transfer) stopped() bool {
 		return true
 	default:
 		return false
-	}
-}
-
-func (t *Transfer) waitWhilePaused() error {
-	for {
-		t.access.Lock()
-		paused, wake := t.progress.Paused, t.wake
-		t.access.Unlock()
-		select {
-		case <-t.stop:
-			return t.stopError
-		default:
-		}
-		if !paused {
-			return nil
-		}
-		select {
-		case <-wake:
-		case <-t.stop:
-			return t.stopError
-		}
 	}
 }
 

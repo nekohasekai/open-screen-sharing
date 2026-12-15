@@ -63,7 +63,6 @@ import io.nekohasekai.screensharing.session.MacKey
 import io.nekohasekai.screensharing.session.ModifierKey
 import io.nekohasekai.screensharing.session.RemotePlatform
 import io.nekohasekai.screensharing.session.SessionController
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
@@ -77,7 +76,7 @@ fun KeyboardAccessoryBar(
     Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainer) {
         Row(
             Modifier
-                .height(64.dp)
+                .height(KEYBOARD_ACCESSORY_HEIGHT)
                 .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 12.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -113,11 +112,13 @@ fun KeyboardAccessoryBar(
                 }
             }
             KeyGroup {
-                IconKey(stringResource(R.string.chrome_hide_keyboard), Icons.Outlined.KeyboardHide) { controller.setKeyboardVisible(false) }
+                IconKey(stringResource(R.string.chrome_hide_keyboard), Icons.Outlined.KeyboardHide) { controller.screen?.setKeyboardVisible(false) }
             }
         }
     }
 }
+
+val KEYBOARD_ACCESSORY_HEIGHT = 64.dp
 
 private val AccessoryMenuProperties = PopupProperties(focusable = false)
 
@@ -164,7 +165,7 @@ private fun TextKey(
 }
 
 @Composable
-fun ModifierKeyButton(
+private fun ModifierKeyButton(
     controller: SessionController,
     modifierKey: ModifierKey,
 ) {
@@ -242,15 +243,14 @@ fun ModifierKeyButton(
                     val down = awaitFirstDown(requireUnconsumed = false)
                     var moved = false
                     var holding = false
-                    var hold: Job? = null
+                    val hold =
+                        scope.launch {
+                            delay(HOLD_DELAY)
+                            if (moved) return@launch
+                            holding = true
+                            controller.setModifierPressed(modifierKey, true)
+                        }
                     try {
-                        hold =
-                            scope.launch {
-                                delay(HOLD_DELAY)
-                                if (moved) return@launch
-                                holding = true
-                                controller.setModifierPressed(modifierKey, true)
-                            }
                         val slop = MOVE_SLOP.toPx()
                         var ended = false
                         while (true) {
@@ -262,10 +262,9 @@ fun ModifierKeyButton(
                             }
                             if (!change.pressed) break
                         }
-                        hold.cancel()
                         if (ended && !holding && !moved) tapped()
                     } finally {
-                        hold?.cancel()
+                        hold.cancel()
                         if (holding) controller.setModifierPressed(modifierKey, false)
                     }
                 }

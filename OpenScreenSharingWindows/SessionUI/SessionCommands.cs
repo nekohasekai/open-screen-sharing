@@ -175,7 +175,7 @@ public static class SessionCommands
         {
             SessionCommand.ZoomMode or SessionCommand.Scale or SessionCommand.Quality or
                 SessionCommand.Audio or SessionCommand.SendAudio or SessionCommand.DebugInfo => true,
-            SessionCommand.Displays or SessionCommand.Clipboard => controller.Phase is SessionPhase.ConnectedPhase,
+            SessionCommand.Displays or SessionCommand.Clipboard => controller.Phase is SessionPhase.Connected,
             SessionCommand.Hdr => controller.CanUseHdr,
             SessionCommand.Observe => controller.Capabilities.HasFlag(SessionCapabilities.Control),
             SessionCommand.PointerLock => controller.CanLockPointer,

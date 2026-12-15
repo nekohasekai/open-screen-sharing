@@ -30,7 +30,7 @@ type directoryReceiver struct {
 	folders      []folderMetadata
 }
 
-func (r *directoryReceiver) Item(item Item) (io.WriteCloser, error) {
+func (r *directoryReceiver) create(item receivedItem) (io.WriteCloser, error) {
 	if r.root == nil {
 		root, err := os.OpenRoot(r.directory)
 		if err != nil {
@@ -42,21 +42,21 @@ func (r *directoryReceiver) Item(item Item) (io.WriteCloser, error) {
 	if err != nil {
 		return nil, err
 	}
-	switch item.Kind {
-	case Folder:
+	switch item.itemType {
+	case itemTypeFolder:
 		err = r.root.Mkdir(localPath, 0o700)
 		if err != nil {
 			return nil, err
 		}
 		r.folders = append(r.folders, folderMetadata{
 			path:     localPath,
-			mode:     permissionsOr(item.Mode, 0o755),
-			accessed: item.Accessed,
-			modified: item.Modified,
+			mode:     permissionsOr(item.mode, 0o755),
+			accessed: item.accessed,
+			modified: item.modified,
 		})
 		return nil, nil
-	case Link:
-		err = r.root.Symlink(localNames(item.LinkTarget), localPath)
+	case itemTypeLink:
+		err = r.root.Symlink(localNames(item.linkTarget), localPath)
 		if localPath != r.localName && errors.Is(err, errSymlinkPrivilege) {
 			return nil, nil
 		}
@@ -71,20 +71,20 @@ func (r *directoryReceiver) Item(item Item) (io.WriteCloser, error) {
 			File:     file,
 			root:     r.root,
 			path:     localPath,
-			mode:     permissionsOr(item.Mode, 0o644),
-			accessed: item.Accessed,
-			modified: item.Modified,
+			mode:     permissionsOr(item.mode, 0o644),
+			accessed: item.accessed,
+			modified: item.modified,
 		}, nil
 	}
 }
 
-func (r *directoryReceiver) localPath(item Item) (string, error) {
-	first, rest, nested := strings.Cut(item.Path, "/")
+func (r *directoryReceiver) localPath(item receivedItem) (string, error) {
+	first, rest, nested := strings.Cut(item.path, "/")
 	if !nested {
 		if r.localName != "" {
-			return "", E.New("filecopy: a second top-level item ", strconv.Quote(item.Path))
+			return "", E.New("filecopy: a second top-level item ", strconv.Quote(item.path))
 		}
-		name, err := r.freeName(localNames(first), item.Kind)
+		name, err := r.freeName(localNames(first), item.itemType)
 		if err != nil {
 			return "", err
 		}
@@ -92,14 +92,14 @@ func (r *directoryReceiver) localPath(item Item) (string, error) {
 		return name, nil
 	}
 	if first != r.originalName {
-		return "", E.New("filecopy: item ", strconv.Quote(item.Path), " outside the transfer")
+		return "", E.New("filecopy: item ", strconv.Quote(item.path), " outside the transfer")
 	}
 	return r.localName + "/" + localNames(rest), nil
 }
 
-func (r *directoryReceiver) freeName(name string, kind Kind) (string, error) {
+func (r *directoryReceiver) freeName(name string, itemType uint8) (string, error) {
 	extension := ""
-	if kind == File {
+	if itemType == itemTypeFile {
 		extension = path.Ext(name)
 		if extension == name {
 			extension = ""
@@ -119,7 +119,7 @@ func (r *directoryReceiver) freeName(name string, kind Kind) (string, error) {
 	}
 }
 
-func (r *directoryReceiver) Finish(err error) error {
+func (r *directoryReceiver) finish(err error) error {
 	if r.root == nil {
 		return nil
 	}

@@ -17,7 +17,7 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <Grid x:Name="Stage" Grid.Row="1" Background="Black">
+        <Grid Grid.Row="1" Background="Black">
             <local:RemoteScreenControl x:Name="Screen" />
             <local:SessionStatusOverlay x:Name="StatusOverlay" />
             <local:DebugInfoOverlay x:Name="DebugOverlay" />

@@ -50,7 +50,6 @@ const (
 	gfxCapsDataSize         = 4
 
 	gfxHeaderSize            = 8
-	gfxRectangleSize         = 8
 	gfxPointSize             = 4
 	gfxMaxMonitors           = 16
 	gfxMonitorSize           = 20
@@ -421,9 +420,6 @@ func (p *rdpgfx) solidFill(r *reader) error {
 	count := int(r.u16())
 	if r.err != nil {
 		return r.err
-	}
-	if count > r.remaining()/gfxRectangleSize {
-		return E.New("SolidFill lists ", count, " rectangles in ", r.remaining(), " bytes")
 	}
 	s, err := p.surface(id)
 	if err != nil {

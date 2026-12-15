@@ -1,4 +1,4 @@
-using System.Buffers.Binary;
+using System.Buffers;
 using System.Globalization;
 using System.Net;
 using System.Net.NetworkInformation;
@@ -17,6 +17,8 @@ public enum AddressKind
 public sealed record ComputerAddress(string Host, int Port = ComputerAddress.DefaultPort)
 {
     public const int DefaultPort = 5900;
+
+    private static readonly byte[] TailscaleIPv6Prefix = [0xfd, 0x7a, 0x11, 0x5c, 0xa1, 0xe0];
 
     private static readonly string[] BonjourSuffixes =
     [
@@ -52,10 +54,7 @@ public sealed record ComputerAddress(string Host, int Port = ComputerAddress.Def
         }
     }
 
-    public bool IsLocal =>
-        BonjourServiceName is not null ||
-        Host.EndsWith(".local", StringComparison.OrdinalIgnoreCase) ||
-        Host.EndsWith(".local.", StringComparison.OrdinalIgnoreCase);
+    public bool IsLocal => Host.TrimEnd('.').EndsWith(".local", StringComparison.OrdinalIgnoreCase);
 
     public string ServerKey => $"{NormalizeHost(Host)}:{Port}";
 
@@ -119,72 +118,39 @@ public sealed record ComputerAddress(string Host, int Port = ComputerAddress.Def
 
     private static AddressKind Classify(string host)
     {
-        var trimmed = host.Trim().ToLowerInvariant();
-        if (trimmed.StartsWith('[') && trimmed.EndsWith(']'))
-        {
-            trimmed = trimmed[1..^1];
-        }
-        trimmed = trimmed.TrimEnd('.');
-        if (trimmed.EndsWith(".ts.net", StringComparison.Ordinal) ||
-            trimmed.EndsWith(".tailscale.net", StringComparison.Ordinal))
+        var name = host.ToLowerInvariant().TrimEnd('.');
+        if (name.EndsWith(".ts.net", StringComparison.Ordinal) ||
+            name.EndsWith(".tailscale.net", StringComparison.Ordinal))
         {
             return AddressKind.Tailscale;
         }
 
-        var percent = trimmed.IndexOf('%');
-        var unzoned = percent >= 0 ? trimmed[..percent] : trimmed;
-        if (NumericAddress.TryParse(unzoned, out var numeric))
+        var percent = name.IndexOf('%');
+        if (NumericAddress.TryParse(percent >= 0 ? name[..percent] : name, out var numeric))
         {
-            var bytes = numeric.GetAddressBytes();
-            if (numeric.AddressFamily == AddressFamily.InterNetwork && bytes.Length == 4)
+            if (numeric.IsIPv4MappedToIPv6)
             {
-                return ClassifyIPv4(bytes);
+                numeric = numeric.MapToIPv4();
             }
-            if (numeric.AddressFamily == AddressFamily.InterNetworkV6 && bytes.Length == 16)
+            if (numeric.AddressFamily == AddressFamily.InterNetwork)
             {
-                var isV4Mapped = true;
-                for (var i = 0; i < 10; i++)
-                {
-                    if (bytes[i] != 0)
-                    {
-                        isV4Mapped = false;
-                        break;
-                    }
-                }
-                if (isV4Mapped && bytes[10] == 0xff && bytes[11] == 0xff)
-                {
-                    return ClassifyIPv4(bytes.AsSpan(12, 4));
-                }
-                if (bytes[0] == 0xfd && bytes[1] == 0x7a && bytes[2] == 0x11 &&
-                    bytes[3] == 0x5c && bytes[4] == 0xa1 && bytes[5] == 0xe0)
-                {
-                    return AddressKind.Tailscale;
-                }
-                var isLoopback = bytes[15] == 1;
-                for (var i = 0; isLoopback && i < 15; i++)
-                {
-                    if (bytes[i] != 0)
-                    {
-                        isLoopback = false;
-                    }
-                }
-                if (isLoopback ||
-                    (bytes[0] == 0xfe && (bytes[1] & 0xc0) == 0x80) ||
-                    (bytes[0] & 0xfe) == 0xfc)
-                {
-                    return AddressKind.PrivateNetwork;
-                }
-                return AddressKind.PublicNetwork;
+                return ClassifyIPv4(numeric.GetAddressBytes());
             }
+            if (numeric.GetAddressBytes().AsSpan().StartsWith(TailscaleIPv6Prefix))
+            {
+                return AddressKind.Tailscale;
+            }
+            return IPAddress.IsLoopback(numeric) || numeric.IsIPv6LinkLocal || numeric.IsIPv6UniqueLocal
+                ? AddressKind.PrivateNetwork
+                : AddressKind.PublicNetwork;
         }
 
-        if (trimmed == "localhost" ||
-            trimmed.EndsWith("._rfb._tcp.local", StringComparison.Ordinal) ||
-            trimmed.EndsWith(".local", StringComparison.Ordinal) ||
-            trimmed.EndsWith(".home.arpa", StringComparison.Ordinal) ||
-            trimmed.EndsWith(".lan", StringComparison.Ordinal) ||
-            trimmed.EndsWith(".internal", StringComparison.Ordinal) ||
-            (trimmed.Length > 0 && !trimmed.Contains('.')))
+        if (name == "localhost" ||
+            name.EndsWith(".local", StringComparison.Ordinal) ||
+            name.EndsWith(".home.arpa", StringComparison.Ordinal) ||
+            name.EndsWith(".lan", StringComparison.Ordinal) ||
+            name.EndsWith(".internal", StringComparison.Ordinal) ||
+            (name.Length > 0 && !name.Contains('.')))
         {
             return AddressKind.PrivateNetwork;
         }
@@ -193,10 +159,6 @@ public sealed record ComputerAddress(string Host, int Port = ComputerAddress.Def
 
     private static AddressKind ClassifyIPv4(ReadOnlySpan<byte> bytes)
     {
-        if (bytes.Length != 4)
-        {
-            return AddressKind.PublicNetwork;
-        }
         if (bytes[0] == 100 && (bytes[1] & 0xc0) == 64)
         {
             return AddressKind.Tailscale;
@@ -215,76 +177,59 @@ public sealed record ComputerAddress(string Host, int Port = ComputerAddress.Def
 
 public static class NumericAddress
 {
+    private static readonly SearchValues<char> IPv6Characters = SearchValues.Create("0123456789ABCDEFabcdef:.");
+
     public static bool TryParse(string text, out IPAddress address)
     {
         address = IPAddress.None;
-        if (string.IsNullOrWhiteSpace(text))
+        if (!text.Contains(':'))
         {
-            return false;
-        }
-        var literal = text.Trim();
-        if (literal.StartsWith('[') && literal.EndsWith(']') && literal.Contains(':'))
-        {
-            literal = literal[1..^1];
-        }
-        if (!literal.Contains(':'))
-        {
-            Span<byte> v4 = stackalloc byte[4];
-            if (!TryParseIPv4(literal, v4))
+            Span<byte> bytes = stackalloc byte[4];
+            if (!TryParseIPv4(text, bytes))
             {
                 return false;
             }
-            address = new IPAddress(v4);
+            address = new IPAddress(bytes);
             return true;
         }
 
-        var percent = literal.IndexOf('%');
-        var ipPart = percent >= 0 ? literal.AsSpan(0, percent) : literal.AsSpan();
-        Span<byte> v6 = stackalloc byte[16];
-        if (!TryParseIPv6(ipPart, v6))
+        var percent = text.IndexOf('%');
+        var literal = percent >= 0 ? text.AsSpan(0, percent) : text.AsSpan();
+        if (literal.ContainsAnyExcept(IPv6Characters) ||
+            !IPAddress.TryParse(literal, out var parsed) ||
+            parsed.AddressFamily != AddressFamily.InterNetworkV6)
         {
             return false;
         }
         if (percent < 0)
         {
-            address = new IPAddress(v6);
+            address = parsed;
             return true;
         }
 
-        var scopeText = literal[(percent + 1)..];
-        if (string.IsNullOrEmpty(scopeText))
+        var scope = text[(percent + 1)..];
+        if (!uint.TryParse(scope, NumberStyles.None, CultureInfo.InvariantCulture, out var scopeId))
         {
-            return false;
-        }
-        if (uint.TryParse(scopeText, NumberStyles.None, CultureInfo.InvariantCulture, out var numericScope))
-        {
-            address = new IPAddress(v6, numericScope);
-            return true;
-        }
-        try
-        {
-            var nic = NetworkInterface.GetAllNetworkInterfaces()
-                .FirstOrDefault(n => string.Equals(n.Name, scopeText, StringComparison.OrdinalIgnoreCase));
-            var ipv6Props = nic?.GetIPProperties().GetIPv6Properties();
-            if (ipv6Props is null)
+            try
+            {
+                if (NetworkInterface.GetAllNetworkInterfaces()
+                        .FirstOrDefault(nic => string.Equals(nic.Name, scope, StringComparison.OrdinalIgnoreCase)) is not { } nic)
+                {
+                    return false;
+                }
+                scopeId = (uint)nic.GetIPProperties().GetIPv6Properties().Index;
+            }
+            catch (NetworkInformationException)
             {
                 return false;
             }
-            address = new IPAddress(v6, (uint)ipv6Props.Index);
-            return true;
         }
-        catch
-        {
-            return false;
-        }
+        address = new IPAddress(parsed.GetAddressBytes(), scopeId);
+        return true;
     }
 
     private static bool TryParseIPv4(ReadOnlySpan<char> text, Span<byte> destination)
     {
-        if (destination.Length < 4)
-        {
-            return false;
-        }
         var partIndex = 0;
         var start = 0;
         for (var i = 0; i <= text.Length; i++)
@@ -320,87 +265,6 @@ public static class NumericAddress
         }
         return partIndex == 4;
     }
-
-    private static bool TryParseIPv6(ReadOnlySpan<char> text, Span<byte> destination)
-    {
-        if (destination.Length < 16 || text.IsEmpty)
-        {
-            return false;
-        }
-        var doubleColon = text.IndexOf("::".AsSpan());
-        if (doubleColon >= 0)
-        {
-            var tailSpan = text[(doubleColon + 2)..];
-            if (tailSpan.IndexOf("::".AsSpan()) >= 0)
-            {
-                return false;
-            }
-            Span<byte> head = stackalloc byte[16];
-            Span<byte> tail = stackalloc byte[16];
-            if (!TryParseIPv6Groups(text[..doubleColon], allowsIPv4: false, head, out var headLen) ||
-                !TryParseIPv6Groups(tailSpan, allowsIPv4: true, tail, out var tailLen))
-            {
-                return false;
-            }
-            var missing = 16 - headLen - tailLen;
-            if (missing < 2)
-            {
-                return false;
-            }
-            destination[..16].Clear();
-            head[..headLen].CopyTo(destination);
-            tail[..tailLen].CopyTo(destination[(16 - tailLen)..]);
-            return true;
-        }
-
-        return TryParseIPv6Groups(text, allowsIPv4: true, destination, out var totalLen) && totalLen == 16;
-    }
-
-    private static bool TryParseIPv6Groups(
-        ReadOnlySpan<char> text,
-        bool allowsIPv4,
-        Span<byte> destination,
-        out int written)
-    {
-        written = 0;
-        if (text.IsEmpty)
-        {
-            return true;
-        }
-        var start = 0;
-        for (var i = 0; i <= text.Length; i++)
-        {
-            if (i < text.Length && text[i] != ':')
-            {
-                continue;
-            }
-            var token = text[start..i];
-            var isLast = i == text.Length;
-            if (allowsIPv4 && isLast && token.Contains('.'))
-            {
-                if (written + 4 > destination.Length || !TryParseIPv4(token, destination.Slice(written, 4)))
-                {
-                    return false;
-                }
-                written += 4;
-            }
-            else
-            {
-                if (token.Length is < 1 or > 4 || written + 2 > destination.Length)
-                {
-                    return false;
-                }
-                if (!ushort.TryParse(token, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var word))
-                {
-                    return false;
-                }
-                BinaryPrimitives.WriteUInt16BigEndian(destination.Slice(written, 2), word);
-                written += 2;
-            }
-            start = i + 1;
-        }
-        return true;
-    }
 }
 
 public sealed record ConnectionTarget(
@@ -410,6 +274,11 @@ public sealed record ConnectionTarget(
     string? Username = null,
     string? Password = null)
 {
+    public ConnectionTarget(RemoteLink link)
+        : this(link.Address.Host, link.Address.Port, link.RemoteProtocol, link.Username, link.Password)
+    {
+    }
+
     public static ConnectionTarget? Parse(string text)
     {
         var trimmed = text.Trim();
@@ -419,10 +288,7 @@ public sealed record ConnectionTarget(
         }
         if (trimmed.Contains("://", StringComparison.Ordinal))
         {
-            var link = RemoteLink.Parse(trimmed);
-            return link is null
-                ? null
-                : new ConnectionTarget(link.Address.Host, link.Address.Port, link.RemoteProtocol, link.Username, link.Password);
+            return RemoteLink.Parse(trimmed) is { } link ? new ConnectionTarget(link) : null;
         }
 
         var rest = trimmed;
@@ -640,7 +506,7 @@ public sealed record RemoteLink(
             return new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true)
                 .GetString(bytes.ToArray());
         }
-        catch
+        catch (DecoderFallbackException)
         {
             return null;
         }

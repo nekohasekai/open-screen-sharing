@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import io.nekohasekai.libsharing.CrashFile
 import io.nekohasekai.screensharing.R
+import io.nekohasekai.screensharing.app.AlertHost
 import io.nekohasekai.screensharing.app.AlertState
 import io.nekohasekai.screensharing.app.CrashReports
 import io.nekohasekai.screensharing.app.ListGroup
@@ -119,7 +120,7 @@ internal fun CrashReportView(
 
     fun confirmDelete() {
         alert = AlertState(
-            title = if (report == null) resources.getString(R.string.settings_confirm_delete_all) else resources.getString(R.string.home_delete_named, title),
+            title = if (report == null) resources.getString(R.string.settings_confirm_delete_all) else resources.getString(R.string.delete_named, title),
             actions = listOf(
                 AlertState.Action(resources.getString(R.string.cancel), AlertState.Role.Cancel) {},
                 AlertState.Action(resources.getString(if (report == null) R.string.settings_delete_all else R.string.delete), AlertState.Role.Destructive) {
@@ -135,7 +136,7 @@ internal fun CrashReportView(
                             throw error
                         } catch (error: Exception) {
                             if (report == null) runCatching { CrashReports.load() }
-                            alert = AlertState.failure(resources.getString(R.string.settings_delete_failed), error)
+                            alert = AlertState.failure(resources.getString(R.string.delete_failed), error)
                         }
                     }
                 },
@@ -161,7 +162,7 @@ internal fun CrashReportView(
             else -> ReportText(report, report.files.indexOf(attachment), onClose)
         }
     }
-    AlertStateDialog(alert) { alert = null }
+    AlertHost(alert) { alert = null }
 }
 
 @Composable
@@ -215,7 +216,7 @@ private fun ReportFiles(report: CrashReports.Entry, onOpen: (String) -> Unit) {
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
-            StorageNotice.report(resources.getString(R.string.model_save_failed), error)
+            StorageNotice.report(resources.getString(R.string.save_failed), error)
         }
     }
     SectionHeader(stringResource(R.string.settings_report_files))
@@ -311,7 +312,7 @@ private fun ReportActions(report: CrashReports.Entry, onDelete: () -> Unit, onEr
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                onError(AlertState.failure(resources.getString(R.string.model_save_failed), error))
+                onError(AlertState.failure(resources.getString(R.string.save_failed), error))
             } finally {
                 exporting = false
             }

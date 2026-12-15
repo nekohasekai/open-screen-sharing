@@ -6,6 +6,8 @@ import (
 	"sync/atomic"
 
 	E "github.com/sagernet/sing/common/exceptions"
+
+	"github.com/nekohasekai/open-screen-sharing/internal/utf16le"
 )
 
 const (
@@ -112,7 +114,7 @@ func clientInfo(opts Options) []byte {
 		flags |= infoAutoLogon
 	}
 	// audiosrv.dll of Windows 11 26200 gives a session with INFO_REMOTECONSOLEAUDIO the local devices
-	// of the remote computer in place of the redirected ones, so it would have no redirected microphone.
+	// of the remote computer in place of the redirected ones.
 	if !opts.Audio && !opts.Microphone {
 		flags |= infoRemoteConsoleAudio
 	}
@@ -120,7 +122,7 @@ func clientInfo(opts Options) []byte {
 		flags |= infoAudioCapture
 	}
 	b = binary.LittleEndian.AppendUint32(b, flags)
-	fields := [][]byte{utf16le(opts.Domain), utf16le(opts.Username), utf16le(opts.Password), nil, nil}
+	fields := [][]byte{utf16le.Append(nil, opts.Domain), utf16le.Append(nil, opts.Username), utf16le.Append(nil, opts.Password), nil, nil}
 	for _, s := range fields {
 		b = binary.LittleEndian.AppendUint16(b, uint16(len(s)))
 	}
@@ -130,7 +132,7 @@ func clientInfo(opts Options) []byte {
 	}
 	b = binary.LittleEndian.AppendUint16(b, addressFamilyINET)
 	for _, value := range []string{"0.0.0.0", clientDirectory} {
-		field := binary.LittleEndian.AppendUint16(utf16le(value), 0)
+		field := binary.LittleEndian.AppendUint16(utf16le.Append(nil, value), 0)
 		b = binary.LittleEndian.AppendUint16(b, uint16(len(field)))
 		b = append(b, field...)
 	}
@@ -386,7 +388,6 @@ func (s *session) receiveSessionInfo(payload []byte) error {
 	case sessionInfoLogon, sessionInfoLogonLong, sessionInfoPlainNotify:
 		if !s.loggedOn.Swap(true) {
 			s.display.loggedOn()
-			s.changed()
 		}
 	case sessionInfoExtended:
 		r.take(2)

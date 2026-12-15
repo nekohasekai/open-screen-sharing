@@ -25,6 +25,8 @@ var catalogPaths = []string{
 
 var catalogKeys = map[string]string{
 	"app_name":        "CFBundleDisplayName",
+	"clear_key":       "Clear Key",
+	"delete_key":      "Delete Key",
 	"model_edit_menu": "Edit Menu",
 }
 

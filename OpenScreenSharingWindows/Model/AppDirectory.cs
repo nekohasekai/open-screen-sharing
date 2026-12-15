@@ -47,15 +47,7 @@ public static class AppDirectory
 
     public static string Updates => Path.Combine(Caches, "Updates");
 
-    public static long CacheSize()
-    {
-        var root = new DirectoryInfo(Caches);
-        if (!root.Exists)
-        {
-            return 0;
-        }
-        return DirectoryAllocatedSize(root);
-    }
+    public static long CacheSize() => DirectoryAllocatedSize(new DirectoryInfo(Caches));
 
     public static void ClearCaches() => DeleteContents(Caches);
 
@@ -96,50 +88,22 @@ public static class AppDirectory
 
     private static long DirectoryAllocatedSize(DirectoryInfo directory)
     {
-        long total = 0;
-        IEnumerable<FileSystemInfo> entries;
         try
         {
-            entries = directory.EnumerateFileSystemInfos();
+            return directory.EnumerateFileSystemInfos()
+                .Where(entry => (entry.Attributes & FileAttributes.ReparsePoint) == 0)
+                .Sum(entry => entry is DirectoryInfo subDirectory ? DirectoryAllocatedSize(subDirectory) : FileAllocatedSize((FileInfo)entry));
         }
-        catch
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
             return 0;
         }
-
-        foreach (var entry in entries)
-        {
-            if ((entry.Attributes & FileAttributes.ReparsePoint) != 0)
-            {
-                continue;
-            }
-            if (entry is DirectoryInfo subDirectory)
-            {
-                total += DirectoryAllocatedSize(subDirectory);
-            }
-            else if (entry is FileInfo file)
-            {
-                total += FileAllocatedSize(file);
-            }
-        }
-        return total;
     }
 
     private static long FileAllocatedSize(FileInfo file)
     {
         var low = Win32.GetCompressedFileSizeW(file.FullName, out var high);
-        if (low != InvalidFileSize || Marshal.GetLastPInvokeError() == NoError)
-        {
-            return ((long)high << 32) | low;
-        }
-        try
-        {
-            return file.Length;
-        }
-        catch
-        {
-            return 0;
-        }
+        return low != InvalidFileSize || Marshal.GetLastPInvokeError() == NoError ? ((long)high << 32) | low : 0;
     }
 
     private static void DeleteEntry(FileSystemInfo entry)

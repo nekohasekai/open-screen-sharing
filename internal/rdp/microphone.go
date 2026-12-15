@@ -188,8 +188,7 @@ func (m *microphoneChannel) pace(stop <-chan struct{}, send func([]byte) error, 
 		if m.active != nil {
 			size := m.frames * m.active.Channels * 2
 			// rdpendp.dll of Windows 11 26200 drops a whole Data PDU that does not fit in its capture
-			// buffer, which the audio engine empties one period at a time, so a backlog goes out at
-			// most two packets per packet interval instead of all at once.
+			// buffer, which the audio engine empties one period at a time.
 			count := min(len(m.pending)/size, 1)
 			if len(m.pending) > max(m.burst, size)+2*size {
 				count = 2

@@ -67,6 +67,10 @@ internal static unsafe partial class Win32
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool EnumDisplayDevicesW(char* deviceName, uint deviceIndex, ref DisplayDevice device, uint flags);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool EnumDisplaySettingsW(char* deviceName, int modeNumber, ref DevMode mode);
 
     [LibraryImport("user32.dll")]

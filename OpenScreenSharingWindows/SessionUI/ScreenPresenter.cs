@@ -29,7 +29,7 @@ internal sealed class ScreenPresenter : IDisposable
         try
         {
             Renderer = new ScreenRenderer(
-                deviceChanged: controller.NotifyD3D11DeviceReady,
+                deviceChanged: controller.SetD3D11Device,
                 failed: ex => UiDispatcher.Post(() => controller.DrawingFailed(ex)));
             Renderer.AttachSwapChainPanel(panel);
         }
@@ -187,7 +187,7 @@ internal sealed class ScreenPresenter : IDisposable
         Rect? cursorRect = null;
         if (_screen.DrawnCursor(snapshot.Cursor, snapshot.CursorVisible, cursorScale) is { } drawn &&
             snapshot.CursorVisible &&
-            _controller.Phase is SessionPhase.ConnectedPhase)
+            _controller.Phase is SessionPhase.Connected)
         {
             cursor = drawn;
             cursorRect = new Rect(

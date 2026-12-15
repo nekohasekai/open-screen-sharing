@@ -101,7 +101,7 @@ nonisolated final class VideoDecoder: @unchecked Sendable {
             bands = format.bands
             isHDR = format.isHDR
             do {
-                guard bands == 1 || bands == 4, bands == 1 || canvasHeight > 0 else {
+                guard bands == 1 || bands == 4 else {
                     throw MessageError("the video stream has an invalid band layout")
                 }
                 formatDescription = try Self.makeFormatDescription(format)

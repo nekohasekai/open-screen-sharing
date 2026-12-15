@@ -89,19 +89,15 @@ internal sealed class SessionEventSink
 
     public Framebuffer? NeedsFramebuffer(int width, int height)
     {
-        if (IsDetached)
-        {
-            return null;
-        }
-        var framebuffer = new Framebuffer(width, height);
+        Framebuffer framebuffer;
         bool video;
         lock (_gate)
         {
             if (_detached)
             {
-                framebuffer.Release();
                 return null;
             }
+            framebuffer = new Framebuffer(width, height);
             _pipeline.AttachFramebuffer(framebuffer);
             video = _isVideo;
             if (video)
@@ -191,7 +187,7 @@ internal sealed class SessionEventSink
         });
     }
 
-    public void ReceivedVideo(VideoAccessUnit unit)
+    public void VideoReceived(VideoAccessUnit unit)
     {
         if (!IsDetached)
         {
@@ -216,10 +212,6 @@ internal sealed class SessionEventSink
 
     public void AudioFormatChanged(AudioFormat format)
     {
-        if (IsDetached)
-        {
-            return;
-        }
         AudioPlayer? player = null;
         try
         {
@@ -261,7 +253,7 @@ internal sealed class SessionEventSink
     public void MicrophoneChanged(AudioFormat? format) =>
         Post(() => _controller.HandleMicrophoneFormat(format));
 
-    public void ReceivedAudio(AudioAccessUnit unit)
+    public void AudioReceived(AudioAccessUnit unit)
     {
         AudioPlayer? player;
         lock (_gate)
@@ -309,7 +301,7 @@ internal sealed class SessionEventSink
     public void DeviceInfoReceived(DeviceInfo device) =>
         Post(() => _controller.HandleDeviceInfo(device));
 
-    public void DropDestination(long id, string path) =>
+    public void DropDestinationReceived(long id, string path) =>
         Post(() => _controller.HandleDropDestination(id, path));
 
     public void RemoteDragChanged(IReadOnlyList<RemoteDragItem> items, byte[]? image) =>

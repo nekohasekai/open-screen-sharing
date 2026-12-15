@@ -32,7 +32,6 @@ struct RemoteScreenView: NSViewRepresentable {
 }
 
 final class RemoteScreenNSView: NSView, RemoteScreen {
-    private static let minimumZoom: CGFloat = 0.25
     private static let pointerMargin: CGFloat = 40
     private static let pointsPerLine: CGFloat = 10
     private static let wheelPointsPerZoomDoubling: CGFloat = 100
@@ -51,8 +50,7 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
     private var cameraHousing: CGRect?
     private var isPresentingSheet = false
 
-    private var zoom: CGFloat = 1
-    private var viewportCenter: CGPoint?
+    private var viewportState = ScreenViewport.State()
 
     private var reportTask: Task<Void, Never>?
     private var reportedArea: CGSize?
@@ -60,9 +58,7 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
     private var keyMonitor: Any?
     private var windowDelegate: FullScreenWindowDelegate?
     private var suspendsSymbolicHotKeys = false
-    private var composedText = ""
-    private var composedMarkedRange: NSRange?
-    private var typedText = ""
+    private var composition = TypedComposition()
 
     private var trackingArea: NSTrackingArea?
     private var systemPointerLocation: CGPoint?
@@ -82,10 +78,8 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
     private var hasSizedWindow = false
     private var keepsRememberedSize = false
 
-    private var scrollStarted = false
-    private var scrollUsesPhases = false
+    private var scrollStream = ScrollStream()
     private var scrollPansView = false
-    private var scrollRemainder = CGPoint.zero
     private var scrollSamples: [(delta: CGPoint, time: TimeInterval)] = []
     private var magnifyGoesToMac = false
     private var rotateGoesToMac = false
@@ -253,7 +247,7 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
         if controller.scaleMode == .actualSize {
             applyScale(.actualSize)
         }
-        clampCenter()
+        viewport.clampCenter()
         setNeedsRender()
     }
 
@@ -466,12 +460,12 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
         presenter.setRefreshRate(screen.maximumFramesPerSecond)
         let fullScreen = controller.isFullScreen
         updateFullScreenChrome(fullScreen)
-        updateLetterbox()
+        controller.letterbox = measureLetterbox()
         if fullScreen {
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
                 self.updateFullScreenChrome(self.controller.isFullScreen)
-                self.updateLetterbox()
+                self.controller.letterbox = self.measureLetterbox()
             }
         }
     }
@@ -513,7 +507,7 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
         }
         controller.isFullScreen = fullScreen
         updateFullScreenChrome(fullScreen)
-        updateLetterbox()
+        controller.letterbox = measureLetterbox()
     }
 
     @objc private func windowWillExitFullScreen() {
@@ -600,13 +594,8 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
     }
 
     private func setNeedsRender() {
-        updateLetterbox()
+        controller.letterbox = measureLetterbox()
         presenter.setNeedsRender()
-    }
-
-    private func updateLetterbox() {
-        let letterbox = measureLetterbox()
-        controller.letterbox = letterbox
     }
 
     private func measureLetterbox() -> Letterbox? {
@@ -618,7 +607,7 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
             windowToolbarHeight = toolbar
         }
         let area = CGRect(x: bounds.minX, y: bounds.minY - toolbar, width: bounds.width, height: bounds.height + toolbar)
-        let picture = imageRect(in: area)
+        let picture = ScreenViewport(state: viewportState, imageSize: controller.imageSize, bounds: area, pixelScale: backingScale).imageRect
         return Letterbox(
             left: CGRect(x: area.minX, y: area.minY, width: max(0, picture.minX - area.minX), height: area.height),
             top: CGRect(x: area.minX, y: area.minY, width: area.width, height: max(0, picture.minY - area.minY))
@@ -629,10 +618,9 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
         if controller.scaleMode == .actualSize {
             applyScale(.actualSize)
         } else if controller.scaleMode == .fit {
-            zoom = 1
-            viewportCenter = nil
+            viewport.fit()
         }
-        clampCenter()
+        viewport.clampCenter()
         setNeedsRender()
         shapeWindow()
     }
@@ -652,102 +640,32 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
     }
 
 
-    private var imageSize: CGSize {
-        let size = controller.imageSize
-        return size.width > 0 && size.height > 0 ? size : CGSize(width: 16, height: 10)
-    }
-
-    private func fitScale(in size: CGSize) -> CGFloat {
-        let scale = min(size.width / imageSize.width, size.height / imageSize.height)
-        let devicePixels = scale * backingScale
-        return devicePixels >= 1 && devicePixels < 1.01 ? 1 / backingScale : scale
+    private var viewport: ScreenViewport {
+        get { ScreenViewport(state: viewportState, imageSize: controller.imageSize, bounds: bounds, pixelScale: backingScale) }
+        set { viewportState = newValue.state }
     }
 
     var displayScale: CGFloat {
-        fitScale(in: bounds.size) * zoom
-    }
-
-    private var maximumZoom: CGFloat {
-        max(4, (8 / backingScale) / max(fitScale(in: bounds.size), 0.0001))
-    }
-
-    private var actualSizeZoom: CGFloat {
-        (1 / backingScale) / max(fitScale(in: bounds.size), 0.0001)
+        viewport.displayScale
     }
 
     var imageRect: CGRect {
-        imageRect(in: bounds)
-    }
-
-    private func imageRect(in area: CGRect) -> CGRect {
-        let scale = fitScale(in: area.size) * zoom
-        let size = CGSize(width: imageSize.width * scale, height: imageSize.height * scale)
-        var origin = CGPoint(x: area.midX - size.width / 2, y: area.midY - size.height / 2)
-        if let center = viewportCenter {
-            origin = CGPoint(x: area.midX - center.x * scale, y: area.midY - center.y * scale)
-        }
-        origin.x = (origin.x * backingScale).rounded() / backingScale
-        origin.y = (origin.y * backingScale).rounded() / backingScale
-        return CGRect(origin: origin, size: size)
-    }
-
-    private func clampCenter() {
-        guard let center = viewportCenter else { return }
-        let scale = displayScale
-        func clamp(_ center: CGFloat, image: CGFloat, bounds: ClosedRange<CGFloat>) -> CGFloat {
-            let size = image * scale
-            let middle = (bounds.lowerBound + bounds.upperBound) / 2
-            let origins: ClosedRange<CGFloat>
-            if size > bounds.upperBound - bounds.lowerBound {
-                origins = (bounds.upperBound - size)...bounds.lowerBound
-            } else {
-                origins = bounds.lowerBound...(bounds.upperBound - size)
-            }
-            let origin = min(max(middle - center * scale, origins.lowerBound), origins.upperBound)
-            return (middle - origin) / scale
-        }
-        viewportCenter = CGPoint(
-            x: clamp(center.x, image: imageSize.width, bounds: bounds.minX...bounds.maxX),
-            y: clamp(center.y, image: imageSize.height, bounds: bounds.minY...bounds.maxY)
-        )
-    }
-
-    private func currentCenter() -> CGPoint {
-        let rect = imageRect
-        let scale = displayScale
-        return CGPoint(x: (bounds.midX - rect.minX) / scale, y: (bounds.midY - rect.minY) / scale)
+        viewport.imageRect
     }
 
     func imagePoint(for viewPoint: CGPoint) -> CGPoint {
-        let rect = imageRect
-        let scale = displayScale
-        return CGPoint(x: (viewPoint.x - rect.minX) / scale, y: (viewPoint.y - rect.minY) / scale)
+        viewport.imagePoint(for: viewPoint)
     }
 
     func viewPoint(for imagePoint: CGPoint) -> CGPoint {
-        let rect = imageRect
-        let scale = displayScale
-        return CGPoint(x: rect.minX + imagePoint.x * scale, y: rect.minY + imagePoint.y * scale)
+        viewport.viewPoint(for: imagePoint)
     }
 
     func applyScale(_ scale: ScaleMode) {
         switch scale {
-        case .fit:
-            zoom = 1
-            viewportCenter = nil
-        case .actualSize:
-            let anchor = controller.pointerPosition
-            zoom = max(actualSizeZoom, 0.0001)
-            viewportCenter = nil
-            let centered = currentCenter()
-            let scale = displayScale
-            viewportCenter = CGPoint(
-                x: imageSize.width * scale > bounds.width ? anchor.x : centered.x,
-                y: imageSize.height * scale > bounds.height ? anchor.y : centered.y
-            )
-            clampCenter()
-        case .custom:
-            break
+        case .fit: viewport.fit()
+        case .actualSize: viewport.zoomToActualSize(keeping: controller.pointerPosition)
+        case .custom: break
         }
         controller.scaleMode = scale
         setNeedsRender()
@@ -757,43 +675,29 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
         if controller.scaleMode != .fit {
             applyScale(.fit)
         } else {
-            setZoom(max(actualSizeZoom, 2), keeping: imagePoint(for: viewPoint), at: viewPoint)
+            viewport.zoomIn(at: viewPoint)
+            zoomDidChange()
         }
     }
 
-    private func setZoom(_ newZoom: CGFloat, keeping imageAnchor: CGPoint, at viewAnchor: CGPoint) {
-        zoom = min(max(newZoom, Self.minimumZoom), maximumZoom)
-        let scale = displayScale
-        viewportCenter = CGPoint(
-            x: imageAnchor.x + (bounds.midX - viewAnchor.x) / scale,
-            y: imageAnchor.y + (bounds.midY - viewAnchor.y) / scale
-        )
-        clampCenter()
-        let mode: ScaleMode = abs(zoom - 1) < 0.01 ? .fit : (abs(zoom - actualSizeZoom) < 0.01 ? .actualSize : .custom)
-        controller.scaleMode = mode
+    private func setZoom(_ zoom: CGFloat, keeping imageAnchor: CGPoint, at viewAnchor: CGPoint) {
+        viewport.setZoom(zoom, keeping: imageAnchor, at: viewAnchor)
+        zoomDidChange()
+    }
+
+    private func zoomDidChange() {
+        controller.scaleMode = viewport.scaleMode
         setNeedsRender()
     }
 
     private func keepPointerVisible() {
-        guard zoom > 1.01 else { return }
-        let point = viewPoint(for: controller.pointerPosition)
-        let inset = bounds.insetBy(dx: min(80, bounds.width / 4), dy: min(80, bounds.height / 4))
-        var shift = CGPoint.zero
-        if point.x < inset.minX { shift.x = point.x - inset.minX } else if point.x > inset.maxX { shift.x = point.x - inset.maxX }
-        if point.y < inset.minY { shift.y = point.y - inset.minY } else if point.y > inset.maxY { shift.y = point.y - inset.maxY }
-        guard shift != .zero else { return }
-        let scale = displayScale
-        let current = currentCenter()
-        viewportCenter = CGPoint(x: current.x + shift.x / scale, y: current.y + shift.y / scale)
-        clampCenter()
-        setNeedsRender()
+        if viewport.reveal(controller.pointerPosition) {
+            setNeedsRender()
+        }
     }
 
     private func panViewport(by delta: CGPoint) {
-        let scale = displayScale
-        let current = currentCenter()
-        viewportCenter = CGPoint(x: current.x - delta.x / scale, y: current.y - delta.y / scale)
-        clampCenter()
+        viewport.pan(by: delta)
         setNeedsRender()
     }
 
@@ -823,13 +727,7 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
             loupeLayer.isHidden = true
             return nil
         }
-        let scale = backingScale
-        func pixelAligned(_ rect: CGRect) -> CGRect {
-            CGRect(
-                x: (rect.minX * scale).rounded() / scale, y: (rect.minY * scale).rounded() / scale,
-                width: (rect.width * scale).rounded() / scale, height: (rect.height * scale).rounded() / scale)
-        }
-        let aligned = LoupeSpot(source: pixelAligned(spot.source), frame: pixelAligned(spot.frame))
+        let aligned = spot.pixelAligned(scale: backingScale)
         guard bounds.contains(aligned.frame) else {
             loupeLayer.isHidden = true
             return nil
@@ -1065,17 +963,17 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
             let delta = CGPoint(x: event.scrollingDeltaX * Self.pointsPerLine, y: event.scrollingDeltaY * Self.pointsPerLine)
             if controller.isZoomModeOn {
                 let factor = pow(2, delta.y / Self.wheelPointsPerZoomDoubling)
-                setZoom(zoom * factor, keeping: imagePoint(for: location), at: location)
+                setZoom(viewportState.zoom * factor, keeping: imagePoint(for: location), at: location)
             } else {
-                scrollRemainder = .zero
-                sendScroll(delta)
+                var wheel = ScrollStream()
+                wheel.scroll(by: delta, scale: displayScale, on: controller)
             }
             return
         }
         let delta = CGPoint(x: event.scrollingDeltaX, y: event.scrollingDeltaY)
         if !event.momentumPhase.isEmpty {
-            if !scrollUsesPhases, !scrollPansView {
-                sendScroll(delta)
+            if !scrollStream.usesPhases, !scrollPansView {
+                scrollStream.scroll(by: delta, scale: displayScale, on: controller)
             }
             return
         }
@@ -1084,10 +982,8 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
             controller.stopScrollMomentum()
         case .began:
             controller.stopScrollMomentum()
-            scrollStarted = false
-            scrollUsesPhases = controller.sendsGesturesToMac
+            scrollStream = ScrollStream(usesPhases: controller.sendsGesturesToMac)
             scrollPansView = controller.isZoomModeOn
-            scrollRemainder = .zero
             scrollSamples = []
             scrolled(by: delta, at: event.timestamp)
         case .changed:
@@ -1104,9 +1000,9 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
         case .cancelled:
             endScroll(velocity: .zero, cancelled: true)
         default:
-            scrollUsesPhases = false
+            scrollStream.usesPhases = false
             scrollPansView = false
-            sendScroll(delta)
+            scrollStream.scroll(by: delta, scale: displayScale, on: controller)
         }
     }
 
@@ -1115,36 +1011,14 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
         if scrollSamples.count > 8 { scrollSamples.removeFirst() }
         if scrollPansView {
             panViewport(by: delta)
-        } else if scrollUsesPhases {
-            let scale = displayScale
-            controller.scroll(byPixels: CGPoint(x: delta.x / scale, y: delta.y / scale), phase: scrollStarted ? .changed : .began)
-            scrollStarted = true
         } else {
-            sendScroll(delta)
+            scrollStream.scroll(by: delta, scale: displayScale, on: controller)
         }
     }
 
     private func endScroll(velocity: CGPoint, cancelled: Bool) {
         scrollSamples = []
-        guard scrollStarted else { return }
-        scrollStarted = false
-        controller.scroll(byPixels: .zero, phase: cancelled ? .cancelled : .ended)
-        if !cancelled {
-            let scale = displayScale
-            controller.startScrollMomentum(pixelsPerSecond: CGPoint(x: velocity.x / scale, y: velocity.y / scale))
-        }
-    }
-
-    private func sendScroll(_ delta: CGPoint) {
-        scrollRemainder.x += delta.x
-        scrollRemainder.y += delta.y
-        let sendX = scrollRemainder.x.rounded(.towardZero)
-        let sendY = scrollRemainder.y.rounded(.towardZero)
-        guard sendX != 0 || sendY != 0 else { return }
-        scrollRemainder.x -= sendX
-        scrollRemainder.y -= sendY
-        let scale = displayScale
-        controller.scroll(byPixels: CGPoint(x: sendX / scale, y: sendY / scale))
+        scrollStream.end(velocity: velocity, cancelled: cancelled, scale: displayScale, on: controller)
     }
 
     override func magnify(with event: NSEvent) {
@@ -1157,7 +1031,7 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
             return
         }
         let location = convert(event.locationInWindow, from: nil)
-        setZoom(zoom * (1 + event.magnification), keeping: imagePoint(for: location), at: location)
+        setZoom(viewportState.zoom * (1 + event.magnification), keeping: imagePoint(for: location), at: location)
     }
 
     override func rotate(with event: NSEvent) {
@@ -1271,9 +1145,7 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
     override func resignFirstResponder() -> Bool {
         let resigned = super.resignFirstResponder()
         if resigned {
-            composedText = ""
-            composedMarkedRange = nil
-            typedText = ""
+            composition = TypedComposition()
             controller.releaseAllKeys()
         }
         return resigned
@@ -1294,27 +1166,27 @@ extension RemoteScreenNSView: NSTextInputClient {
     }
 
     func unmarkText() {
-        guard composedMarkedRange != nil else { return }
-        composedMarkedRange = nil
-        composedTextDidChange()
+        guard composition.markedRange != nil else { return }
+        composition.markedRange = nil
+        compositionDidChange()
     }
 
     func selectedRange() -> NSRange {
-        NSRange(location: composedMarkedRange.map(NSMaxRange) ?? (composedText as NSString).length, length: 0)
+        NSRange(location: composition.markedRange.map(NSMaxRange) ?? composition.length, length: 0)
     }
 
     func markedRange() -> NSRange {
-        composedMarkedRange ?? NSRange(location: NSNotFound, length: 0)
+        composition.markedRange ?? NSRange(location: NSNotFound, length: 0)
     }
 
     func hasMarkedText() -> Bool {
-        composedMarkedRange != nil
+        composition.markedRange != nil
     }
 
     func attributedSubstring(forProposedRange range: NSRange, actualRange: NSRangePointer?) -> NSAttributedString? {
-        let range = clampedComposedRange(range)
+        let range = composition.clamped(range)
         actualRange?.pointee = range
-        return NSAttributedString(string: (composedText as NSString).substring(with: range))
+        return NSAttributedString(string: composition.substring(with: range))
     }
 
     func validAttributesForMarkedText() -> [NSAttributedString.Key] {
@@ -1335,39 +1207,22 @@ extension RemoteScreenNSView: NSTextInputClient {
     override func doCommand(by selector: Selector) {}
 
     func forgetTypedText() {
-        typedText = ""
-        guard let marked = composedMarkedRange else {
-            composedText = ""
-            return
-        }
-        composedText = (composedText as NSString).substring(with: marked)
-        composedMarkedRange = NSRange(location: 0, length: marked.length)
+        composition.dropTyped()
     }
 
     private func replaceComposedText(in replacementRange: NSRange, with string: Any, marked: Bool) {
         let text = (string as? NSAttributedString)?.string ?? string as? String ?? ""
-        let range = clampedComposedRange(replacementRange.location == NSNotFound ? composedMarkedRange ?? selectedRange() : replacementRange)
+        let range = composition.clamped(replacementRange.location == NSNotFound ? composition.markedRange ?? selectedRange() : replacementRange)
         let length = (text as NSString).length
-        composedText = (composedText as NSString).replacingCharacters(in: range, with: text)
-        composedMarkedRange = marked && length > 0 ? NSRange(location: range.location, length: length) : nil
-        composedTextDidChange()
+        composition.replaceCharacters(in: range, with: text)
+        composition.markedRange = marked && length > 0 ? NSRange(location: range.location, length: length) : nil
+        compositionDidChange()
     }
 
-    private func composedTextDidChange() {
-        let text = composedMarkedRange.map { (composedText as NSString).replacingCharacters(in: $0, with: "") } ?? composedText
-        guard text != typedText else { return }
-        let kept = zip(typedText, text).prefix { $0 == $1 }.count
-        let deleting = typedText.count - kept
-        typedText = text
-        if !controller.replaceText(deleting: deleting, with: String(text.dropFirst(kept))) {
-            forgetTypedText()
+    private func compositionDidChange() {
+        if let edit = composition.takeEdit(), !controller.replaceText(deleting: edit.deleting, with: edit.inserting) {
+            composition.dropTyped()
         }
-    }
-
-    private func clampedComposedRange(_ range: NSRange) -> NSRange {
-        let length = (composedText as NSString).length
-        let location = min(max(range.location, 0), length)
-        return NSRange(location: location, length: min(max(range.length, 0), length - location))
     }
 }
 

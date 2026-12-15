@@ -9,6 +9,8 @@ import (
 
 	"github.com/sagernet/sing/common"
 	E "github.com/sagernet/sing/common/exceptions"
+
+	"github.com/nekohasekai/open-screen-sharing/internal/input"
 )
 
 const (
@@ -149,7 +151,7 @@ func (t *touchChannel) enabled() bool {
 	return t.ready && !t.suspended
 }
 
-func (t *touchChannel) update(touches []Touch) error {
+func (t *touchChannel) update(touches []input.Touch) error {
 	t.access.Lock()
 	defer t.access.Unlock()
 	if !t.ready || t.suspended {
@@ -159,7 +161,7 @@ func (t *touchChannel) update(touches []Touch) error {
 	var lifted []*touchContact
 	for _, touch := range touches {
 		var contact *touchContact
-		if touch.Phase == TouchBegan {
+		if touch.Phase == input.TouchBegan {
 			slot := slices.Index(t.contacts[:], nil)
 			if slot < 0 {
 				t.logger.Debug("ignore a touch beyond the contact limit", "limit", maxTouchContacts)
@@ -174,21 +176,19 @@ func (t *touchChannel) update(touches []Touch) error {
 			}
 		}
 		switch touch.Phase {
-		case TouchBegan:
+		case input.TouchBegan:
 			contact.flags = contactDown | contactInRange | contactInContact
-		case TouchMoved:
+		case input.TouchMoved:
 			contact.flags = contactUpdate | contactInRange | contactInContact
-		case TouchEnded:
+		case input.TouchEnded:
 			if touch.X == contact.x && touch.Y == contact.y {
 				contact.flags = contactUp
 			} else {
 				contact.flags = contactUpdate | contactInRange | contactInContact
 				lifted = append(lifted, contact)
 			}
-		case TouchCancelled:
+		case input.TouchCancelled:
 			contact.flags = contactUp | contactCanceled
-		default:
-			return E.New("rdp: unknown touch phase ", int(touch.Phase))
 		}
 		contact.x, contact.y = touch.X, touch.Y
 		pending = true
@@ -198,8 +198,7 @@ func (t *touchChannel) update(touches []Touch) error {
 	}
 	if len(lifted) > 0 {
 		// Windows 11 26200 turns an up frame that moves the contact into a canceled one, which drops a dragged
-		// window back where it started and loses a tap, so a lift that moves first moves the contact in its own
-		// frame and then lifts it in place.
+		// window back where it started and loses a tap.
 		err := t.flushLocked()
 		if err != nil {
 			return err
@@ -228,7 +227,7 @@ func (t *touchChannel) flushLocked() error {
 			continue
 		}
 		// rdpinput.exe of Windows 11 26200 drops a contact whose ID is not below maxTouchContacts, which the
-		// MaxActiveTouchContacts policy can lower further, so the ID is the lowest free slot.
+		// MaxActiveTouchContacts policy can lower further.
 		body = append(body, byte(slot))
 		body = twoByteUnsigned.append(body, 0)
 		body = fourByteSigned.append(body, uint64(contact.x))
@@ -241,12 +240,12 @@ func (t *touchChannel) flushLocked() error {
 		}
 	}
 	// rdpinput.exe of Windows 11 26200 re-injects the contacts still in range every 200 ms after the last
-	// frame, so a held contact needs no repeated frames.
+	// frame.
 	return t.send(touchPDU(touchEventTouch, body))
 }
 
-func (c *Client) SendTouches(touches []Touch) error {
-	return c.touch.update(common.Map(touches, func(touch Touch) Touch {
+func (c *Client) SendTouches(touches []input.Touch) error {
+	return c.touch.update(common.Map(touches, func(touch input.Touch) input.Touch {
 		x, y := c.position(touch.X, touch.Y)
 		touch.X, touch.Y = int(x), int(y)
 		return touch

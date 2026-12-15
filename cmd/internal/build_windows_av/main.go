@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -67,9 +68,7 @@ func main() {
 }
 
 func buildAll(archList string, forceRebuild bool) error {
-	names := common.Uniq(common.Filter(common.Map(strings.Split(archList, ","), strings.TrimSpace), func(value string) bool {
-		return value != ""
-	}))
+	names := common.Uniq(common.FilterNotDefault(common.Map(strings.Split(archList, ","), strings.TrimSpace)))
 	if len(names) == 0 {
 		return E.New("no target architecture specified")
 	}
@@ -229,8 +228,7 @@ func buildTarget(
 	linkDLL := func(name, source string, inputs ...string) error {
 		outputDLL := filepath.Join(outputDir, name+".dll")
 		log.Print("linking ", outputDLL)
-		args := append(linkFlags, "-o", outputDLL, source)
-		linkCmd := exec.Command(zigPath, append(args, inputs...)...)
+		linkCmd := exec.Command(zigPath, slices.Concat(linkFlags, []string{"-o", outputDLL, source}, inputs)...)
 		linkCmd.Env = withTempEnv(tmpDir)
 		err := runCommand(linkCmd)
 		if err != nil {
@@ -354,7 +352,7 @@ func buildFFmpegStatic(
 		return E.Cause(err, "configure FFmpeg")
 	}
 
-	jobs := strconv.Itoa(max(1, runtime.NumCPU()))
+	jobs := strconv.Itoa(runtime.NumCPU())
 	log.Print("building FFmpeg static libraries for ", target.name, " (-j", jobs, ")")
 	makeBuild := exec.Command("make", "-j"+jobs)
 	makeBuild.Dir = buildDir

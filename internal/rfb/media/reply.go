@@ -9,6 +9,7 @@ import (
 	"reflect"
 
 	E "github.com/sagernet/sing/common/exceptions"
+	"howett.net/plist"
 )
 
 const (
@@ -138,19 +139,28 @@ func parseVideoAnswer(blob []byte) (*Answer, error) {
 		return answer, nil
 	}
 	compressed := blob
-	value, err := decodeBinaryPlist(blob)
-	if err == nil {
-		dictionary, isDictionary := value.(map[string]any)
-		if !isDictionary {
-			return nil, E.New("media: property list is ", reflect.TypeOf(value), ", not a dictionary")
+	if bytes.HasPrefix(blob, []byte("bplist00")) {
+		var document struct {
+			MediaBlob []byte `plist:"avcMediaStreamNegotiatorMediaBlob"`
 		}
-		var isData bool
-		compressed, isData = dictionary["avcMediaStreamNegotiatorMediaBlob"].([]byte)
-		if !isData {
+		_, err := plist.Unmarshal(blob, &document)
+		if err != nil {
+			return nil, E.Cause(err, "media: decode answer property list")
+		}
+		if document.MediaBlob == nil {
 			return nil, E.New("media: no avcMediaStreamNegotiatorMediaBlob")
 		}
+		compressed = document.MediaBlob
 	}
-	message, err := parseNegotiatorBlob(compressed)
+	reader, err := zlib.NewReader(bytes.NewReader(compressed))
+	if err != nil {
+		return nil, E.Cause(err, "media: decompress negotiator blob")
+	}
+	inflated, err := io.ReadAll(io.LimitReader(reader, maxNegotiatorBlob))
+	if err != nil {
+		return nil, E.Cause(err, "media: decompress negotiator blob")
+	}
+	message, err := parseProto(inflated)
 	if err != nil {
 		return nil, err
 	}
@@ -162,7 +172,15 @@ func parseVideoAnswer(blob []byte) (*Answer, error) {
 	ssrc, _ := stream.uint(1)
 	width, _ := stream.uint(4)
 	height, _ := stream.uint(5)
-	tiles, _ := stream.uint(6)
+	// The answer omits tilesPerFrame for a single tile: the screen settings initializer sets the field only
+	// for two or more tiles, and its getter reads an absent field as 1 (AVConference 2235.63.5.2, macOS 27.0.1
+	// 26A434, UUID 93D8C8C0-8B9C-3A5E-A47D-01B5FAF73E1B,
+	// -[VCMediaNegotiationBlobVideoSettings(VideoRules) initWithScreenSSRC:...foveationSupported:] 0x1c130f2a8..0x1c130f2d4,
+	// -[VCMediaNegotiationBlobVideoSettings tilesPerFrame] 0x1c1012da4..0x1c1012dd0).
+	tiles, hasTiles := stream.uint(6)
+	if !hasTiles {
+		tiles = 1
+	}
 	ltrp, _ := stream.uint(7)
 	answer.SSRC = uint32(ssrc)
 	answer.Width = int(width)
@@ -170,18 +188,6 @@ func parseVideoAnswer(blob []byte) (*Answer, error) {
 	answer.TilesPerFrame = int(tiles)
 	answer.LTRPEnabled = ltrp != 0
 	return answer, nil
-}
-
-func parseNegotiatorBlob(compressed []byte) (protoMessage, error) {
-	reader, err := zlib.NewReader(bytes.NewReader(compressed))
-	if err != nil {
-		return nil, E.Cause(err, "media: decompress negotiator blob")
-	}
-	inflated, err := io.ReadAll(io.LimitReader(reader, maxNegotiatorBlob))
-	if err != nil {
-		return nil, E.Cause(err, "media: decompress negotiator blob")
-	}
-	return parseProto(inflated)
 }
 
 func codecForPayloadType(payloadType int) Codec {

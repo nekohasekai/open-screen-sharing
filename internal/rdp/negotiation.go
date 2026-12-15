@@ -38,22 +38,16 @@ var (
 	ErrCertificateChanged   = E.New("rdp: the server certificate changed")
 )
 
-func Probe(ctx context.Context, conn net.Conn) (_ string, err error) {
-	stop := context.AfterFunc(ctx, func() { _ = conn.Close() })
-	defer func() {
-		stop()
-		if ctx.Err() != nil {
-			err = E.Errors(ctx.Err(), err)
-		}
-	}()
-	host, _, err := net.SplitHostPort(conn.RemoteAddr().String())
+func Probe(ctx context.Context, address string) (string, error) {
+	var certificate *x509.Certificate
+	t, err := connectTransport(ctx, address, func(t *transport, host string) (err error) {
+		certificate, err = t.negotiate(host)
+		return err
+	})
 	if err != nil {
 		return "", err
 	}
-	certificate, err := newTransport(conn).negotiate(host)
-	if err != nil {
-		return "", err
-	}
+	_ = t.conn.Close()
 	return fingerprint(certificate), nil
 }
 
@@ -62,12 +56,30 @@ func fingerprint(certificate *x509.Certificate) string {
 	return strings.ToUpper(hex.EncodeToString(sum[:]))
 }
 
-func negotiateTransport(ctx context.Context, opts Options, authenticating func()) (_ *transport, err error) {
-	host, _, err := net.SplitHostPort(opts.Address)
+func negotiateTransport(ctx context.Context, opts Options, authenticating func()) (*transport, error) {
+	return connectTransport(ctx, opts.Address, func(t *transport, host string) error {
+		certificate, err := t.negotiate(host)
+		if err != nil {
+			return err
+		}
+		authenticated := t.protocol != protocolSSL
+		if authenticated {
+			authenticating()
+			err = t.authenticate(opts, host, certificate)
+			if err != nil {
+				return err
+			}
+		}
+		return opts.VerifyCertificate(fingerprint(certificate), authenticated)
+	})
+}
+
+func connectTransport(ctx context.Context, address string, setup func(t *transport, host string) error) (_ *transport, err error) {
+	host, _, err := net.SplitHostPort(address)
 	if err != nil {
 		return nil, E.Cause(err, "rdp: parse server address")
 	}
-	conn, err := new(net.Dialer).DialContext(ctx, "tcp", opts.Address)
+	conn, err := new(net.Dialer).DialContext(ctx, "tcp", address)
 	if err != nil {
 		return nil, err
 	}
@@ -82,21 +94,7 @@ func negotiateTransport(ctx context.Context, opts Options, authenticating func()
 		}
 	}()
 	t := newTransport(conn)
-	certificate, err := t.negotiate(host)
-	if err != nil {
-		return nil, err
-	}
-	authenticated := t.protocol != protocolSSL
-	if authenticated {
-		if authenticating != nil {
-			authenticating()
-		}
-		err = t.authenticate(opts, host, certificate)
-		if err != nil {
-			return nil, err
-		}
-	}
-	err = opts.VerifyCertificate(fingerprint(certificate), authenticated)
+	err = setup(t, host)
 	if err != nil {
 		return nil, err
 	}

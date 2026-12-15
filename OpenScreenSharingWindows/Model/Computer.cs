@@ -43,11 +43,9 @@ public abstract record DisplaySelection
     {
     }
 
-    public sealed record AllDisplays : DisplaySelection;
+    public sealed record Display(long Id) : DisplaySelection;
 
-    public sealed record SingleDisplay(long Id) : DisplaySelection;
-
-    public static DisplaySelection All { get; } = new AllDisplays();
+    public sealed record All : DisplaySelection;
 }
 
 public readonly record struct WindowSize(double Width, double Height);
@@ -58,7 +56,7 @@ public sealed record SessionMemory(
     bool SharesClipboard = true,
     double ResolutionScale = SessionMemory.DefaultResolutionScale,
     DisplaySelection? Display = null,
-    bool UsesHDR = false,
+    bool UsesHdr = false,
     bool ReceivesAudio = true,
     bool SendsAudio = false,
     WindowSize? WindowSize = null,
@@ -132,14 +130,14 @@ public sealed record Computer
     public RemoteProtocol RemoteProtocol { get; init; } = RemoteProtocol.Vnc;
     public string TrustedFingerprint { get; init; } = "";
     public bool KeepsAlive { get; init; }
-    public bool DisablesUDP { get; init; }
+    public bool DisablesUdp { get; init; }
     public bool ReversesScrolling { get; init; }
     public SessionQuality Quality { get; init; } = SessionQuality.Adaptive;
     public bool Observes { get; init; }
     public bool SharesClipboard { get; init; } = true;
     public double ResolutionScale { get; init; } = SessionMemory.DefaultResolutionScale;
-    public long DisplayID { get; init; } = -1;
-    public bool UsesHDR { get; init; }
+    public long DisplayId { get; init; } = -1;
+    public bool UsesHdr { get; init; }
     public bool ReceivesAudio { get; init; } = true;
     public bool SendsAudio { get; init; }
     public IReadOnlyList<string> KeyboardSources { get; init; } = [];
@@ -178,50 +176,25 @@ public sealed record Computer
         };
 
     public DisplaySelection? DisplaySelection =>
-        DisplayID switch
+        DisplayId switch
         {
-            0 => DisplaySelection.All,
-            >= 1 => new DisplaySelection.SingleDisplay(DisplayID),
+            0 => new DisplaySelection.All(),
+            >= 1 => new DisplaySelection.Display(DisplayId),
             _ => null,
         };
 
     public ComputerAddress Address => new(Host, Port);
 
-    public IReadOnlyList<ComputerEndpoint> Endpoints
-    {
-        get
-        {
-            var list = new List<ComputerEndpoint>(1 + AdditionalEndpoints.Count)
-            {
-                new(Id, Address, NetworkConfiguration),
-            };
-            foreach (var extra in AdditionalEndpoints)
-            {
-                list.Add(extra.Endpoint);
-            }
-            return list;
-        }
-    }
+    public IReadOnlyList<ComputerEndpoint> Endpoints =>
+        [new(Id, Address, NetworkConfiguration), .. AdditionalEndpoints.Select(endpoint => endpoint.Endpoint)];
 
-    public Computer WithEndpoints(IReadOnlyList<ComputerEndpoint> endpoints)
-    {
-        if (endpoints.Count == 0)
+    public Computer WithEndpoints(IReadOnlyList<ComputerEndpoint> endpoints) =>
+        WithNetworkConfiguration(endpoints[0].NetworkConfiguration) with
         {
-            return this;
-        }
-        var first = endpoints[0];
-        var extras = new List<StoredEndpoint>(Math.Max(0, endpoints.Count - 1));
-        for (var i = 1; i < endpoints.Count; i++)
-        {
-            extras.Add(new StoredEndpoint(endpoints[i], Id));
-        }
-        return WithNetworkConfiguration(first.NetworkConfiguration) with
-        {
-            Host = first.Address.Host,
-            Port = first.Address.Port,
-            AdditionalEndpoints = extras,
+            Host = endpoints[0].Address.Host,
+            Port = endpoints[0].Address.Port,
+            AdditionalEndpoints = endpoints.Skip(1).Select(endpoint => new StoredEndpoint(endpoint, Id)).ToArray(),
         };
-    }
 
     public string AddressDescription => Address.Description(RemoteProtocol.DefaultPort());
 
@@ -236,7 +209,7 @@ public sealed record Computer
             SharesClipboard: SharesClipboard,
             ResolutionScale: ResolutionScale,
             Display: DisplaySelection,
-            UsesHDR: UsesHDR,
+            UsesHdr: UsesHdr,
             ReceivesAudio: ReceivesAudio,
             SendsAudio: SendsAudio,
             WindowSize: WindowWidth > 0 && WindowHeight > 0 ? new WindowSize(WindowWidth, WindowHeight) : null,
@@ -250,13 +223,13 @@ public sealed record Computer
             Observes = memory.Observes,
             SharesClipboard = memory.SharesClipboard,
             ResolutionScale = memory.ResolutionScale,
-            DisplayID = memory.Display switch
+            DisplayId = memory.Display switch
             {
-                DisplaySelection.AllDisplays => 0,
-                DisplaySelection.SingleDisplay single => single.Id,
+                DisplaySelection.All => 0,
+                DisplaySelection.Display single => single.Id,
                 _ => -1,
             },
-            UsesHDR = memory.UsesHDR,
+            UsesHdr = memory.UsesHdr,
             ReceivesAudio = memory.ReceivesAudio,
             SendsAudio = memory.SendsAudio,
             WindowWidth = memory.WindowSize?.Width ?? 0,
@@ -301,14 +274,14 @@ public sealed record Computer
                RemoteProtocol == other.RemoteProtocol &&
                TrustedFingerprint == other.TrustedFingerprint &&
                KeepsAlive == other.KeepsAlive &&
-               DisablesUDP == other.DisablesUDP &&
+               DisablesUdp == other.DisablesUdp &&
                ReversesScrolling == other.ReversesScrolling &&
                Quality == other.Quality &&
                Observes == other.Observes &&
                SharesClipboard == other.SharesClipboard &&
                ResolutionScale.Equals(other.ResolutionScale) &&
-               DisplayID == other.DisplayID &&
-               UsesHDR == other.UsesHDR &&
+               DisplayId == other.DisplayId &&
+               UsesHdr == other.UsesHdr &&
                ReceivesAudio == other.ReceivesAudio &&
                SendsAudio == other.SendsAudio &&
                KeyboardSources.SequenceEqual(other.KeyboardSources) &&
@@ -342,8 +315,8 @@ public sealed record Computer
         hash.Add(Observes);
         hash.Add(SharesClipboard);
         hash.Add(ResolutionScale);
-        hash.Add(DisplayID);
-        hash.Add(UsesHDR);
+        hash.Add(DisplayId);
+        hash.Add(UsesHdr);
         hash.Add(ReceivesAudio);
         hash.Add(SendsAudio);
         hash.Add(LocksPointer);

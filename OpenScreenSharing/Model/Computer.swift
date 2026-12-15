@@ -57,7 +57,7 @@ nonisolated struct Computer: Codable, Identifiable, Hashable, FetchableRecord, P
     var id = UUID()
     var name = ""
     var host = ""
-    var port = ComputerAddress.defaultPort
+    var port = RemoteProtocol.vnc.defaultPort
     var username = ""
     var password = ""
     var authenticates = false

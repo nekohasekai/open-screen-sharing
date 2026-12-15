@@ -6,6 +6,8 @@ import (
 	"sync"
 
 	E "github.com/sagernet/sing/common/exceptions"
+
+	"github.com/nekohasekai/open-screen-sharing/internal/utf16le"
 )
 
 const (
@@ -173,9 +175,6 @@ func (c *clipboardChannel) OnData(data []byte) error {
 	if r.err != nil {
 		return r.err
 	}
-	if size > maxClipboardData {
-		return E.New("rdp: clipboard message ", kind, " of ", size, " bytes is over the ", maxClipboardData, "-byte limit")
-	}
 	if uint64(size) > uint64(r.remaining()) {
 		return E.New("rdp: truncated clipboard message ", kind, ": ", r.remaining(), " of ", size, " bytes")
 	}
@@ -277,7 +276,7 @@ func (c *clipboardChannel) receive(kind, flags uint16, body []byte) (string, boo
 			return "", false, c.send(clipboardPDU(clipboardFormatDataResponse, clipboardResponseFail, nil))
 		}
 		text := strings.ReplaceAll(strings.ReplaceAll(c.localText, "\r\n", "\n"), "\n", "\r\n")
-		return "", false, c.send(clipboardPDU(clipboardFormatDataResponse, clipboardResponseOK, binary.LittleEndian.AppendUint16(utf16le(text), 0)))
+		return "", false, c.send(clipboardPDU(clipboardFormatDataResponse, clipboardResponseOK, binary.LittleEndian.AppendUint16(utf16le.Append(nil, text), 0)))
 	case clipboardFormatDataResponse:
 		if !c.pending {
 			return "", false, nil
@@ -290,10 +289,7 @@ func (c *clipboardChannel) receive(kind, flags uint16, body []byte) (string, boo
 		if flags&clipboardResponseOK == 0 || !(manual || c.shared) {
 			return "", false, nil
 		}
-		if len(body)%2 != 0 {
-			return "", false, E.New("rdp: Unicode clipboard data of odd length ", len(body))
-		}
-		return strings.ReplaceAll(decodeUTF16(body), "\r\n", "\n"), true, nil
+		return strings.ReplaceAll(utf16le.Decode(body), "\r\n", "\n"), true, nil
 	default:
 		return "", false, nil
 	}

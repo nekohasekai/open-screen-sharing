@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Io.Nekohasekai.ScreenSharing.Interop;
 using Vortice.Direct3D11;
 using Vortice.DXGI;
 
@@ -18,6 +19,16 @@ public enum VideoPrimaries
     Bt2020,
 }
 
+public enum VideoMatrix
+{
+    Rgb,
+    Bt709,
+    Bt2020,
+    Bt601,
+    Fcc,
+    Smpte240M,
+}
+
 public sealed unsafe class VideoImage : RefCounted<VideoImage>
 {
     internal readonly record struct PlaneLayout(int Offset, int Stride, int Width, int Height);
@@ -28,9 +39,9 @@ public sealed unsafe class VideoImage : RefCounted<VideoImage>
     public int Height { get; }
     public int BitDepth { get; }
     public bool IsFullRange { get; }
-    public int ColorMatrix { get; }
     public VideoTransfer Transfer { get; }
     public VideoPrimaries Primaries { get; }
+    public VideoMatrix Matrix { get; }
 
     internal ID3D11Texture2D? Texture { get; private set; }
     internal Format DxgiFormat { get; }
@@ -43,8 +54,7 @@ public sealed unsafe class VideoImage : RefCounted<VideoImage>
 
     internal VideoImage(
         in SsavVideoFrame raw,
-        VideoTransfer transfer,
-        VideoPrimaries primaries,
+        bool isHdr,
         VideoTexturePool? pool,
         ID3D11Texture2D? texture,
         nint softwareBaseAddress,
@@ -55,9 +65,35 @@ public sealed unsafe class VideoImage : RefCounted<VideoImage>
         Height = raw.Height;
         BitDepth = raw.BitDepth;
         IsFullRange = raw.AvColorRange == NativeAv.ColorRangeFull;
-        ColorMatrix = raw.AvColorspace;
-        Transfer = transfer;
-        Primaries = primaries;
+        Transfer = raw.AvColorTrc switch
+        {
+            NativeAv.ColorTrcSmpte2084 => VideoTransfer.Pq,
+            NativeAv.ColorTrcAribStdB67 => VideoTransfer.Hlg,
+            NativeAv.ColorTrcReserved0 or NativeAv.ColorTrcUnspecified => isHdr ? VideoTransfer.Pq : VideoTransfer.Srgb,
+            _ => VideoTransfer.Srgb,
+        };
+        Primaries = raw.AvColorPrimaries switch
+        {
+            NativeAv.ColorPrimariesBt2020 => VideoPrimaries.Bt2020,
+            NativeAv.ColorPrimariesSmpte431 or NativeAv.ColorPrimariesSmpte432 => VideoPrimaries.DisplayP3,
+            NativeAv.ColorPrimariesBt709
+                or NativeAv.ColorPrimariesBt470M
+                or NativeAv.ColorPrimariesBt470Bg
+                or NativeAv.ColorPrimariesSmpte170M
+                or NativeAv.ColorPrimariesSmpte240M => VideoPrimaries.Srgb,
+            NativeAv.ColorPrimariesReserved0 or NativeAv.ColorPrimariesUnspecified => isHdr ? VideoPrimaries.DisplayP3 : VideoPrimaries.Srgb,
+            _ => VideoPrimaries.DisplayP3,
+        };
+        Matrix = raw.AvColorspace switch
+        {
+            NativeAv.ColorMatrixRgb => VideoMatrix.Rgb,
+            NativeAv.ColorMatrixBt709 => VideoMatrix.Bt709,
+            NativeAv.ColorMatrixBt2020Ncl or NativeAv.ColorMatrixBt2020Cl => VideoMatrix.Bt2020,
+            NativeAv.ColorMatrixBt470Bg or NativeAv.ColorMatrixSmpte170M => VideoMatrix.Bt601,
+            NativeAv.ColorMatrixFcc => VideoMatrix.Fcc,
+            NativeAv.ColorMatrixSmpte240M => VideoMatrix.Smpte240M,
+            _ => Transfer != VideoTransfer.Srgb || Primaries == VideoPrimaries.Bt2020 ? VideoMatrix.Bt2020 : VideoMatrix.Bt709,
+        };
         Texture = texture;
         DxgiFormat = (Format)raw.DxgiFormat;
         TextureWidth = raw.TextureWidth;

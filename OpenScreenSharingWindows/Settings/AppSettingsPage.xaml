@@ -25,11 +25,11 @@
 
             <TextBlock Style="{StaticResource SettingsSectionHeaderTextStyle}" Text="{x:Bind app:L.Tr('Cache')}" />
             <local:SettingsGroup>
-                <local:SettingsCard Header="{x:Bind app:L.Tr('Cache Size')}" Glyph="{x:Bind app:AppIcons.HardDrive}">
+                <local:SettingsCard Header="{x:Bind app:L.Tr('Size')}" Glyph="{x:Bind app:AppIcons.HardDrive}">
                     <TextBlock Style="{StaticResource SettingsValueTextStyle}" Text="{x:Bind CacheSizeText(CacheSize), Mode=OneWay}" />
                 </local:SettingsCard>
                 <local:SettingsCard Style="{StaticResource SettingsDestructiveCardStyle}"
-                                    Header="{x:Bind app:L.Tr('Clear Cache')}"
+                                    Header="{x:Bind app:L.Tr('Clear')}"
                                     Glyph="{x:Bind app:AppIcons.Delete}"
                                     Visibility="{x:Bind ClearCacheVisibility(CacheSize), Mode=OneWay}"
                                     Click="OnClearCacheClick" />
@@ -37,14 +37,14 @@
 
             <TextBlock Style="{StaticResource SettingsSectionHeaderTextStyle}" Text="{x:Bind app:L.Tr('Updates')}" />
             <local:SettingsGroup>
-                <local:SettingsCard Header="{x:Bind app:L.Tr('Check for Updates Automatically')}" Glyph="{x:Bind app:AppIcons.ArrowSync}">
+                <local:SettingsCard Header="{x:Bind app:L.Tr('Check Automatically')}" Glyph="{x:Bind app:AppIcons.ArrowSync}">
                     <ToggleSwitch Style="{StaticResource SettingsToggleSwitchStyle}"
-                                  AutomationProperties.Name="{x:Bind app:L.Tr('Check for Updates Automatically')}"
+                                  AutomationProperties.Name="{x:Bind app:L.Tr('Check Automatically')}"
                                   IsOn="{x:Bind update:UpdateManager.Shared.ChecksAutomatically, Mode=TwoWay}" />
                 </local:SettingsCard>
-                <local:SettingsCard Header="{x:Bind app:L.Tr('Update Track')}" Glyph="{x:Bind app:AppIcons.Branch}">
+                <local:SettingsCard Header="{x:Bind app:L.Tr('Track')}" Glyph="{x:Bind app:AppIcons.Branch}">
                     <ComboBox Style="{StaticResource SettingsComboBoxStyle}"
-                              AutomationProperties.Name="{x:Bind app:L.Tr('Update Track')}"
+                              AutomationProperties.Name="{x:Bind app:L.Tr('Track')}"
                               SelectedIndex="{x:Bind TrackIndex(update:UpdateManager.Shared.Track), BindBack=SetTrackIndex, Mode=TwoWay}">
                         <ComboBoxItem Content="{x:Bind app:L.Tr('Stable')}" />
                         <ComboBoxItem Content="{x:Bind app:L.Tr('Nightly')}" />

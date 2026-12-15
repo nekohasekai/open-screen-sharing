@@ -65,7 +65,7 @@ internal struct WaveFormatExtensible
 
     private static WaveFormatExtensible Create(int sampleRate, int channels, int bytesPerSample, Guid subFormat)
     {
-        var channelCount = (ushort)Math.Clamp(channels, 1, 2);
+        var channelCount = (ushort)channels;
         var blockAlign = (ushort)(channelCount * bytesPerSample);
         var bitsPerSample = (ushort)(bytesPerSample * 8);
         return new WaveFormatExtensible

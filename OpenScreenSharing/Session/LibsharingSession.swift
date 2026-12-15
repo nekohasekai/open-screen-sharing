@@ -8,21 +8,18 @@ import os
 nonisolated final class LibsharingRemoteSession: RemoteSession, @unchecked Sendable {
     private let configuration: SessionConfiguration
     private let lock = NSLock()
-    private let session: Session?
+    private let session: Session
     private let handler: LibsharingHandler
     private var receivesAudio: Bool
+    private var supportsHighPerformance: Bool?
     private var highPerformanceRunning = false
     private var restartingHighPerformance = false
-    private var supportsHighPerformance = false
-    private weak var delegate: SessionEventSink?
 
     init(configuration: SessionConfiguration, delegate: SessionEventSink) {
-        LibsharingLog.installed
         self.configuration = configuration
-        self.delegate = delegate
         receivesAudio = configuration.receivesAudio
         let options = newSessionOptions()!
-        options.protocol = configuration.remoteProtocol == .rdp ? ProtocolRDP : ProtocolRFB
+        options.protocol = configuration.remoteProtocol.libsharingValue
         options.platform =
             switch configuration.platform {
             case .mac: PlatformMac
@@ -37,8 +34,8 @@ nonisolated final class LibsharingRemoteSession: RemoteSession, @unchecked Senda
         options.host = configuration.address.host
         options.port = Int32(configuration.address.port)
         configuration.credentials.apply(to: options, observes: configuration.startsInObserveMode)
-        options.quality = Self.quality(configuration.quality)
-        options.mode = configuration.startsInObserveMode ? ModeObserve : ModeControl
+        options.quality = configuration.quality.libsharingValue
+        options.mode = (configuration.startsInObserveMode ? SessionMode.observe : .control).libsharingValue
         options.sharedClipboard = configuration.sharesClipboard
         options.clientName = configuration.clientName
         options.decoderMaxPixelRate = DecoderCapabilities.current.maximumPixelRate
@@ -52,16 +49,13 @@ nonisolated final class LibsharingRemoteSession: RemoteSession, @unchecked Senda
         let handler = LibsharingHandler(delegate: delegate, remoteProtocol: configuration.remoteProtocol, platform: configuration.platform)
         handler.forwardsClipboard = configuration.sharesClipboard
         self.handler = handler
-        do {
-            session = try newSession(options, handler)
-        } catch {
-            session = nil
-            delegate.sessionPhaseChanged(.failed(SessionFailure(.other, message: error.localizedDescription)))
-            return
-        }
+        session = newSession(options, handler)!
         handler.session = session
         handler.onConnected = { [weak self] supportsHighPerformance in
-            self?.connected(supportsHighPerformance: supportsHighPerformance)
+            guard let self else { return }
+            lock.lock()
+            self.supportsHighPerformance = supportsHighPerformance
+            lock.unlock()
         }
         handler.onMediaStopped = { [weak self] in
             guard let self else { return }
@@ -76,25 +70,15 @@ nonisolated final class LibsharingRemoteSession: RemoteSession, @unchecked Senda
     }
 
     func connect() {
-        do {
-            try session?.connect()
-        } catch {
-            delegate?.sessionPhaseChanged(.failed(SessionFailure(.unreachable, message: error.localizedDescription)))
-        }
+        session.connect()
     }
 
     func stop() {
-        if configuration.remoteProtocol == .vnc {
-            AvailabilityProbe.noteVNCSessionClosed()
-        }
-        session?.disconnect()
+        session.disconnect()
     }
 
     func abort() {
-        if configuration.remoteProtocol == .vnc {
-            AvailabilityProbe.noteVNCSessionClosed()
-        }
-        session?.abort()
+        session.abort()
     }
 
     func answerSessionChoice(_ prompt: SessionChoicePrompt, choice: SessionChoice) {
@@ -104,7 +88,7 @@ nonisolated final class LibsharingRemoteSession: RemoteSession, @unchecked Senda
             case .ownSession: SessionChoiceOwnSession
             case .cancel: SessionChoiceCancel
             }
-        try? session?.answerPrompt(prompt.id, answer)
+        try? session.answerPrompt(prompt.id, answer)
     }
 
     func sendPointer(x: Int, y: Int, buttons: PointerButtons, clickCount: Int) {
@@ -112,12 +96,12 @@ nonisolated final class LibsharingRemoteSession: RemoteSession, @unchecked Senda
         if buttons.contains(.primary) { mask |= ButtonLeft }
         if buttons.contains(.middle) { mask |= ButtonMiddle }
         if buttons.contains(.secondary) { mask |= ButtonRight }
-        try? session?.sendPointer(Int32(x), Int32(y), mask, Int32(clickCount))
+        try? session.sendPointer(Int32(x), Int32(y), mask, Int32(clickCount))
     }
 
     func sendScroll(x: Int, y: Int, deltaX: Double, deltaY: Double) {
         let pointsPerPixel = handler.pointsPerPixel
-        try? session?.sendScroll(Int32(x), Int32(y), deltaX * pointsPerPixel, deltaY * pointsPerPixel)
+        try? session.sendScroll(Int32(x), Int32(y), deltaX * pointsPerPixel, deltaY * pointsPerPixel)
     }
 
     func sendTouches(_ touches: [RemoteTouch]) {
@@ -131,12 +115,12 @@ nonisolated final class LibsharingRemoteSession: RemoteSession, @unchecked Senda
                 }
             return Touch(id: touch.id, phase: phase, x: Int32(touch.location.x.rounded(.down)), y: Int32(touch.location.y.rounded(.down)))
         }
-        try? session?.sendTouches(frame)
+        try? session.sendTouches(frame)
     }
 
     func sendKey(_ key: MacKey, keyboardType: MacKeyboardType, down: Bool) {
         guard let keyCode = key.keyCode else {
-            try? session?.sendKey(Int32(bitPattern: key.keysym), down)
+            try? session.sendKey(Int32(bitPattern: key.keysym), down)
             return
         }
         let type =
@@ -145,51 +129,41 @@ nonisolated final class LibsharingRemoteSession: RemoteSession, @unchecked Senda
             case .iso: KeyboardISO
             case .jis: KeyboardJIS
             }
-        try? session?.sendKeyCode(Int32(keyCode), type, Int32(bitPattern: key.keysym), down)
+        try? session.sendKeyCode(Int32(keyCode), type, Int32(bitPattern: key.keysym), down)
     }
 
     func sendText(_ text: String) throws {
-        try session?.sendText(text)
+        try session.sendText(text)
     }
 
     func pasteText(_ text: String) throws {
-        try session?.pasteText(text)
+        try session.pasteText(text)
     }
 
     func selectKeyboardSource(_ id: String) {
-        try? session?.selectKeyboardSource(id)
-    }
-
-    private static func phaseValue(_ phase: GesturePhase) -> Int32 {
-        switch phase {
-        case .mayBegin: GesturePhaseMayBegin
-        case .began: GesturePhaseBegan
-        case .changed: GesturePhaseChanged
-        case .ended: GesturePhaseEnded
-        case .cancelled: GesturePhaseCancelled
-        }
+        try? session.selectKeyboardSource(id)
     }
 
     func sendMagnify(x: Int, y: Int, magnification: Double, phase: GesturePhase) {
-        try? session?.sendMagnify(Int32(x), Int32(y), magnification, Self.phaseValue(phase))
+        try? session.sendMagnify(Int32(x), Int32(y), magnification, phase.libsharingValue)
     }
 
     func sendRotate(x: Int, y: Int, degrees: Double, phase: GesturePhase) {
-        try? session?.sendRotate(Int32(x), Int32(y), degrees, Self.phaseValue(phase))
+        try? session.sendRotate(Int32(x), Int32(y), degrees, phase.libsharingValue)
     }
 
     func sendScrollPhase(x: Int, y: Int, deltaX: Double, deltaY: Double, phase: GesturePhase) {
         let pointsPerPixel = handler.pointsPerPixel
-        try? session?.sendScrollPhase(Int32(x), Int32(y), deltaX * pointsPerPixel, deltaY * pointsPerPixel, Self.phaseValue(phase))
+        try? session.sendScrollPhase(Int32(x), Int32(y), deltaX * pointsPerPixel, deltaY * pointsPerPixel, phase.libsharingValue)
     }
 
     func startScrollMomentum(x: Int, y: Int, velocityX: Double, velocityY: Double) {
         let pointsPerPixel = handler.pointsPerPixel
-        try? session?.startScrollMomentum(Int32(x), Int32(y), velocityX * pointsPerPixel, velocityY * pointsPerPixel)
+        try? session.startScrollMomentum(Int32(x), Int32(y), velocityX * pointsPerPixel, velocityY * pointsPerPixel)
     }
 
     func stopScrollMomentum() {
-        session?.stopScrollMomentum()
+        session.stopScrollMomentum()
     }
 
     func sendSystemCommand(_ command: SystemCommand) {
@@ -200,78 +174,47 @@ nonisolated final class LibsharingRemoteSession: RemoteSession, @unchecked Senda
             case .showDesktop: SystemCommandShowDesktop
             case .launchpad: SystemCommandLaunchpad
             }
-        try? session?.sendSystemCommand(value)
+        try? session.sendSystemCommand(value)
     }
 
     func setAssistCursor(x: Int, y: Int, pressed: Bool) {
-        try? session?.setAssistCursor(Int32(x), Int32(y), pressed)
+        try? session.setAssistCursor(Int32(x), Int32(y), pressed)
     }
 
     func hideAssistCursor() {
-        try? session?.hideAssistCursor()
+        try? session.hideAssistCursor()
     }
 
     func setMode(_ mode: SessionMode) {
-        let value =
-            switch mode {
-            case .control: ModeControl
-            case .observe: ModeObserve
-            }
-        try? session?.setMode(value)
+        try? session.setMode(mode.libsharingValue)
     }
 
     func selectDisplay(_ selection: DisplaySelection) {
         switch selection {
-        case .all: try? session?.selectDisplay(AllDisplays)
-        case .display(let id): try? session?.selectDisplay(id)
+        case .all: try? session.selectDisplay(AllDisplays)
+        case .display(let id): try? session.selectDisplay(id)
         }
     }
 
     func setQuality(_ quality: SessionQuality) {
-        try? session?.setQuality(Self.quality(quality))
+        try? session.setQuality(quality.libsharingValue)
     }
 
     func startHighPerformance() {
         lock.lock()
-        let supported = supportsHighPerformance
+        let supported = supportsHighPerformance != false
+        let starts = supported && !highPerformanceRunning
+        if starts {
+            highPerformanceRunning = true
+        }
         lock.unlock()
-        if supported {
-            startHighPerformanceWithConnection()
-        } else {
+        guard supported else {
             handler.reportMediaFailure(MediaFailure(.unsupported))
-        }
-    }
-
-    private func connected(supportsHighPerformance: Bool) {
-        lock.lock()
-        self.supportsHighPerformance = supportsHighPerformance
-        if !supportsHighPerformance {
-            highPerformanceRunning = false
-        }
-        lock.unlock()
-    }
-
-    func startHighPerformanceWithConnection() {
-        guard let session else { return }
-        lock.lock()
-        guard !highPerformanceRunning else {
-            lock.unlock()
             return
         }
-        highPerformanceRunning = true
-        lock.unlock()
-        let options: HighPerformanceOptions
+        guard starts else { return }
         do {
-            options = try highPerformanceOptions()
-        } catch {
-            lock.lock()
-            highPerformanceRunning = false
-            lock.unlock()
-            handler.reportMediaFailure(MediaFailure(.undecodable, message: error.localizedDescription))
-            return
-        }
-        do {
-            try session.startHighPerformance(options)
+            try session.startHighPerformance(highPerformanceOptions())
         } catch {
             lock.lock()
             highPerformanceRunning = false
@@ -280,18 +223,16 @@ nonisolated final class LibsharingRemoteSession: RemoteSession, @unchecked Senda
         }
     }
 
-    private func highPerformanceOptions() throws -> HighPerformanceOptions {
+    private func highPerformanceOptions() -> HighPerformanceOptions {
         let options = newHighPerformanceOptions()!
         let capabilities = DecoderCapabilities.current
-        guard capabilities.supportsHEVC || capabilities.supportsH264 else { throw MessageError("this device has no hardware decoder for HEVC or H.264") }
-        options.supportedCodecs =
-            (capabilities.supportsHEVC ? DecoderCodecHEVC : 0)
-            | (capabilities.supportsH264 ? DecoderCodecH264 : 0)
         let network = configuration.networkConfiguration
-        options.pixelFormats = network.chroma.pixelFormats(available: capabilities.pixelFormats)
         if network.chroma == .yuv444 && capabilities.supportsFullChroma {
             options.supportedCodecs = DecoderCodecHEVC
+        } else {
+            options.supportedCodecs = (capabilities.supportsHEVC ? DecoderCodecHEVC : 0) | (capabilities.supportsH264 ? DecoderCodecH264 : 0)
         }
+        options.pixelFormats = network.chroma.pixelFormats(available: capabilities.pixelFormats)
         lock.lock()
         options.audio = receivesAudio
         lock.unlock()
@@ -303,17 +244,14 @@ nonisolated final class LibsharingRemoteSession: RemoteSession, @unchecked Senda
     }
 
     func uploadFile(_ localURL: URL, remoteFolder: String) throws -> Int64 {
-        guard let session else { throw MessageError("not connected") }
-        return try session.uploadFile(localURL.path, remoteFolder)
+        try session.uploadFile(localURL.path, remoteFolder)
     }
 
     func downloadFile(_ remotePath: String, localFolder: URL) throws -> Int64 {
-        guard let session else { throw MessageError("not connected") }
-        return try session.downloadFile(remotePath, localFolder.path)
+        try session.downloadFile(remotePath, localFolder.path)
     }
 
     func downloadFiles(_ remotePaths: [String], localFolder: URL) throws {
-        guard let session else { throw MessageError("not connected") }
         try session.downloadFiles(remotePaths, localFolder.path)
     }
 
@@ -322,35 +260,32 @@ nonisolated final class LibsharingRemoteSession: RemoteSession, @unchecked Senda
     }
 
     func startDrop(names: [String]) throws -> Int64 {
-        guard let session else { throw MessageError("not connected") }
-        return try session.startDrop(names)
+        try session.startDrop(names)
     }
 
     func cancelDrag(_ id: Int64) {
-        try? session?.cancelDrag(id)
+        try? session.cancelDrag(id)
     }
 
     func cancelRemoteDrag() throws {
-        guard let session else { throw MessageError("not connected") }
         try session.cancelRemoteDrag()
     }
 
     func cancelTransfer(_ id: Int64) {
-        session?.cancelTransfer(id)
+        session.cancelTransfer(id)
     }
 
     func setReceivesAudio(_ receivesAudio: Bool) {
         lock.lock()
-        let changed = receivesAudio != self.receivesAudio
+        let restarts = receivesAudio != self.receivesAudio && highPerformanceRunning
         self.receivesAudio = receivesAudio
-        let running = highPerformanceRunning
+        if restarts {
+            restartingHighPerformance = true
+        }
         lock.unlock()
-        guard changed, running, let session, let options = try? highPerformanceOptions() else { return }
-        lock.lock()
-        restartingHighPerformance = true
-        lock.unlock()
+        guard restarts else { return }
         do {
-            try session.restartHighPerformance(options)
+            try session.restartHighPerformance(highPerformanceOptions())
         } catch {
             lock.lock()
             restartingHighPerformance = false
@@ -359,19 +294,19 @@ nonisolated final class LibsharingRemoteSession: RemoteSession, @unchecked Senda
     }
 
     func sendMicrophoneAudio(_ data: Data) {
-        try? session?.sendMicrophoneAudio(data)
+        try? session.sendMicrophoneAudio(data)
     }
 
     func requestRefresh() {
-        try? session?.requestRefresh()
+        try? session.requestRefresh()
     }
 
     func requestKeyframe() {
-        try? session?.requestKeyframe()
+        try? session.requestKeyframe()
     }
 
     func statistics() -> SessionStatistics? {
-        guard let statistics = session?.statistics() else { return nil }
+        let statistics = session.statistics()
         return SessionStatistics(
             roundTripMilliseconds: statistics.roundTripKnown ? statistics.roundTripMilliseconds : nil,
             receivedBytes: statistics.receivedBytes,
@@ -382,36 +317,35 @@ nonisolated final class LibsharingRemoteSession: RemoteSession, @unchecked Senda
     }
 
     var displayWidthMultiple: Int {
-        session.map { Int($0.displayWidthMultiple()) } ?? 1
+        Int(session.displayWidthMultiple())
     }
 
     func setVirtualDisplay(_ mode: VirtualDisplayMode, largestSide: Int) {
-        try? session?.setVirtualDisplay(Int32(mode.width), Int32(mode.height), Double(mode.density), Int32(largestSide), Int32(largestSide))
+        try? session.setVirtualDisplay(Int32(mode.width), Int32(mode.height), Double(mode.density), Int32(largestSide), Int32(largestSide))
     }
 
     func setVisible(_ visible: Bool) {
-        try? session?.setVisible(visible)
+        try? session.setVisible(visible)
     }
 
     func setKeepsAwake(_ enabled: Bool) {
-        try? session?.setKeepsAwake(enabled)
+        try? session.setKeepsAwake(enabled)
     }
 
     func setHDR(_ enabled: Bool) {
-        try? session?.setHDR(enabled)
+        try? session.setHDR(enabled)
     }
 
     func setUpdateRate(_ rate: Int) {
-        try? session?.setUpdateRate(Int32(rate))
+        try? session.setUpdateRate(Int32(rate))
     }
 
     func setClipboardSharing(_ enabled: Bool) {
         handler.forwardsClipboard = enabled
-        try? session?.setSharedClipboard(enabled)
+        try? session.setSharedClipboard(enabled)
     }
 
     func sendClipboard(_ content: ClipboardContent, pasting: Bool) throws {
-        guard let session else { throw MessageError("not connected") }
         let items = content.map { item in
             ClipboardItem(flavors: item.map { ClipboardFlavor(type: $0.key, data: $0.value, promise: false) })
         }
@@ -424,20 +358,12 @@ nonisolated final class LibsharingRemoteSession: RemoteSession, @unchecked Senda
     }
 
     func requestClipboard() throws {
-        guard let session else { throw MessageError("not connected") }
         handler.forceNextClipboard = true
         do {
             try session.requestClipboard()
         } catch {
             handler.forceNextClipboard = false
             throw error
-        }
-    }
-
-    private static func quality(_ quality: SessionQuality) -> Int32 {
-        switch quality {
-        case .adaptive: QualityAdaptive
-        case .full: QualityFull
         }
     }
 }
@@ -458,7 +384,7 @@ nonisolated private final class LibsharingHandler: SessionHandler, @unchecked Se
     var onMediaStopped: (@Sendable () -> Void)?
     private let cursorLock = NSLock()
     private var cursorAssets: MacCursorAssets?
-    private var lastCursor: (shape: CursorShape, fingerprint: UInt64?)?
+    private var lastCursor: (shape: CursorShape, fingerprint: UInt64)?
 
     init(delegate: SessionEventSink, remoteProtocol: RemoteProtocol, platform: RemotePlatform?) {
         self.delegate = delegate
@@ -595,22 +521,20 @@ nonisolated private final class LibsharingHandler: SessionHandler, @unchecked Se
 
     func onFramebufferResize(_ width: Int32, _ height: Int32) {
         guard let session, let delegate else { return }
-        let attached: Framebuffer?
-        let failure: String?
         do {
             guard let framebuffer = try delegate.sessionNeedsFramebuffer(width: Int(width), height: Int(height)) else { return }
             try session.attachFramebuffer(Int64(Int(bitPattern: framebuffer.baseAddress)), width, height, Int32(framebuffer.bytesPerRow))
-            attached = framebuffer
-            failure = nil
+            locked {
+                self.framebuffer = framebuffer
+                framebufferFailure = nil
+            }
         } catch {
             let text = "attach a \(width)x\(height) framebuffer: \(error.localizedDescription)"
             LibsharingLog.logger.error("\(text, privacy: .public)")
-            attached = nil
-            failure = text
-        }
-        locked {
-            self.framebuffer = attached
-            framebufferFailure = failure
+            locked {
+                framebuffer = nil
+                framebufferFailure = text
+            }
         }
         updateInfo { info in
             info.framebufferWidth = Int(width)
@@ -621,7 +545,7 @@ nonisolated private final class LibsharingHandler: SessionHandler, @unchecked Se
     func onFramebufferUpdate(_ update: FramebufferUpdate) {
         delegate?.sessionFramebufferUpdated(
             CGRect(x: Int(update.x), y: Int(update.y), width: Int(update.width), height: Int(update.height)),
-            arrival: CACurrentMediaTime() - Double(max(update.holdNanoseconds, 0)) / 1_000_000_000)
+            arrival: CACurrentMediaTime() - Double(update.holdNanoseconds) / 1_000_000_000)
     }
 
     func onDisplays(_ displays: DisplayList) {
@@ -706,7 +630,7 @@ nonisolated private final class LibsharingHandler: SessionHandler, @unchecked Se
         }
         let shape = CursorShape(
             image: image, hotspot: CGPoint(x: hotspotX, y: hotspotY),
-            kind: fingerprint.flatMap(StandardCursor.init(fingerprint:)), inversion: inversion)
+            kind: StandardCursor(fingerprint: fingerprint), inversion: inversion)
         lastCursor = (shape, fingerprint)
         updateCursor()
     }
@@ -714,7 +638,7 @@ nonisolated private final class LibsharingHandler: SessionHandler, @unchecked Se
     private func updateCursor() {
         guard let lastCursor else { return }
         var shape = lastCursor.shape
-        if let fingerprint = lastCursor.fingerprint, let sharp = cursorAssets?.image(for: fingerprint) {
+        if let sharp = cursorAssets?.image(for: lastCursor.fingerprint) {
             shape.image = sharp
             shape.scale = MacCursorAssets.scale
         }
@@ -798,7 +722,7 @@ nonisolated private final class LibsharingHandler: SessionHandler, @unchecked Se
             VideoFormat(
                 codec: format.codec == CodecH264 ? .h264 : .hevc,
                 parameterSets: format.parameterSets,
-                bands: Int(max(1, format.bands)),
+                bands: Int(format.bands),
                 canvasHeight: Int(format.height),
                 isHDR: format.hdr
             ))
@@ -814,14 +738,14 @@ nonisolated private final class LibsharingHandler: SessionHandler, @unchecked Se
             VideoAccessUnit(
                 data: unit.data,
                 isSync: unit.sync,
-                presentationTime: CMTime(value: unit.timestamp, timescale: max(1, unit.clockRate)),
+                presentationTime: CMTime(value: unit.timestamp, timescale: unit.clockRate),
                 band: Int(unit.band),
                 bands: Int(unit.bands),
                 frameID: unit.frameID,
                 frameEnd: unit.frameEnd,
                 changedBands: Int(unit.changedBands),
                 discontinuity: unit.discontinuity,
-                arrival: now - Double(max(unit.holdNanoseconds, 0)) / 1_000_000_000,
+                arrival: now - Double(unit.holdNanoseconds) / 1_000_000_000,
                 composed: unit.composed ? now - Double(unit.composeNanoseconds) / 1_000_000_000 : nil
             ))
     }
@@ -913,8 +837,8 @@ nonisolated extension AudioFormat {
         self.init(
             formatID: AudioFormatID(truncatingIfNeeded: format.formatID),
             sampleRate: Double(format.sampleRate),
-            channels: UInt32(max(1, format.channels)),
-            framesPerPacket: UInt32(max(1, format.framesPerPacket)),
+            channels: UInt32(format.channels),
+            framesPerPacket: UInt32(format.framesPerPacket),
             magicCookie: format.magicCookie
         )
     }
@@ -934,6 +858,45 @@ nonisolated extension SessionCredentials {
             options.loginType = observes ? LoginRequestObserve : LoginRequestControl
         case .noAuthentication:
             options.loginType = LoginNone
+        }
+    }
+}
+
+nonisolated extension RemoteProtocol {
+    var libsharingValue: Int32 {
+        switch self {
+        case .vnc: ProtocolRFB
+        case .rdp: ProtocolRDP
+        }
+    }
+}
+
+nonisolated private extension SessionQuality {
+    var libsharingValue: Int32 {
+        switch self {
+        case .adaptive: QualityAdaptive
+        case .full: QualityFull
+        }
+    }
+}
+
+nonisolated private extension SessionMode {
+    var libsharingValue: Int32 {
+        switch self {
+        case .control: ModeControl
+        case .observe: ModeObserve
+        }
+    }
+}
+
+nonisolated private extension GesturePhase {
+    var libsharingValue: Int32 {
+        switch self {
+        case .mayBegin: GesturePhaseMayBegin
+        case .began: GesturePhaseBegan
+        case .changed: GesturePhaseChanged
+        case .ended: GesturePhaseEnded
+        case .cancelled: GesturePhaseCancelled
         }
     }
 }

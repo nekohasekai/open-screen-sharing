@@ -158,17 +158,11 @@ type CrashFile struct {
 }
 
 func ListCrashReports() ([]*CrashReport, error) {
-	var reports []*CrashReport
-	if crashReportsRoot == "" {
-		return reports, nil
-	}
 	entries, err := os.ReadDir(crashReportsRoot)
-	if os.IsNotExist(err) {
-		return reports, nil
-	}
 	if err != nil {
 		return nil, E.Cause(err, "libsharing: list crash reports")
 	}
+	var reports []*CrashReport
 	slices.Reverse(entries)
 	for _, entry := range entries {
 		name := entry.Name()
@@ -228,21 +222,11 @@ func (r *CrashReport) Delete() error {
 
 func (r *CrashReport) Files() []CrashFile {
 	return common.Map(r.files, func(name string) CrashFile {
-		return CrashFile{Name: name, IsBinary: binaryCrashFile(name)}
+		return CrashFile{Name: name, IsBinary: name != crashMetadataFile && !strings.HasSuffix(name, ".log")}
 	})
 }
 
-func binaryCrashFile(name string) bool {
-	return name != crashMetadataFile && !strings.HasSuffix(name, ".log")
-}
-
 func (r *CrashReport) ReadText(index int32) (string, error) {
-	if index < 0 || int(index) >= len(r.files) {
-		return "", E.New("libsharing: invalid crash report file index")
-	}
-	if binaryCrashFile(r.files[index]) {
-		return "", E.New("libsharing: binary crash report file")
-	}
 	data, err := os.ReadFile(filepath.Join(r.directory, r.files[index]))
 	if err != nil {
 		return "", E.Cause(err, "libsharing: read crash report")

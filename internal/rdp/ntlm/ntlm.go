@@ -11,10 +11,11 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf16"
 
 	E "github.com/sagernet/sing/common/exceptions"
 	"golang.org/x/crypto/md4"
+
+	"github.com/nekohasekai/open-screen-sharing/internal/utf16le"
 )
 
 const (
@@ -95,7 +96,7 @@ func (c *Client) Authenticate(challenge []byte) ([]byte, error) {
 		return nil, E.New("ntlm: truncated challenge message: ", len(challenge), " of 48 header bytes")
 	}
 	if !bytes.Equal(challenge[:8], messageSignature) {
-		return nil, E.New("ntlm: challenge message signature 0x", hex.EncodeToString(challenge[:8]))
+		return nil, E.New("ntlm: invalid challenge message signature 0x", hex.EncodeToString(challenge[:8]))
 	}
 	if messageType := binary.LittleEndian.Uint32(challenge[8:]); messageType != 2 {
 		return nil, E.New("ntlm: message type ", messageType, ", expected a challenge")
@@ -159,7 +160,7 @@ func (c *Client) Authenticate(challenge []byte) ([]byte, error) {
 	}
 	bindingHash := md5.Sum(c.options.ChannelBindings)
 	pairs = appendPair(pairs, avChannelBindings, bindingHash[:])
-	pairs = appendPair(pairs, avTargetName, utf16le(c.options.TargetName))
+	pairs = appendPair(pairs, avTargetName, utf16le.Append(nil, c.options.TargetName))
 	pairs = appendPair(pairs, avEOL, nil)
 
 	random := make([]byte, 24)
@@ -170,8 +171,8 @@ func (c *Client) Authenticate(challenge []byte) ([]byte, error) {
 		timestamp = binary.LittleEndian.AppendUint64(nil, uint64(now.Unix()+11644473600)*10000000+uint64(now.Nanosecond()/100))
 	}
 	passwordHash := md4.New()
-	passwordHash.Write(utf16le(c.options.Password))
-	responseKey := hmacMD5(passwordHash.Sum(nil), utf16le(strings.ToUpper(c.options.Username)+c.options.Domain))
+	passwordHash.Write(utf16le.Append(nil, c.options.Password))
+	responseKey := hmacMD5(passwordHash.Sum(nil), utf16le.Append(nil, strings.ToUpper(c.options.Username)+c.options.Domain))
 	temp := make([]byte, 0, 32+len(pairs))
 	temp = append(temp, 1, 1, 0, 0, 0, 0, 0, 0)
 	temp = append(temp, timestamp...)
@@ -200,9 +201,9 @@ func (c *Client) Authenticate(challenge []byte) ([]byte, error) {
 		position int
 		value    []byte
 	}{
-		{28, utf16le(c.options.Domain)},
-		{36, utf16le(c.options.Username)},
-		{44, utf16le(c.options.Workstation)},
+		{28, utf16le.Append(nil, c.options.Domain)},
+		{36, utf16le.Append(nil, c.options.Username)},
+		{44, utf16le.Append(nil, c.options.Workstation)},
 		{12, lmResponse},
 		{20, append(proof, temp...)},
 		{52, encryptedSessionKey},
@@ -273,12 +274,4 @@ func hmacMD5(key []byte, data ...[]byte) []byte {
 		mac.Write(chunk)
 	}
 	return mac.Sum(nil)
-}
-
-func utf16le(s string) []byte {
-	var b []byte
-	for _, unit := range utf16.Encode([]rune(s)) {
-		b = binary.LittleEndian.AppendUint16(b, unit)
-	}
-	return b
 }

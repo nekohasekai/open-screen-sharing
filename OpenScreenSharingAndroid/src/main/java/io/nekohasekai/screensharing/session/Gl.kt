@@ -126,7 +126,7 @@ internal object Gl {
     }
 
     fun deleteTexture(texture: Int) {
-        if (texture != 0) GLES30.glDeleteTextures(1, intArrayOf(texture), 0)
+        GLES30.glDeleteTextures(1, intArrayOf(texture), 0)
     }
 
     fun ndc(rect: Rect, size: Size, flipped: Boolean = false): FloatArray {

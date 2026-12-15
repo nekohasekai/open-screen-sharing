@@ -148,13 +148,33 @@ func (r *replayState) estimateIndex(sequence uint16) uint64 {
 	return rollover<<16 | uint64(sequence)
 }
 
+type replayStates map[uint32]*replayState
+
+func (s replayStates) lookup(ssrc uint32) *replayState {
+	replay := s[ssrc]
+	if replay == nil {
+		replay = &replayState{}
+	}
+	return replay
+}
+
+func (s replayStates) accept(ssrc uint32, replay *replayState, index uint64) {
+	if s[ssrc] != replay {
+		if len(s) >= maxTrackedVideoSSRC {
+			clear(s)
+		}
+		s[ssrc] = replay
+	}
+	replay.accept(index)
+}
+
 type srtpReceiver struct {
 	keys    *sessionKeys
-	replays map[uint32]*replayState
+	replays replayStates
 }
 
 func newSRTPReceiver(master []byte) *srtpReceiver {
-	return &srtpReceiver{keys: deriveSessionKeys(master, 0), replays: make(map[uint32]*replayState)}
+	return &srtpReceiver{keys: deriveSessionKeys(master, 0), replays: make(replayStates)}
 }
 
 func (r *srtpReceiver) unprotect(datagram []byte) (rtpPacket, error) {
@@ -166,10 +186,7 @@ func (r *srtpReceiver) unprotect(datagram []byte) (rtpPacket, error) {
 	if err != nil {
 		return rtpPacket{}, err
 	}
-	replay := r.replays[packet.ssrc]
-	if replay == nil {
-		replay = &replayState{}
-	}
+	replay := r.replays.lookup(packet.ssrc)
 	index := replay.estimateIndex(packet.sequence)
 	if !replay.check(index) {
 		return rtpPacket{}, E.New("media: SRTP packet ", index, " of SSRC ", packet.ssrc, " is replayed or too old")
@@ -177,21 +194,18 @@ func (r *srtpReceiver) unprotect(datagram []byte) (rtpPacket, error) {
 	if subtle.ConstantTimeCompare(r.keys.rtpTag(body, uint32(index>>16)), datagram[len(body):]) != 1 {
 		return rtpPacket{}, errAuthentication
 	}
-	if r.replays[packet.ssrc] == nil {
-		r.replays[packet.ssrc] = replay
-	}
-	replay.accept(index)
+	r.replays.accept(packet.ssrc, replay, index)
 	r.keys.xorKeyStream(packet.ssrc, index, body[packet.payloadOffset:])
 	return parseRTPPayload(body, packet)
 }
 
 type srtcpReceiver struct {
 	keys    *sessionKeys
-	replays map[uint32]*replayState
+	replays replayStates
 }
 
 func newSRTCPReceiver(master []byte) *srtcpReceiver {
-	return &srtcpReceiver{keys: deriveSessionKeys(master, 3), replays: make(map[uint32]*replayState)}
+	return &srtcpReceiver{keys: deriveSessionKeys(master, 3), replays: make(replayStates)}
 }
 
 func (r *srtcpReceiver) unprotect(datagram []byte) ([]byte, error) {
@@ -205,18 +219,11 @@ func (r *srtcpReceiver) unprotect(datagram []byte) ([]byte, error) {
 	ssrc := binary.BigEndian.Uint32(datagram[4:])
 	word := binary.BigEndian.Uint32(datagram[end-4:])
 	index := word & 0x7fffffff
-	replay := r.replays[ssrc]
-	if replay == nil {
-		if len(r.replays) >= maxTrackedVideoSSRC {
-			clear(r.replays)
-		}
-		replay = &replayState{}
-		r.replays[ssrc] = replay
-	}
+	replay := r.replays.lookup(ssrc)
 	if !replay.check(uint64(index)) {
 		return nil, E.New("media: SRTCP packet ", index, " of SSRC ", ssrc, " is replayed or too old")
 	}
-	replay.accept(uint64(index))
+	r.replays.accept(ssrc, replay, uint64(index))
 	packet := datagram[:end-4]
 	if word&0x80000000 != 0 {
 		r.keys.xorKeyStream(ssrc, uint64(index), packet[8:])

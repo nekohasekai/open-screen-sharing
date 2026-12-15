@@ -152,10 +152,6 @@ public sealed class UpdateManager : INotifyPropertyChanged
 
     public async Task CheckAsync(bool manually)
     {
-        if (IsChecking)
-        {
-            return;
-        }
         IsChecking = true;
         try
         {
@@ -196,10 +192,6 @@ public sealed class UpdateManager : INotifyPropertyChanged
 
     public async Task<bool> InstallAsync(AvailableUpdate update)
     {
-        if (Phase != UpdatePhase.Idle)
-        {
-            return false;
-        }
         Phase = UpdatePhase.Downloading;
         Progress = 0;
         try
@@ -207,13 +199,7 @@ public sealed class UpdateManager : INotifyPropertyChanged
             var package = await UpdateChecker.DownloadAsync(
                 update,
                 GitHubToken,
-                progress => UiDispatcher.Post(() =>
-                {
-                    if (Phase == UpdatePhase.Downloading)
-                    {
-                        Progress = progress;
-                    }
-                }));
+                progress => UiDispatcher.Post(() => Progress = progress));
             Phase = UpdatePhase.Installing;
             var scope = Installation.Scope;
             await Task.Run(() =>

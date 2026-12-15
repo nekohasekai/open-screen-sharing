@@ -13,8 +13,9 @@ struct Demo {
     let database: DatabaseQueue
     let nearby: NearbyBrowser
     let makeSession: (SessionController, SessionEventSink) -> any RemoteSession
+    let route: SessionRoute?
     #if (DEBUG || DEMO) && os(iOS)
-    private let state: BatchState?
+    private let state = BatchState()
     #endif
 
     static let current: Demo? = {
@@ -65,7 +66,7 @@ extension Demo {
     }
 
     func attach(availabilityMonitor: AvailabilityMonitor) {
-        state?.availabilityMonitor = availabilityMonitor
+        state.availabilityMonitor = availabilityMonitor
     }
     #endif
 
@@ -79,8 +80,8 @@ extension Demo {
     }
 
     private enum Page: String {
-        case session = "01-Session"
-        case connections = "02-Connections"
+        case connections = "01-Connections"
+        case session = "02-Session"
     }
 
     private static let saved = [
@@ -90,11 +91,6 @@ extension Demo {
     private init() {
         let page = UserDefaults.standard.string(forKey: "DemoScreenshot").map { Page(rawValue: $0)! }
         let frames = UserDefaults.standard.string(forKey: "DemoFrames").map { DemoFrames(directory: URL(fileURLWithPath: $0, isDirectory: true)) }
-        #if os(iOS)
-        let controlPort = UserDefaults.standard.integer(forKey: "DemoControlPort")
-        let batchState = controlPort > 0 ? BatchState() : nil
-        state = batchState
-        #endif
         database = try! DatabaseQueue()
         try! AppDatabase.migrator.migrate(database)
         var computers: [Computer] = []
@@ -110,6 +106,7 @@ extension Demo {
             try! database.write { try computer.insert($0) }
             computers.append(computer)
         }
+        route = page == .session ? SessionRoute(computer: computers[0]) : nil
         nearby = NearbyBrowser(
             fixed: zip(Self.saved, computers).map { saved, computer in
                 NearbyComputer(name: saved.name, hostName: saved.host, port: computer.port, model: saved.model)
@@ -137,32 +134,24 @@ extension Demo {
             }
         }
         switch page {
-        case nil:
+        case nil, .session:
             break
         case .connections:
-            let nearbyBrowser = nearby
+            #if os(iOS)
+            let nearby = nearby
+            let state = state
+            let port = UInt16(UserDefaults.standard.integer(forKey: "DemoControlPort"))
             Task {
-                #if os(iOS)
                 let activations = NotificationCenter.default.notifications(named: UIScene.didActivateNotification)
                 if !UIApplication.shared.connectedScenes.contains(where: { $0.activationState == .foregroundActive }) {
                     for await _ in activations { break }
                 }
                 await thumbnails.value
-                if controlPort > 0, let batchState {
-                    await Self.runConnectionsBatch(
-                        port: UInt16(controlPort),
-                        nearby: nearbyBrowser,
-                        state: batchState
-                    )
-                    return
-                }
-                #else
-                await thumbnails.value
-                #endif
-                print(Page.connections.rawValue)
+                await Self.runConnectionsBatch(port: port, nearby: nearby, state: state)
             }
-        case .session:
-            HomeRequest.shared.pending = .connect(SessionRoute(computer: computers[0]))
+            #else
+            break
+            #endif
         }
     }
 

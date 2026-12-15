@@ -8,15 +8,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -32,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
@@ -39,13 +37,17 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.dropUnlessResumed
-import io.nekohasekai.screensharing.App
 import io.nekohasekai.screensharing.R
 import io.nekohasekai.screensharing.app.AlertHost
 import io.nekohasekai.screensharing.app.AlertState
+import io.nekohasekai.screensharing.app.BackButton
+import io.nekohasekai.screensharing.app.DropdownField
+import io.nekohasekai.screensharing.app.FieldModifier
 import io.nekohasekai.screensharing.app.FormButton
+import io.nekohasekai.screensharing.app.InlineProgress
 import io.nekohasekai.screensharing.app.ListGroup
 import io.nekohasekai.screensharing.app.PageScaffold
+import io.nekohasekai.screensharing.app.PasswordField
 import io.nekohasekai.screensharing.app.SectionHeader
 import io.nekohasekai.screensharing.app.SwitchRow
 import io.nekohasekai.screensharing.app.groupItemColors
@@ -85,12 +87,9 @@ private enum class ServerChoice {
     }
 }
 
-private enum class EditorProblem {
-    EmptyName,
-}
-
 @Composable
 fun ComputerEditor(computer: Computer, setup: ComputerEditorSetup?, dismiss: () -> Unit) {
+    val resources = LocalResources.current
     var name by remember(computer.id) { mutableStateOf(computer.displayName) }
     var endpoints by remember(computer.id) { mutableStateOf(computer.endpoints) }
     var authenticates by remember(computer.id) { mutableStateOf(computer.authenticates) }
@@ -101,7 +100,7 @@ fun ComputerEditor(computer: Computer, setup: ComputerEditorSetup?, dismiss: () 
     var disablesUDP by remember(computer.id) { mutableStateOf(computer.disablesUDP) }
     var reversesScrolling by remember(computer.id) { mutableStateOf(computer.reversesScrolling) }
     var showingAddresses by remember(computer.id) { mutableStateOf(false) }
-    var problem by remember { mutableStateOf<EditorProblem?>(null) }
+    var isNameMissing by remember { mutableStateOf(false) }
     var alert by remember { mutableStateOf<AlertState?>(null) }
     val nameFocus = remember { FocusRequester() }
     val usernameFocus = remember { FocusRequester() }
@@ -131,7 +130,7 @@ fun ComputerEditor(computer: Computer, setup: ComputerEditorSetup?, dismiss: () 
     fun save() {
         val trimmedName = name.trim()
         if (trimmedName.isEmpty()) {
-            problem = EditorProblem.EmptyName
+            isNameMissing = true
             nameFocus.requestFocus()
             return
         }
@@ -163,7 +162,7 @@ fun ComputerEditor(computer: Computer, setup: ComputerEditorSetup?, dismiss: () 
                 ).withEndpoints(activeEndpoints)
             }
         } catch (error: Exception) {
-            alert = AlertState.failure(App.instance.getString(R.string.home_save_failed), error)
+            alert = AlertState.failure(resources.getString(R.string.save_failed), error)
             return
         }
         if (setup != null) {
@@ -191,23 +190,21 @@ fun ComputerEditor(computer: Computer, setup: ComputerEditorSetup?, dismiss: () 
             )
         } else {
             PageScaffold(
-                title = stringResource(if (setup == null) R.string.home_edit_connection else R.string.home_new_connection),
+                title = stringResource(if (setup == null) R.string.home_edit_connection else R.string.new_connection),
                 navigationIcon = {
-                    IconButton(onClick = setup?.back ?: dismiss) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.home_back))
-                    }
+                    BackButton(onClick = setup?.back ?: dismiss)
                 },
             ) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = {
                         name = it
-                        problem = null
+                        isNameMissing = false
                     },
                     modifier = FieldModifier.focusRequester(nameFocus),
-                    label = { Text(stringResource(R.string.home_name)) },
-                    isError = problem == EditorProblem.EmptyName,
-                    supportingText = if (problem == EditorProblem.EmptyName) {
+                    label = { Text(stringResource(R.string.name)) },
+                    isError = isNameMissing,
+                    supportingText = if (isNameMissing) {
                         { Text(stringResource(R.string.home_enter_name)) }
                     } else {
                         null

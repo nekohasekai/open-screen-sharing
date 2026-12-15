@@ -1,5 +1,7 @@
 package io.nekohasekai.screensharing.app
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import io.nekohasekai.screensharing.App
 import io.nekohasekai.screensharing.R
 
@@ -42,7 +44,7 @@ data class AlertState(
                 actions.add(
                     0,
                     Action(App.instance.getString(R.string.copy)) {
-                        AppClipboard.write("$failure\n$message")
+                        App.instance.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(null, "$failure\n$message"))
                         onClose()
                     },
                 )

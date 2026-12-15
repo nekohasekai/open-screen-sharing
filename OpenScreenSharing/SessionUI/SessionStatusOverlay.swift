@@ -140,8 +140,7 @@ struct SessionStatusOverlay: View {
         case .unverifiedServer:
             connectAnyway = { controller.allowUnverifiedLogin() }
         case .takenOver:
-            return AlertState(
-                failure, computerName: controller.title, remoteProtocol: remoteProtocol, closeLabel: String(localized: "OK"), onClose: onClose)
+            return AlertState(failure, computerName: controller.title, remoteProtocol: remoteProtocol, onClose: onClose)
         default:
             return AlertState(
                 failure, computerName: controller.title, remoteProtocol: remoteProtocol, closeLabel: String(localized: "Close"), onClose: onClose)

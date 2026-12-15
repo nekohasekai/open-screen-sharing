@@ -1,8 +1,9 @@
 package rfb
 
 import (
-	"github.com/nekohasekai/open-screen-sharing/internal/bgra"
 	E "github.com/sagernet/sing/common/exceptions"
+
+	"github.com/nekohasekai/open-screen-sharing/internal/bgra"
 )
 
 type Cursor struct {
@@ -62,7 +63,7 @@ func (c *Client) receiveCursorImage(rectangle Rectangle) error {
 	}
 	image := make([]byte, pixels*4)
 	alpha := raw[pixels*4:]
-	for i := 0; i < pixels; i++ {
+	for i := range pixels {
 		copy(image[i*4:i*4+3], raw[i*4:i*4+3])
 		image[i*4+3] = alpha[i]
 	}
@@ -99,8 +100,8 @@ func (c *Client) receiveRichCursor(rectangle Rectangle) error {
 		return err
 	}
 	image := make([]byte, width*height*4)
-	for line := 0; line < height; line++ {
-		for column := 0; column < width; column++ {
+	for line := range height {
+		for column := range width {
 			if mask[line*rowBytes+column/8]&(0x80>>(column%8)) == 0 {
 				continue
 			}

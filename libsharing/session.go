@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"io"
-	"math"
 	"net"
 	"slices"
 	"strconv"
@@ -14,12 +13,14 @@ import (
 	"time"
 	"unsafe"
 
+	"github.com/sagernet/sing/common"
+	E "github.com/sagernet/sing/common/exceptions"
+
 	"github.com/nekohasekai/open-screen-sharing/internal/bgra"
+	"github.com/nekohasekai/open-screen-sharing/internal/input"
 	"github.com/nekohasekai/open-screen-sharing/internal/rdp"
 	"github.com/nekohasekai/open-screen-sharing/internal/rfb"
 	"github.com/nekohasekai/open-screen-sharing/internal/rfb/media"
-	"github.com/sagernet/sing/common"
-	E "github.com/sagernet/sing/common/exceptions"
 )
 
 type SessionHandler interface {
@@ -84,42 +85,23 @@ type Session struct {
 	doneOnce         sync.Once
 	displayRequested chan struct{}
 
-	resizeWidth  int
-	resizeHeight int
-
-	pictureEncoding atomic.Int64
-	supportsTouch   atomic.Bool
+	supportsTouch atomic.Bool
 }
 
-func NewSession(options *SessionOptions, handler SessionHandler) (*Session, error) {
-	if options.Host == "" {
-		return nil, E.New("host is required")
-	}
-	if options.Port <= 0 || options.Port > 65535 {
-		return nil, E.New("invalid port ", options.Port, "; it must be 1 to 65535")
-	}
-	if options.Protocol != ProtocolRFB && options.Protocol != ProtocolRDP {
-		return nil, E.New("unknown protocol ", options.Protocol)
-	}
-	if options.Platform < PlatformUnknown || options.Platform > PlatformPC {
-		return nil, E.New("unknown platform ", options.Platform)
-	}
-	if options.UpdateRate < 0 {
-		return nil, E.New("invalid update rate ", options.UpdateRate, "; it must not be negative")
-	}
+func NewSession(options *SessionOptions, handler SessionHandler) *Session {
 	return &Session{
 		options:          *options,
 		handler:          handler,
 		prompts:          make(map[int64]chan int32),
 		done:             make(chan struct{}),
 		displayRequested: make(chan struct{}),
-	}, nil
+	}
 }
 
 type remote interface {
 	Run() error
 	Close() error
-	Abort() error
+	Abort()
 	serverInfo() ServerInfo
 	statistics(statistics *Statistics)
 	apply(setup sessionSetup)
@@ -135,7 +117,7 @@ type remote interface {
 	SendKey(keysym uint32, down bool) error
 	SendKeyCode(keyCode uint16, keyboardType int32, keysym uint32, down bool) error
 	SendText(text string) error
-	SendTouches(touches []Touch) error
+	SendTouches(touches []input.Touch) error
 
 	SetClipboard(clipboard Clipboard) error
 	PasteClipboard(clipboard Clipboard) error
@@ -207,12 +189,6 @@ func (r rfbRemote) SendKeyCode(keyCode uint16, keyboardType int32, keysym uint32
 	return r.Client.SendKeyCode(keyCode, rfb.KeyboardType(keyboardType), keysym, down)
 }
 
-func (r rfbRemote) SendTouches(touches []Touch) error {
-	return r.Client.SendTouches(common.Map(touches, func(touch Touch) rfb.Touch {
-		return rfb.Touch{ID: touch.ID, Phase: rfb.TouchPhase(touch.Phase), X: int(touch.X), Y: int(touch.Y)}
-	}))
-}
-
 func (r rfbRemote) SetClipboard(clipboard Clipboard) error {
 	return r.Client.SetClipboard(clipboard.toRFB())
 }
@@ -221,14 +197,11 @@ func (r rfbRemote) PasteClipboard(clipboard Clipboard) error {
 	return r.Paste(clipboard.toRFB(), r.serverInfo().Platform == PlatformMac)
 }
 
-func (s *Session) Connect() error {
+func (s *Session) Connect() {
 	var dial func(ctx context.Context) (remote, error)
 	switch s.options.Protocol {
 	case ProtocolRDP:
-		options, err := rdpOptions(&s.options, s.handler.OnServerCertificate)
-		if err != nil {
-			return err
-		}
+		options := rdpOptions(&s.options, s.handler.OnServerCertificate)
 		options.Display = func(ctx context.Context) (int, int, int, error) {
 			err := s.waitForDisplay(ctx)
 			if err != nil {
@@ -254,10 +227,7 @@ func (s *Session) Connect() error {
 			return &rdpRemote{Client: client, logger: options.Logger}, nil
 		}
 	default:
-		options, err := rfbOptions(&s.options, s.handler.OnServerCertificate)
-		if err != nil {
-			return err
-		}
+		options := rfbOptions(&s.options, s.handler.OnServerCertificate)
 		dial = func(ctx context.Context) (remote, error) {
 			dialOptions := options
 			dialOptions.Address = net.JoinHostPort(resolveDialHost(ctx, s.options.Host), strconv.Itoa(int(s.options.Port)))
@@ -284,31 +254,22 @@ func (s *Session) Connect() error {
 	s.cancel = cancel
 	s.access.Unlock()
 	go s.run(ctx, dial)
-	return nil
 }
 
-func rfbOptions(o *SessionOptions, seen func(fingerprint string)) (rfb.Options, error) {
-	trusted := o.TrustedFingerprint
+func rfbOptions(o *SessionOptions, seen func(fingerprint string)) rfb.Options {
 	options := rfb.Options{
-		Address:              net.JoinHostPort(o.Host, strconv.Itoa(int(o.Port))),
 		Username:             o.Username,
 		Password:             o.Password,
 		ClientName:           o.ClientName,
 		AllowUnverifiedLogin: o.AllowUnverifiedLogin,
-		VerifyServerKey: func(fingerprint string, authenticated bool) error {
-			seen(fingerprint)
-			if !authenticated && trusted != "" && !strings.EqualFold(fingerprint, trusted) {
-				return E.Extend(rfb.ErrServerKeyChanged, "fingerprint ", fingerprint, " is not the trusted ", trusted)
-			}
-			return nil
-		},
-		Quality:             rfb.Quality(o.Quality),
-		Mode:                rfb.Mode(o.Mode),
-		Clipboard:           o.SharedClipboard,
-		DecoderMaxPixelRate: o.DecoderMaxPixelRate,
-		AutomaticUpdates:    true,
-		UpdateInterval:      updateInterval(o.UpdateRate),
-		Logger:              newLogger(),
+		VerifyServerKey:      verifyFingerprint(o.TrustedFingerprint, seen, rfb.ErrServerKeyChanged),
+		Quality:              rfb.Quality(o.Quality),
+		Mode:                 rfb.Mode(o.Mode),
+		Clipboard:            o.SharedClipboard,
+		DecoderMaxPixelRate:  o.DecoderMaxPixelRate,
+		AutomaticUpdates:     true,
+		UpdateInterval:       updateInterval(o.UpdateRate),
+		Logger:               newLogger(),
 	}
 	switch o.LoginType {
 	case LoginAccount:
@@ -321,16 +282,18 @@ func rfbOptions(o *SessionOptions, seen func(fingerprint string)) (rfb.Options, 
 		options.Methods = rfb.PasswordMethods
 	case LoginNone:
 		options.Methods = rfb.NoPasswordMethods
-	default:
-		return options, E.New("unknown login type ", o.LoginType)
 	}
-	if options.Quality < rfb.QualityAdaptive || options.Quality > rfb.QualityLow {
-		return options, E.New("unknown quality ", o.Quality, "; it must be ", QualityAdaptive, " to ", QualityLow)
+	return options
+}
+
+func verifyFingerprint(trusted string, seen func(fingerprint string), changed error) func(fingerprint string, authenticated bool) error {
+	return func(fingerprint string, authenticated bool) error {
+		seen(fingerprint)
+		if !authenticated && trusted != "" && !strings.EqualFold(fingerprint, trusted) {
+			return E.Extend(changed, "fingerprint ", fingerprint, " is not the trusted ", trusted)
+		}
+		return nil
 	}
-	if options.Mode < rfb.ModeObserve || options.Mode > rfb.ModeExclusiveControl {
-		return options, E.New("unknown mode ", o.Mode, "; it must be ", ModeObserve, " to ", ModeExclusiveControl)
-	}
-	return options, nil
 }
 
 func (s *Session) run(ctx context.Context, dial func(ctx context.Context) (remote, error)) {
@@ -348,7 +311,7 @@ func (s *Session) run(ctx context.Context, dial func(ctx context.Context) (remot
 	s.setup = sessionSetup{}
 	s.access.Unlock()
 	if cancelled {
-		_ = connected.Abort()
+		connected.Abort()
 		_ = connected.Run()
 		s.finish(context.Canceled)
 		return
@@ -357,6 +320,11 @@ func (s *Session) run(ctx context.Context, dial func(ctx context.Context) (remot
 	s.reportServerInfo(connected)
 	s.handler.OnStateChanged(StateConnected, ErrorNone, "")
 	err = connected.Run()
+	s.access.Lock()
+	if s.disconnecting && E.IsClosed(err) {
+		err = nil
+	}
+	s.access.Unlock()
 	if ctx.Err() != nil {
 		if code := errorCode(err); code == ErrorNone || code == ErrorNetwork || code == ErrorProtocol {
 			err = context.Canceled
@@ -542,9 +510,7 @@ func (s *Session) Abort() {
 	}
 	if connected != nil {
 		go func() {
-			timer := time.AfterFunc(abortCloseTimeout, func() {
-				_ = connected.Abort()
-			})
+			timer := time.AfterFunc(abortCloseTimeout, connected.Abort)
 			_ = connected.Close()
 			timer.Stop()
 		}()
@@ -552,27 +518,15 @@ func (s *Session) Abort() {
 }
 
 func (s *Session) AttachFramebuffer(address int64, width int32, height int32, bytesPerRow int32) error {
-	if address == 0 {
-		return E.New("the framebuffer address is null")
-	}
-	if width <= 0 || height <= 0 || bytesPerRow < width*4 {
-		return E.New("invalid framebuffer of ", width, "x", height, " with ", bytesPerRow, " bytes per row")
-	}
-	length := int(bytesPerRow) * int(height)
-
 	base := *(*unsafe.Pointer)(unsafe.Pointer(&address))
 	framebuffer := &bgra.Image{
-		Pix:    unsafe.Slice((*byte)(base), length),
+		Pix:    unsafe.Slice((*byte)(base), int(bytesPerRow)*int(height)),
 		Stride: int(bytesPerRow),
 		Width:  int(width),
 		Height: int(height),
 	}
 	s.access.Lock()
 	if s.resizing {
-		if framebuffer.Width != s.resizeWidth || framebuffer.Height != s.resizeHeight {
-			s.access.Unlock()
-			return E.New("framebuffer is ", width, "x", height, ", the screen is being resized to ", s.resizeWidth, "x", s.resizeHeight)
-		}
 		s.attached = framebuffer
 		s.access.Unlock()
 		return nil
@@ -646,10 +600,10 @@ func (s *Session) SendKeyCode(keyCode int32, keyboardType int32, keysym int32, d
 }
 
 const (
-	TouchPhaseBegan     = int32(rdp.TouchBegan)
-	TouchPhaseMoved     = int32(rdp.TouchMoved)
-	TouchPhaseEnded     = int32(rdp.TouchEnded)
-	TouchPhaseCancelled = int32(rdp.TouchCancelled)
+	TouchPhaseBegan     = int32(input.TouchBegan)
+	TouchPhaseMoved     = int32(input.TouchMoved)
+	TouchPhaseEnded     = int32(input.TouchEnded)
+	TouchPhaseCancelled = int32(input.TouchCancelled)
 )
 
 type Touch struct {
@@ -664,7 +618,9 @@ func (s *Session) SendTouches(touches []Touch) error {
 	if err != nil {
 		return err
 	}
-	return client.SendTouches(touches)
+	return client.SendTouches(common.Map(touches, func(touch Touch) input.Touch {
+		return input.Touch{ID: touch.ID, Phase: input.TouchPhase(touch.Phase), X: int(touch.X), Y: int(touch.Y)}
+	}))
 }
 
 func (s *Session) SendText(text string) error {
@@ -716,9 +672,6 @@ func (s *Session) RequestClipboard() error {
 }
 
 func (s *Session) SetMode(mode int32) error {
-	if rfb.Mode(mode) < rfb.ModeObserve || rfb.Mode(mode) > rfb.ModeExclusiveControl {
-		return E.New("unknown mode ", mode, "; it must be ", ModeObserve, " to ", ModeExclusiveControl)
-	}
 	client, err := s.connected()
 	if err != nil {
 		return err
@@ -735,9 +688,6 @@ func (s *Session) SelectDisplay(displayID int64) error {
 }
 
 func (s *Session) SetQuality(quality int32) error {
-	if rfb.Quality(quality) < rfb.QualityAdaptive || rfb.Quality(quality) > rfb.QualityLow {
-		return E.New("unknown quality ", quality, "; it must be ", QualityAdaptive, " to ", QualityLow)
-	}
 	if s.options.Protocol != ProtocolRFB {
 		return E.New("the quality is not adjustable over RDP")
 	}
@@ -756,9 +706,6 @@ func (s *Session) SetQuality(quality int32) error {
 }
 
 func (s *Session) SetUpdateRate(rate int32) error {
-	if rate < 0 {
-		return E.New("invalid update rate ", rate, "; it must not be negative")
-	}
 	if s.options.Protocol != ProtocolRFB {
 		return E.New("the update rate is not adjustable over RDP")
 	}
@@ -783,17 +730,11 @@ func updateInterval(rate int32) time.Duration {
 }
 
 func (s *Session) SetVirtualDisplay(width int32, height int32, density float64, maximumWidth int32, maximumHeight int32) error {
-	var err error
-	switch s.options.Protocol {
-	case ProtocolRDP:
-		if width <= 0 || height <= 0 || !(density > 0) || math.IsInf(density, 1) {
-			err = E.New("rdp: display of ", width, "x", height, " points at density ", density)
+	if s.options.Protocol == ProtocolRFB {
+		err := rfb.CheckVirtualDisplay(int(width), int(height), density)
+		if err != nil {
+			return err
 		}
-	default:
-		err = rfb.CheckVirtualDisplay(int(width), int(height), density)
-	}
-	if err != nil {
-		return err
 	}
 	client, kept := s.pending(func(setup *sessionSetup) {
 		setup.display = &virtualDisplay{width: width, height: height, density: density, maximumWidth: maximumWidth, maximumHeight: maximumHeight}
@@ -897,7 +838,6 @@ func (e *sessionEvents) ResizeFramebuffer(width, height int) (*bgra.Image, error
 func (s *Session) resizeFramebuffer(width, height int) (*bgra.Image, error) {
 	s.access.Lock()
 	s.resizing = true
-	s.resizeWidth, s.resizeHeight = width, height
 	s.attached = nil
 	s.access.Unlock()
 	s.handler.OnFramebufferResize(int32(width), int32(height))
@@ -907,20 +847,16 @@ func (s *Session) resizeFramebuffer(width, height int) (*bgra.Image, error) {
 	s.attached = nil
 	s.access.Unlock()
 
-	if framebuffer == nil && !disconnecting {
+	if framebuffer == nil {
+		if disconnecting {
+			return nil, net.ErrClosed
+		}
 		return nil, E.New("no ", width, "x", height, " framebuffer was attached during OnFramebufferResize")
 	}
 	return framebuffer, nil
 }
 
-func (e *sessionEvents) FramebufferUpdated(update rfb.Update) {
-	largest := common.MaxBy(update.Rectangles, func(rectangle rfb.Rectangle) int {
-		return rectangle.Width * rectangle.Height
-	})
-	if largest.Width*largest.Height > 0 {
-		e.session.pictureEncoding.Store(int64(largest.Encoding) + 1)
-	}
-	dirty := update.Dirty
+func (e *sessionEvents) FramebufferUpdated(dirty rfb.Rectangle) {
 	e.session.handler.OnFramebufferUpdate(FramebufferUpdate{X: int32(dirty.X), Y: int32(dirty.Y), Width: int32(dirty.Width), Height: int32(dirty.Height)})
 }
 
@@ -1023,15 +959,8 @@ func (e *sessionEvents) ChooseSession(request rfb.SessionRequest) (rfb.SessionCh
 	s.access.Unlock()
 	s.handler.OnPrompt(prompt)
 	choice, open := <-answer
-	if !open {
+	if !open || choice == SessionChoiceCancel {
 		return rfb.SessionCancel, rfb.ErrSessionCancelled
 	}
-	switch choice {
-	case SessionChoiceShareConsole:
-		return rfb.SessionShareConsole, nil
-	case SessionChoiceOwnSession:
-		return rfb.SessionOwn, nil
-	default:
-		return rfb.SessionCancel, rfb.ErrSessionCancelled
-	}
+	return rfb.SessionChoice(choice), nil
 }

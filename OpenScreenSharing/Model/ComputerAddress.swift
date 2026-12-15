@@ -76,23 +76,17 @@ nonisolated enum AddressKind: String, Codable, Hashable, Sendable {
     }
 }
 
-nonisolated struct ComputerAddress: Codable, Hashable, Sendable, CustomStringConvertible {
-    static let defaultPort = 5900
-
+nonisolated struct ComputerAddress: Codable, Hashable, Sendable {
     var host: String
     var port: Int
 
-    init(host: String, port: Int = ComputerAddress.defaultPort) {
+    init(host: String, port: Int = RemoteProtocol.vnc.defaultPort) {
         self.host = host
         self.port = port
     }
 
     var kind: AddressKind {
         AddressKind(host: host)
-    }
-
-    var description: String {
-        description(defaultPort: Self.defaultPort)
     }
 
     func description(defaultPort: Int) -> String {

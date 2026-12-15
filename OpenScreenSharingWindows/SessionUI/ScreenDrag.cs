@@ -180,16 +180,7 @@ public sealed unsafe partial class ScreenDrag(SessionController controller)
 
     private static void SetDragImage(nint dataObject, (nint Handle, int Width, int Height) image)
     {
-        IDragSourceHelper helper;
-        try
-        {
-            helper = Win32.CreateComObject<IDragSourceHelper>(DragDropHelperClsid);
-        }
-        catch (COMException)
-        {
-            _ = Win32.DeleteObject(image.Handle);
-            return;
-        }
+        var helper = Win32.CreateComObject<IDragSourceHelper>(DragDropHelperClsid);
         var drag = new ShDragImage
         {
             Width = image.Width,

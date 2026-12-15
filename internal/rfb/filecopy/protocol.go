@@ -63,10 +63,6 @@ func appendHeader(message []byte, command uint16, session uint32, bodySize int) 
 	return binary.BigEndian.AppendUint32(message, session)
 }
 
-func sessionStateMessage(command uint16, session uint32) []byte {
-	return appendHeader(make([]byte, 0, headerSize), command, session, 0)
-}
-
 func startMessage(command uint16, session uint32, flags uint32, path string) []byte {
 	bodySize := 10 + len(path) + 1
 	message := appendHeader(make([]byte, 0, headerSize+bodySize), command, session, bodySize)
@@ -262,6 +258,10 @@ func endMessage(session uint32, status uint32) []byte {
 	return binary.LittleEndian.AppendUint32(message, status)
 }
 
+// SSFileCopySender always sends a 4-byte status in host byte order, and SSFileCopyReceiver takes
+// an End without one as a success (SSFileCopySender 768.6, macOS 27.3 26C60,
+// UUID C4B5AD8B-20D0-35A4-B702-11AD628FD499, 0x100001788..0x100001988;
+// SSFileCopyReceiver, UUID 556CE53E-76D0-3C2F-BE5E-3D7AFD4DC7BE, 0x100004800..0x100004898).
 func parseEnd(body []byte) int32 {
 	if len(body) < 4 {
 		return 0
@@ -269,11 +269,11 @@ func parseEnd(body []byte) int32 {
 	return int32(binary.LittleEndian.Uint32(body))
 }
 
-func parseReceiverDone(body []byte) (int16, string, error) {
+func parseReceiverDone(body []byte) (RemoteStatus, string, error) {
 	if len(body) < 4 {
 		return 0, "", E.New("filecopy: receiver result of ", len(body), " bytes is shorter than 4")
 	}
-	status := int16(binary.BigEndian.Uint16(body))
+	status := RemoteStatus(binary.BigEndian.Uint16(body))
 	nameLength := int(binary.BigEndian.Uint16(body[2:]))
 	if nameLength > len(body)-4 {
 		return 0, "", E.New("filecopy: receiver result name of ", nameLength, " bytes exceeds the ", len(body)-4, " bytes in its record")

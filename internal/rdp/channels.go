@@ -26,7 +26,6 @@ const (
 
 	channelChunkLength = 1600
 	maxChannelMessage  = 64 << 20
-	maxChannelSend     = 16 << 20
 )
 
 var errRequiredChannel = E.New("rdp: required virtual channel failed")
@@ -70,9 +69,6 @@ func (r *channelRegistry) open() {
 func (r *channelRegistry) send(channel *staticChannel, data []byte) error {
 	if channel.closed.Load() {
 		return E.New("rdp: virtual channel ", channel.name, " is closed")
-	}
-	if len(data) > maxChannelSend {
-		return E.New("rdp: virtual channel ", channel.name, " message of ", len(data), " bytes exceeds ", maxChannelSend, " bytes")
 	}
 	total := uint32(len(data))
 	var packets []byte
@@ -136,9 +132,6 @@ func (r *channelRegistry) receive(id uint16, payload []byte) error {
 func (c *staticChannel) reassemble(flags, total uint32, data []byte) ([]byte, error) {
 	if total > maxChannelMessage {
 		return nil, E.New("rdp: virtual channel ", c.name, " message of ", total, " bytes exceeds ", maxChannelMessage, " bytes")
-	}
-	if len(data) > int(total) {
-		return nil, E.New("rdp: virtual channel ", c.name, " chunk of ", len(data), " bytes exceeds its ", total, "-byte message")
 	}
 	if flags&channelFlagFirst != 0 {
 		if f := c.fragment; f != nil {

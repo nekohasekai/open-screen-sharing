@@ -48,7 +48,7 @@ const (
 
 func (c *Conn) connectUDP2() {
 	// rdpbase.dll of Windows 11 26200 takes the first datagram after the SYN+ACK as the first
-	// MS-RDPEUDP2 packet, so there is no final ACK.
+	// MS-RDPEUDP2 packet.
 	c.handshake = nil
 	c.nextSeq = 1
 	c.nextOrder = initialPacketSeq
@@ -256,7 +256,7 @@ func (c *Conn) receiveDataPayload(wireSeq uint16, wireChannelSeq uint16, payload
 func (c *Conn) sendPacket(p *outgoing, now time.Time) {
 	var ack, vector []byte
 	// rdpnanoTransport.dll of Windows 11 26200 declares every hole of a repeated ACK vector lost at
-	// once, so acknowledgments only go out with new arrivals.
+	// once.
 	if c.unacknowledged > 0 {
 		ack, vector = c.acknowledgment(now)
 	}

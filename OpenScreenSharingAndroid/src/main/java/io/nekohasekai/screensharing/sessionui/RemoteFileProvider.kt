@@ -19,7 +19,6 @@ import io.nekohasekai.screensharing.R
 import io.nekohasekai.screensharing.model.AppDirectory
 import io.nekohasekai.screensharing.session.RemoteDragItem
 import io.nekohasekai.screensharing.session.SessionController
-import io.nekohasekai.screensharing.session.TransferProgress
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.IOException
@@ -56,11 +55,11 @@ class RemoteFileProvider : ContentProvider() {
         var file: File? = null
         var failure: Throwable? = null
         var loading: CountDownLatch? = null
-        var progress: TransferProgress? = null
+        var cancel: (() -> Unit)? = null
     }
 
     override fun onCreate(): Boolean {
-        val drags = File(context?.cacheDir ?: return false, DRAGS)
+        val drags = File(context!!.cacheDir, DRAGS)
         thread(name = "RemoteFileProvider") { runCatching { drags.toPath().deleteRecursively() } }
         return true
     }
@@ -110,7 +109,7 @@ class RemoteFileProvider : ContentProvider() {
             }
         }
         signal?.setOnCancelListener {
-            mainHandler.post { synchronized(entry) { entry.progress }?.cancel() }
+            mainHandler.post { synchronized(entry) { entry.cancel }?.invoke() }
         }
         latch.await()
         synchronized(entry) {
@@ -170,9 +169,7 @@ class RemoteFileProvider : ContentProvider() {
                 finish(entry, latch, Result.failure(IOException("create ${destination.path}")))
                 return
             }
-            val progress = TransferProgress()
-            synchronized(entry) { entry.progress = progress }
-            controller.downloadFile(entry.remotePath, destination, progress) { result ->
+            val cancel = controller.downloadFile(entry.remotePath, destination) { result ->
                 val downloaded = result.getOrNull()
                 when {
                     downloaded == null -> finish(entry, latch, result)
@@ -181,6 +178,7 @@ class RemoteFileProvider : ContentProvider() {
                     else -> finish(entry, latch, Result.failure(FileNotFoundException("${entry.name} is not a regular file")))
                 }
             }
+            synchronized(entry) { entry.cancel = cancel }
         }
 
         private fun finish(entry: Entry, latch: CountDownLatch, result: Result<File>) {
@@ -188,17 +186,17 @@ class RemoteFileProvider : ContentProvider() {
                 entry.file = result.getOrNull()
                 entry.failure = result.exceptionOrNull()
                 entry.loading = null
-                entry.progress = null
+                entry.cancel = null
             }
             latch.countDown()
         }
 
         private fun zip(folder: File): File {
-            val root = folder.parentFile ?: throw IOException("zip ${folder.path}")
-            val archive = File(root, "${folder.name}.zip")
+            val archive = File(folder.parentFile, "${folder.name}.zip")
+            val root = folder.toPath().parent
             ZipOutputStream(archive.outputStream().buffered()).use { output ->
                 for (file in folder.toPath().walk(PathWalkOption.INCLUDE_DIRECTORIES)) {
-                    val path = file.relativeTo(root.toPath()).invariantSeparatorsPathString
+                    val path = file.relativeTo(root).invariantSeparatorsPathString
                     if (file.isDirectory(LinkOption.NOFOLLOW_LINKS)) {
                         output.putNextEntry(ZipEntry("$path/"))
                         output.closeEntry()

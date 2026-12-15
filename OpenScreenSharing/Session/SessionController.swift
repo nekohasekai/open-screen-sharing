@@ -33,8 +33,7 @@ struct CredentialPrompt: Identifiable {
     var form: Form
     var username: String
     var remembers: Bool
-    var failed: Bool
-    var errorMessage = ""
+    var failure: SessionFailure?
     var server: ProbedServer
     var computerID: UUID?
     var allowsUnverifiedLogin: Bool
@@ -70,10 +69,6 @@ struct RemoteDragOffer {
     let image: CGImage?
 }
 
-nonisolated extension FileTransferError: LocalizedError {
-    var errorDescription: String? { message }
-}
-
 nonisolated struct SessionMemory: Equatable, Sendable {
     var quality = SessionQuality.adaptive
     var observes = false
@@ -89,7 +84,7 @@ nonisolated struct SessionMemory: Equatable, Sendable {
 
     @MainActor static var defaultUsesNativeTouch: Bool {
         #if os(iOS)
-        UIDevice.current.userInterfaceIdiom == .pad || DeviceModel.identifier == "iPhone19,4"
+        UIDevice.current.userInterfaceIdiom == .pad || DeviceModel.isDuo
         #else
         true
         #endif
@@ -306,7 +301,7 @@ final class SessionController: Identifiable {
         server = route.server
         device = route.model.map { DeviceInfo(model: $0, enclosureColor: "") }
         usesHighPerformance = route.remoteProtocol == .vnc && route.usesHighPerformance
-        windowSize = route.computerID.flatMap { store.stored($0) }?.memory.windowSize
+        windowSize = route.computerID.flatMap { store.computer($0) }?.memory.windowSize
         virtualDisplayRequests.onIdle = { [weak self] in self?.virtualDisplayDidSettle() }
         #if os(macOS)
         let workspace = NSWorkspace.shared.notificationCenter
@@ -337,10 +332,12 @@ final class SessionController: Identifiable {
     func start() {
         guard session == nil, probeTask == nil else { return }
         if case .failed(let failure) = phase, failure.kind == .drawingFailed { return }
-        let stored = computerID.flatMap { store.stored($0) }
+        let stored = computerID.flatMap { store.computer($0) }
         if let stored {
             restore(stored.memory)
-            device = device ?? stored.device
+            if device == nil, !stored.model.isEmpty {
+                device = DeviceInfo(model: stored.model, enclosureColor: stored.enclosureColor)
+            }
             usesHighPerformance = stored.usesHighPerformance
             keyboardSources = stored.keyboardSources.map(MacInputSource.init(id:))
             trustedFingerprint = stored.trustedFingerprint
@@ -351,7 +348,7 @@ final class SessionController: Identifiable {
         }
         networkConfiguration = stored?.networkConfiguration ?? NetworkConfiguration()
         let username = route.username ?? stored?.username ?? ""
-        let savedPassword = stored.flatMap { $0.username == username ? $0.password : nil }
+        let savedPassword = stored.flatMap { $0.authenticates && $0.username == username ? $0.password : nil }
         passwordUpdate = .keep
         usedSavedPassword = false
         if let credentials = route.credentials {
@@ -365,64 +362,46 @@ final class SessionController: Identifiable {
     }
 
     private func configuredEndpoints() -> [ComputerEndpoint] {
-        if let computerID, let computer = store.computer(computerID) {
-            return computer.endpoints
-        }
-        return [ComputerEndpoint(address: route.address, networkConfiguration: networkConfiguration)]
+        computerID.flatMap { store.computer($0) }?.endpoints ?? [ComputerEndpoint(address: route.address, networkConfiguration: networkConfiguration)]
     }
 
     private func askForCredentials(username: String, failure: SessionFailure? = nil) {
         phase = .connecting
         let endpoints = configuredEndpoints()
-        if let server, failure != nil || endpoints.count <= 1 {
-            if failure == nil, let first = endpoints.first {
-                activeAddress = first.address
-                networkConfiguration = first.networkConfiguration
-            }
-            presentCredentialPrompt(
-                for: server,
-                endpoint: ComputerEndpoint(address: activeAddress, networkConfiguration: networkConfiguration),
-                username: username,
-                failure: failure
-            )
-            return
-        }
-        if endpoints.count > 1 {
-            let remoteProtocol = route.remoteProtocol
-            let trusted = trustedFingerprint
-            probeTask = Task { [weak self] in
-                let result = await ServerProber.resolveRoute(
-                    endpoints: endpoints, remoteProtocol: remoteProtocol, trustedFingerprint: trusted)
-                guard let self, !Task.isCancelled else { return }
-                probeTask = nil
-                guard phase == .connecting else { return }
-                switch result {
-                case .success(let resolved):
-                    activeAddress = resolved.endpoint.address
-                    networkConfiguration = resolved.endpoint.networkConfiguration
-                    server = resolved.authentication
-                    presentCredentialPrompt(for: resolved.authentication, endpoint: resolved.endpoint, username: username, failure: failure)
-                case .failure(let probeFailure):
-                    phase = .failed(probeFailure)
-                }
+        guard let server, failure != nil || endpoints.count == 1 else {
+            resolveEndpoint(endpoints) { [weak self] endpoint, authentication in
+                self?.presentCredentialPrompt(for: authentication, endpoint: endpoint, username: username, failure: failure)
             }
             return
         }
-        let target = endpoints[0]
-        probeTask = Task { [weak self, route] in
-            let result = await ServerProber.probe(host: target.address.host, port: target.address.port, remoteProtocol: route.remoteProtocol)
+        if failure == nil {
+            activeAddress = endpoints[0].address
+            networkConfiguration = endpoints[0].networkConfiguration
+        }
+        presentCredentialPrompt(
+            for: server,
+            endpoint: ComputerEndpoint(address: activeAddress, networkConfiguration: networkConfiguration),
+            username: username,
+            failure: failure
+        )
+    }
+
+    private func resolveEndpoint(_ endpoints: [ComputerEndpoint], then body: @escaping (ComputerEndpoint, ServerAuthentication) -> Void) {
+        let remoteProtocol = route.remoteProtocol
+        let trustedFingerprint = trustedFingerprint
+        probeTask?.cancel()
+        probeTask = Task { [weak self] in
+            let result = await ServerProber.resolveRoute(endpoints: endpoints, remoteProtocol: remoteProtocol, trustedFingerprint: trustedFingerprint)
             guard let self, !Task.isCancelled else { return }
             probeTask = nil
-            guard phase == .connecting else { return }
             switch result {
-            case .success(let probed):
-                let resolved = ComputerEndpoint(address: probed.address, networkConfiguration: target.networkConfiguration)
-                activeAddress = resolved.address
-                networkConfiguration = resolved.networkConfiguration
-                self.server = probed.authentication
-                presentCredentialPrompt(for: probed.authentication, endpoint: resolved, username: username, failure: failure)
-            case .failure(let probeFailure):
-                phase = .failed(probeFailure)
+            case .success(let resolved):
+                activeAddress = resolved.endpoint.address
+                networkConfiguration = resolved.endpoint.networkConfiguration
+                server = resolved.authentication
+                body(resolved.endpoint, resolved.authentication)
+            case .failure(let failure):
+                handle(phase: .failed(failure))
             }
         }
     }
@@ -443,7 +422,7 @@ final class SessionController: Identifiable {
             return
         }
         credentialPrompt = CredentialPrompt(
-            form: form, username: username, remembers: usedSavedPassword, failed: failure != nil, errorMessage: failure?.message ?? "",
+            form: form, username: username, remembers: usedSavedPassword, failure: failure,
             server: ProbedServer(
                 address: endpoint.address, remoteProtocol: route.remoteProtocol, authentication: server, fingerprint: trustedFingerprint),
             computerID: computerID, allowsUnverifiedLogin: allowsUnverifiedLogin)
@@ -542,21 +521,9 @@ final class SessionController: Identifiable {
 
     private func connect(with credentials: SessionCredentials, resolvedEndpoint: ComputerEndpoint? = nil) {
         self.credentials = credentials
-        var keepsAlive = false
-        var disablesUDP = false
-        var endpoints = [ComputerEndpoint(address: activeAddress, networkConfiguration: networkConfiguration)]
-        if let computerID, let computer = store.computer(computerID) {
-            endpoints = computer.endpoints
-            keepsAlive = computer.keepsAlive
-            disablesUDP = computer.disablesUDP
-            reversesScrolling = computer.reversesScrolling
-        }
-        if let resolvedEndpoint {
-            openSession(endpoint: resolvedEndpoint, credentials: credentials, keepsAlive: keepsAlive, disablesUDP: disablesUDP)
-            return
-        }
-        if endpoints.count <= 1 {
-            openSession(endpoint: endpoints[0], credentials: credentials, keepsAlive: keepsAlive, disablesUDP: disablesUDP)
+        let endpoints = configuredEndpoints()
+        if let endpoint = resolvedEndpoint ?? (endpoints.count == 1 ? endpoints[0] : nil) {
+            openSession(endpoint: endpoint, credentials: credentials)
             return
         }
         hasPicture = false
@@ -564,27 +531,15 @@ final class SessionController: Identifiable {
         if case .reconnecting = phase {} else {
             phase = .connecting
         }
-        let remoteProtocol = route.remoteProtocol
-        let trusted = allowsUnverifiedLogin ? "" : trustedFingerprint
-        probeTask?.cancel()
-        probeTask = Task { [weak self] in
-            let result = await ServerProber.resolveRoute(
-                endpoints: endpoints, remoteProtocol: remoteProtocol, trustedFingerprint: trusted)
-            guard let self, !Task.isCancelled else { return }
-            probeTask = nil
-            switch result {
-            case .success(let resolved):
-                server = resolved.authentication
-                openSession(endpoint: resolved.endpoint, credentials: credentials, keepsAlive: keepsAlive, disablesUDP: disablesUDP)
-            case .failure(let failure):
-                handle(phase: .failed(failure))
-            }
+        resolveEndpoint(endpoints) { [weak self] endpoint, _ in
+            self?.openSession(endpoint: endpoint, credentials: credentials)
         }
     }
 
-    private func openSession(
-        endpoint: ComputerEndpoint, credentials: SessionCredentials, keepsAlive: Bool, disablesUDP: Bool
-    ) {
+    private func openSession(endpoint: ComputerEndpoint, credentials: SessionCredentials) {
+        let computer = computerID.flatMap { store.computer($0) }
+        keepsAlive = computer?.keepsAlive ?? false
+        reversesScrolling = computer?.reversesScrolling ?? false
         activeAddress = endpoint.address
         networkConfiguration = endpoint.networkConfiguration
         hdrEnabled = hdrPreference && DecoderCapabilities.current.supportsHDR && networkSupportsHDR
@@ -610,7 +565,7 @@ final class SessionController: Identifiable {
             awaitsVirtualDisplay: wantsVirtualDisplay,
             networkConfiguration: networkConfiguration,
             keepsAlive: keepsAlive,
-            disablesUDP: disablesUDP,
+            disablesUDP: computer?.disablesUDP ?? false,
             cacheName: computerID?.uuidString ?? ""
         )
         let sink = SessionEventSink(controller: self, pipeline: pipeline)
@@ -619,7 +574,6 @@ final class SessionController: Identifiable {
         if sceneInBackground {
             sink.setSceneInBackground(true)
         }
-        self.keepsAlive = keepsAlive
         transfers = []
         self.session = session
         self.sink = sink
@@ -645,7 +599,7 @@ final class SessionController: Identifiable {
         virtualDisplayRequests.open()
         requestVirtualDisplay()
         if usesHighPerformance {
-            session.startHighPerformanceWithConnection()
+            session.startHighPerformance()
         }
         session.connect()
     }
@@ -1487,7 +1441,7 @@ final class SessionController: Identifiable {
     }
 
     var networkSupportsHDR: Bool {
-        networkConfiguration.chroma.pixelFormats(available: DecoderCapabilities.current.pixelFormats) & (1 << 5) != 0
+        networkConfiguration.chroma.pixelFormats(available: DecoderCapabilities.current.pixelFormats) & DecoderCapabilities.hdrPixelFormats != 0
     }
 
     var canUseHDR: Bool {

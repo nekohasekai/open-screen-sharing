@@ -99,18 +99,7 @@ public static unsafe class JumpListManager
             Name = "JumpListUpdater",
         };
         thread.SetApartmentState(ApartmentState.STA);
-        try
-        {
-            thread.Start();
-        }
-        catch
-        {
-            lock (StateGate)
-            {
-                _workerRunning = false;
-            }
-            throw;
-        }
+        thread.Start();
     }
 
     private static void RunWorker()

@@ -18,16 +18,11 @@ data class VirtualDisplayMode(val width: Int, val height: Int, val density: Int)
     }
 
     companion object {
-        const val MINIMUM_LONG_SIDE = 800f
-        const val MINIMUM_SHORT_SIDE = 525f
-
-        val minimumWindowPoints = Size(MINIMUM_LONG_SIDE * 0.75f, MINIMUM_SHORT_SIDE * 0.75f)
+        private const val MINIMUM_LONG_SIDE = 800f
+        private const val MINIMUM_SHORT_SIDE = 525f
 
         val resolutionScaleRange = 1.0..2.0
         const val RESOLUTION_SCALE_STEP = 0.25
-        val resolutionScales: List<Double> = generateSequence(resolutionScaleRange.start) { it + RESOLUTION_SCALE_STEP }
-            .takeWhile { it <= resolutionScaleRange.endInclusive }
-            .toList()
         const val DEFAULT_RESOLUTION_SCALE = 1.0
 
         fun matching(area: Size, screenScale: Float, resolutionScale: Float = 1f): VirtualDisplayMode? {

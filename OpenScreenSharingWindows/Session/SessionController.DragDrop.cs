@@ -23,7 +23,7 @@ public sealed partial class SessionController
     private bool _holdsPointer;
     private bool _remoteDragActive;
 
-    public DropTarget? CurrentDropTarget
+    public DropTarget? DropTarget
     {
         get => _dropTarget;
         private set
@@ -33,7 +33,7 @@ public sealed partial class SessionController
                 return;
             }
             _dropTarget = value;
-            Notify(nameof(CurrentDropTarget));
+            Notify(nameof(DropTarget));
         }
     }
 
@@ -48,14 +48,14 @@ public sealed partial class SessionController
             try
             {
                 _dragId = session.StartDrop(names);
-                CurrentDropTarget = DropTarget.Pointer;
+                DropTarget = Session.DropTarget.Pointer;
                 return;
             }
             catch (Exception)
             {
             }
         }
-        CurrentDropTarget = DropTarget.Desktop;
+        DropTarget = Session.DropTarget.Desktop;
     }
 
     public void DropMoved(Point point)
@@ -73,7 +73,7 @@ public sealed partial class SessionController
 
     public void DropExited()
     {
-        CurrentDropTarget = null;
+        DropTarget = null;
         if (_dragId is not { } id)
         {
             return;
@@ -85,7 +85,7 @@ public sealed partial class SessionController
 
     public Action<string?, string, Exception?> BeginDrop(IReadOnlyList<string> files, int stagingCount)
     {
-        CurrentDropTarget = null;
+        DropTarget = null;
         var dragId = _dragId;
         if (dragId is { } id)
         {
@@ -113,7 +113,7 @@ public sealed partial class SessionController
             }
             else
             {
-                CurrentAlert = AlertState.Failure(L.Tr("File Transfer Failed"), name, error);
+                Alert = AlertState.Failure(L.Tr("File Transfer Failed"), name, error);
             }
             return;
         }
@@ -123,7 +123,7 @@ public sealed partial class SessionController
         {
             if (!delivery.Discards)
             {
-                CurrentAlert = AlertState.Failure(L.Tr("File Transfer Failed"), name, error);
+                Alert = AlertState.Failure(L.Tr("File Transfer Failed"), name, error);
             }
         }
         else if (delivery.Discards)
@@ -242,7 +242,7 @@ public sealed partial class SessionController
         catch (Exception ex)
         {
             _holdsPointer = false;
-            CurrentAlert = AlertState.Failure(L.Tr("Drag Failed"), ex);
+            Alert = AlertState.Failure(L.Tr("Drag Failed"), ex);
         }
         Release(PointerButtons.Primary);
     }

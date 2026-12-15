@@ -5,6 +5,7 @@ import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
+import android.graphics.Color
 import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
@@ -58,8 +59,7 @@ class SessionActivity : ComponentActivity() {
         }
     }
 
-    private var controller: SessionController? = null
-    private var screenView: RemoteScreenView? = null
+    private lateinit var controller: SessionController
     private var handledKeyCode: Int? = null
     private var mouseBackReleasedAt: Long? = null
     private var suppressedHoverLocation: Offset? = null
@@ -69,7 +69,7 @@ class SessionActivity : ComponentActivity() {
     private val notificationsPermission = SessionActivityRegistry.notificationsPermission.requester(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge(SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
+        enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             window.isNavigationBarContrastEnforced = false
@@ -77,16 +77,11 @@ class SessionActivity : ComponentActivity() {
         }
         val holder = ViewModelProvider(this)[Holder::class.java]
         val controller =
-            holder.controller ?: run {
-                val route = IntentCompat.getParcelableExtra(intent, EXTRA_ROUTE, SessionRoute::class.java)
-                if (route == null) {
-                    finishAndRemoveTask()
-                    return
-                }
-                SessionController(WindowCredentials.receive(route)).also {
-                    holder.controller = it
-                    controllers.add(it)
-                }
+            holder.controller ?: WindowCredentials.receive(IntentCompat.getParcelableExtra(intent, EXTRA_ROUTE, SessionRoute::class.java)!!).let { route ->
+                SessionController(route, intent(this, route))
+            }.also {
+                holder.controller = it
+                controllers.add(it)
             }
         this.controller = controller
         LauncherShortcuts.start()
@@ -128,7 +123,6 @@ class SessionActivity : ComponentActivity() {
         setContent {
             AppTheme(darkTheme = controller.picture == ScreenPicture.None || isSystemInDarkTheme()) {
                 SessionScreen(controller) { view ->
-                    screenView = view
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                         view.setOnCapturedPointerListener { _, event ->
                             noteMouseBack(event)
@@ -181,21 +175,18 @@ class SessionActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
-        val controller = controller ?: return
         controller.setScreenVisible(true)
         controller.sceneDidBecomeActive()
     }
 
     override fun onStop() {
         super.onStop()
-        val controller = controller ?: return
         controller.setScreenVisible(false)
         controller.sceneDidEnterBackground()
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        val controller = controller ?: return
         controller.hasWindowFocus = hasFocus
         if (hasFocus) controller.sceneDidBecomeActive()
     }
@@ -203,7 +194,7 @@ class SessionActivity : ComponentActivity() {
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_DOWN && !event.isFromSource(InputDevice.SOURCE_MOUSE)) {
             suppressedHoverLocation = Offset(event.x, event.y)
-            controller?.updateSystemPointerHover(null)
+            controller.updateSystemPointerHover(null)
         }
         return super.dispatchTouchEvent(event)
     }
@@ -218,13 +209,13 @@ class SessionActivity : ComponentActivity() {
                 val suppressed = suppressedHoverLocation
                 if (!fromPointer) {
                     suppressedHoverLocation = null
-                    controller?.updateSystemPointerHover(null)
+                    controller.updateSystemPointerHover(null)
                 } else if (suppressed == null || (location - suppressed).getDistance() >= resources.displayMetrics.density) {
                     suppressedHoverLocation = null
-                    controller?.updateSystemPointerHover(location)
+                    controller.updateSystemPointerHover(location)
                 }
             }
-            MotionEvent.ACTION_HOVER_EXIT -> controller?.updateSystemPointerHover(null)
+            MotionEvent.ACTION_HOVER_EXIT -> controller.updateSystemPointerHover(null)
         }
         return super.dispatchGenericMotionEvent(event)
     }
@@ -251,7 +242,6 @@ class SessionActivity : ComponentActivity() {
     }
 
     private fun updateFullScreen() {
-        val controller = controller ?: return
         controller.isFullScreen = !isInMultiWindowMode || windowFillsDisplay()
     }
 
@@ -269,7 +259,6 @@ class SessionActivity : ComponentActivity() {
             return true
         }
         if (super.dispatchKeyEvent(event)) return true
-        val controller = controller ?: return false
         val action = KeyShortcuts.action(event) ?: return false
         if (!AppCommands.isAvailable(action, controller)) return false
         AppCommands.perform(action, controller)
@@ -283,7 +272,6 @@ class SessionActivity : ComponentActivity() {
         deviceId: Int,
     ) {
         super.onProvideKeyboardShortcuts(data, menu, deviceId)
-        val controller = controller ?: return
         data?.addAll(KeyShortcuts.keyboardShortcutGroups({ AppCommands.isAvailable(it, controller) }, controller.mappingTarget))
     }
 

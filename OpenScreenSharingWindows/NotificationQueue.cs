@@ -1,11 +1,10 @@
 using System.ComponentModel;
 using Io.Nekohasekai.ScreenSharing.App;
 using Io.Nekohasekai.ScreenSharing.Update;
-using Microsoft.UI.Xaml;
 
 namespace Io.Nekohasekai.ScreenSharing;
 
-internal sealed class NotificationQueue(DialogQueue dialogs, FrameworkElement host)
+internal sealed class NotificationQueue(DialogQueue dialogs)
 {
     private bool _isClosed;
     private bool _showingAlert;
@@ -43,7 +42,7 @@ internal sealed class NotificationQueue(DialogQueue dialogs, FrameworkElement ho
 
     private void Drain()
     {
-        if (_isClosed || _showingAlert || host.XamlRoot is null)
+        if (_isClosed || _showingAlert)
         {
             return;
         }
@@ -51,11 +50,10 @@ internal sealed class NotificationQueue(DialogQueue dialogs, FrameworkElement ho
         if (StorageNotice.Shared.Alert is { } storageAlert)
         {
             _showingAlert = true;
-            _ = dialogs.ShowAlertAsync(storageAlert, host.XamlRoot, () =>
+            _ = dialogs.ShowAlertAsync(storageAlert, () =>
             {
                 _showingAlert = false;
                 StorageNotice.Shared.Dismiss();
-                Drain();
             });
             return;
         }
@@ -64,7 +62,7 @@ internal sealed class NotificationQueue(DialogQueue dialogs, FrameworkElement ho
         {
             _showingAlert = true;
             UpdateManager.Shared.Alert = null;
-            _ = dialogs.ShowAlertAsync(updateAlert, host.XamlRoot, () =>
+            _ = dialogs.ShowAlertAsync(updateAlert, () =>
             {
                 _showingAlert = false;
                 Drain();
@@ -83,7 +81,7 @@ internal sealed class NotificationQueue(DialogQueue dialogs, FrameworkElement ho
     {
         try
         {
-            await dialogs.ShowAsync(new UpdateDialog(update), host.XamlRoot);
+            await dialogs.ShowAsync(new UpdateDialog(update));
         }
         finally
         {

@@ -9,6 +9,7 @@ using GoClipboardFlavor = Io.Nekohasekai.Libsharing.ClipboardFlavor;
 using GoClipboardItem = Io.Nekohasekai.Libsharing.ClipboardItem;
 using GoCursorImage = Io.Nekohasekai.Libsharing.CursorImage;
 using GoDisplayList = Io.Nekohasekai.Libsharing.DisplayList;
+using GoException = Io.Nekohasekai.Libsharing.GoException;
 using GoFramebufferUpdate = Io.Nekohasekai.Libsharing.FramebufferUpdate;
 using GoHighPerformanceOptions = Io.Nekohasekai.Libsharing.HighPerformanceOptions;
 using GoLibsharing = Io.Nekohasekai.Libsharing.Libsharing;
@@ -34,8 +35,7 @@ public sealed class LibsharingSession
     private bool _receivesAudio;
     private bool _displaySupportsHdr;
     private bool _highPerformanceRunning;
-    private bool _restartingHighPerformance;
-    private bool _supportsHighPerformance;
+    private bool? _supportsHighPerformance;
 
     internal LibsharingSession(SessionConfiguration configuration, SessionEventSink sink)
     {
@@ -69,34 +69,14 @@ public sealed class LibsharingSession
         options.UpdateRate = configuration.UpdateRate;
         options.AwaitVirtualDisplay = configuration.AwaitsVirtualDisplay;
         options.KeepAlive = configuration.KeepsAlive;
-        options.DisableUDP = configuration.DisablesUDP;
+        options.DisableUDP = configuration.DisablesUdp;
         options.CacheName = configuration.CacheName;
         options.CacheDirectory = AppDirectory.Caches;
 
-        try
-        {
-            _session = GoLibsharing.NewSession(options, _handler);
-        }
-        catch (Exception ex)
-        {
-            sink.PhaseChanged(SessionPhase.Failed(new SessionFailure(SessionFailureKind.Other, ex.Message)));
-        }
+        _session = GoLibsharing.NewSession(options, _handler);
     }
 
-    public int DisplayWidthMultiple
-    {
-        get
-        {
-            try
-            {
-                return _session is { } session ? Math.Max(1, session.DisplayWidthMultiple()) : 1;
-            }
-            catch
-            {
-                return 1;
-            }
-        }
-    }
+    public int DisplayWidthMultiple => _session?.DisplayWidthMultiple() ?? 1;
 
     private void Call(Action<GoSession> action)
     {
@@ -108,7 +88,7 @@ public sealed class LibsharingSession
         {
             action(session);
         }
-        catch
+        catch (Exception ex) when (ex is GoException or TimeoutException or OperationCanceledException or ObjectDisposedException)
         {
         }
     }
@@ -133,21 +113,7 @@ public sealed class LibsharingSession
             return true;
         });
 
-    public void Connect()
-    {
-        if (_session is not { } session)
-        {
-            return;
-        }
-        try
-        {
-            session.Connect();
-        }
-        catch (Exception ex)
-        {
-            _sink.PhaseChanged(SessionPhase.Failed(new SessionFailure(SessionFailureKind.Unreachable, ex.Message)));
-        }
-    }
+    public void Connect() => _session?.Connect();
 
     public void Stop()
     {
@@ -270,21 +236,14 @@ public sealed class LibsharingSession
         {
             return null;
         }
-        try
-        {
-            var stats = session.Statistics();
-            var encoding = stats.Encoding;
-            return new SessionStatistics(
-                RoundTripMilliseconds: stats.RoundTripKnown ? stats.RoundTripMilliseconds : null,
-                ReceivedBytes: stats.ReceivedBytes,
-                Encoding: string.IsNullOrEmpty(encoding) ? null : encoding,
-                Packets: stats.UDP ? new PacketStatistics(stats.Packets, stats.PacketsExpected) : null,
-                Video: stats.HighPerformance ? new VideoStreamStatistics(stats.VideoLosses) : null);
-        }
-        catch
-        {
-            return null;
-        }
+        var stats = session.Statistics();
+        var encoding = stats.Encoding;
+        return new SessionStatistics(
+            RoundTripMilliseconds: stats.RoundTripKnown ? stats.RoundTripMilliseconds : null,
+            ReceivedBytes: stats.ReceivedBytes,
+            Encoding: string.IsNullOrEmpty(encoding) ? null : encoding,
+            Packets: stats.UDP ? new PacketStatistics(stats.Packets, stats.PacketsExpected) : null,
+            Video: stats.HighPerformance ? new VideoStreamStatistics(stats.VideoLosses) : null);
     }
 
     public void SetClipboardSharing(bool enabled)
@@ -325,40 +284,36 @@ public sealed class LibsharingSession
 
     public void StartHighPerformance()
     {
-        bool supported;
-        lock (_gate)
-        {
-            supported = _supportsHighPerformance;
-        }
-        if (supported)
-        {
-            StartHighPerformanceWithConnection();
-        }
-        else
-        {
-            _sink.VideoStopped(new MediaFailure(MediaFailureKind.Unsupported));
-        }
-    }
-
-    public void StartHighPerformanceWithConnection()
-    {
         if (_session is not { } session)
         {
             return;
         }
+        var capabilities = DecoderCapabilities.Current;
+        if (!capabilities.SupportsHevc && !capabilities.SupportsH264)
+        {
+            _sink.VideoStopped(new MediaFailure(MediaFailureKind.Undecodable, L.Tr("This PC has no decoder for HEVC or H.264.")));
+            return;
+        }
+        bool supported;
         lock (_gate)
         {
-            if (_highPerformanceRunning)
+            supported = _supportsHighPerformance != false;
+            if (supported && _highPerformanceRunning)
             {
                 return;
             }
-            _highPerformanceRunning = true;
+            _highPerformanceRunning = supported;
+        }
+        if (!supported)
+        {
+            _sink.VideoStopped(new MediaFailure(MediaFailureKind.Unsupported));
+            return;
         }
 
-        GoHighPerformanceOptions options;
         try
         {
-            options = BuildHighPerformanceOptions();
+            using var options = HighPerformanceOptions(capabilities);
+            session.StartHighPerformance(options);
         }
         catch (Exception ex)
         {
@@ -366,87 +321,25 @@ public sealed class LibsharingSession
             {
                 _highPerformanceRunning = false;
             }
-            _sink.VideoStopped(new MediaFailure(MediaFailureKind.Undecodable, ex.Message));
-            return;
-        }
-
-        using (options)
-        {
-            try
-            {
-                session.StartHighPerformance(options);
-            }
-            catch (Exception ex)
-            {
-                lock (_gate)
-                {
-                    _highPerformanceRunning = false;
-                }
-                _sink.VideoStopped(new MediaFailure(MediaFailureKind.Other, ex.Message));
-            }
+            _sink.VideoStopped(new MediaFailure(MediaFailureKind.Other, ex.Message));
         }
     }
 
     public void SetReceivesAudio(bool receivesAudio)
     {
-        bool running;
         lock (_gate)
         {
-            if (receivesAudio == _receivesAudio)
-            {
-                return;
-            }
             _receivesAudio = receivesAudio;
-            running = _highPerformanceRunning;
-        }
-        if (!running || _session is not { } session)
-        {
-            return;
-        }
-
-        GoHighPerformanceOptions options;
-        try
-        {
-            options = BuildHighPerformanceOptions();
-        }
-        catch
-        {
-            return;
-        }
-
-        lock (_gate)
-        {
-            _restartingHighPerformance = true;
-        }
-        using (options)
-        {
-            try
-            {
-                session.RestartHighPerformance(options);
-            }
-            catch
-            {
-                lock (_gate)
-                {
-                    _restartingHighPerformance = false;
-                }
-            }
         }
     }
 
-    private GoHighPerformanceOptions BuildHighPerformanceOptions()
+    private GoHighPerformanceOptions HighPerformanceOptions(DecoderCapabilities capabilities)
     {
-        var capabilities = DecoderCapabilities.Current;
-        if (!capabilities.SupportsHEVC && !capabilities.SupportsH264)
-        {
-            throw new InvalidOperationException(L.Tr("This PC has no decoder for HEVC or H.264."));
-        }
-
         var network = _configuration.NetworkConfiguration;
         var options = GoLibsharing.NewHighPerformanceOptions()!;
         options.SupportedCodecs = network.Chroma == ChromaSampling.Yuv444 && capabilities.SupportsFullChroma
             ? GoLibsharing.DecoderCodecHEVC
-            : (capabilities.SupportsHEVC ? GoLibsharing.DecoderCodecHEVC : 0) |
+            : (capabilities.SupportsHevc ? GoLibsharing.DecoderCodecHEVC : 0) |
               (capabilities.SupportsH264 ? GoLibsharing.DecoderCodecH264 : 0);
         lock (_gate)
         {
@@ -496,14 +389,7 @@ public sealed class LibsharingSession
     {
         lock (_gate)
         {
-            if (_restartingHighPerformance)
-            {
-                _restartingHighPerformance = false;
-            }
-            else
-            {
-                _highPerformanceRunning = false;
-            }
+            _highPerformanceRunning = false;
         }
     }
 
@@ -592,13 +478,13 @@ public sealed class LibsharingSession
             switch (state)
             {
                 case GoLibsharing.StateConnecting:
-                    Sink()?.PhaseChanged(SessionPhase.Connecting);
+                    Sink()?.PhaseChanged(new SessionPhase.Connecting());
                     break;
                 case GoLibsharing.StateAuthenticating:
-                    Sink()?.PhaseChanged(SessionPhase.Authenticating);
+                    Sink()?.PhaseChanged(new SessionPhase.Authenticating());
                     break;
                 case GoLibsharing.StateWaitingForApproval:
-                    Sink()?.PhaseChanged(SessionPhase.WaitingForPermission);
+                    Sink()?.PhaseChanged(new SessionPhase.WaitingForPermission());
                     break;
                 case GoLibsharing.StateConnected:
                 {
@@ -611,7 +497,7 @@ public sealed class LibsharingSession
                     {
                         owner.Connected(supportsHighPerformance);
                     }
-                    Sink()?.PhaseChanged(SessionPhase.Connected);
+                    Sink()?.PhaseChanged(new SessionPhase.Connected());
                     break;
                 }
                 case GoLibsharing.StateDisconnected:
@@ -634,7 +520,7 @@ public sealed class LibsharingSession
                     }
                     framebuffer?.Release();
                     var failure = LibsharingValues.Failure(errorCode, text, fingerprint, started);
-                    Sink()?.PhaseChanged(failure is null ? SessionPhase.Disconnected : SessionPhase.Failed(failure));
+                    Sink()?.PhaseChanged(failure is null ? new SessionPhase.Disconnected() : new SessionPhase.Failed(failure));
                     break;
                 }
             }
@@ -787,8 +673,8 @@ public sealed class LibsharingSession
 
             var sorted = result.OrderBy(display => !display.IsMain).ToList();
             var selection = currentId == GoLibsharing.AllDisplays
-                ? DisplaySelection.All
-                : new DisplaySelection.SingleDisplay(currentId);
+                ? new DisplaySelection.All()
+                : new DisplaySelection.Display(currentId);
             Sink()?.DisplaysChanged(sorted, selection);
         }
 
@@ -813,10 +699,9 @@ public sealed class LibsharingSession
                 {
                     var width = cursor.Width;
                     var height = cursor.Height;
-                    var pixels = cursor.Pixels;
-                    if (width > 0 && height > 0 && pixels.Length >= width * height * 4)
+                    if (width > 0 && height > 0)
                     {
-                        snapshot = new CachedCursorImage(width, height, cursor.HotspotX, cursor.HotspotY, pixels, cursor.Invert);
+                        snapshot = new CachedCursorImage(width, height, cursor.HotspotX, cursor.HotspotY, cursor.Pixels, cursor.Invert);
                     }
                 }
             }
@@ -847,15 +732,13 @@ public sealed class LibsharingSession
                 cursor.HotspotX,
                 cursor.HotspotY,
                 cursor.Pixels);
-            PixelBitmap? inversion = null;
-            if (cursor.Invert is { } mask && mask.Length == cursor.Width * cursor.Height)
-            {
-                inversion = new PixelBitmap(cursor.Width, cursor.Height, mask, bytesPerPixel: 1);
-            }
+            var inversion = cursor.Invert is { Length: > 0 } mask
+                ? new PixelBitmap(cursor.Width, cursor.Height, mask, bytesPerPixel: 1)
+                : null;
 
-            var kind = fingerprint is { } fp ? StandardCursor.FromFingerprint(fp) : null;
+            var kind = StandardCursor.FromFingerprint(fingerprint);
             var scale = 1.0;
-            if (fingerprint is { } sharpFingerprint && _cursorAssets?.GetImage(sharpFingerprint) is { } sharpImage)
+            if (_cursorAssets?.GetImage(fingerprint) is { } sharpImage)
             {
                 image = sharpImage;
                 scale = MacCursorAssets.Scale;
@@ -902,12 +785,12 @@ public sealed class LibsharingSession
             Sink()?.ClipboardReceived(new ClipboardContent(items));
         }
 
-        public void OnKeyboardSource(string sourceID, bool secureInput) =>
-            Sink()?.KeyboardSourceChanged(string.IsNullOrEmpty(sourceID) ? null : sourceID, secureInput);
+        public void OnKeyboardSource(string sourceId, bool secureInput) =>
+            Sink()?.KeyboardSourceChanged(string.IsNullOrEmpty(sourceId) ? null : sourceId, secureInput);
 
         public void OnPrompt(GoPrompt prompt)
         {
-            Sink()?.PhaseChanged(SessionPhase.ChoosingSession(new SessionChoicePrompt(
+            Sink()?.PhaseChanged(new SessionPhase.ChoosingSession(new SessionChoicePrompt(
                 prompt.PromptID,
                 prompt.ConsoleUser,
                 prompt.AllowsShareConsole,
@@ -942,20 +825,20 @@ public sealed class LibsharingSession
                     break;
                 }
                 case GoLibsharing.StatusPointerHidden:
-                    sink.EventReceived(SessionEvent.PointerVisible(false));
+                    sink.EventReceived(new SessionEvent.PointerVisible(false));
                     break;
                 case GoLibsharing.StatusPointerShown:
-                    sink.EventReceived(SessionEvent.PointerVisible(true));
+                    sink.EventReceived(new SessionEvent.PointerVisible(true));
                     break;
             }
         }
 
-        public void OnBell() => Sink()?.EventReceived(SessionEvent.Bell);
+        public void OnBell() => Sink()?.EventReceived(new SessionEvent.Bell());
 
         public void OnClipboardProblem(int kind, string message) =>
             Sink()?.EventReceived(kind == GoLibsharing.ClipboardProblemNotRestored
-                ? SessionEvent.ClipboardNotRestored(message)
-                : SessionEvent.ClipboardUnreadable(message));
+                ? new SessionEvent.ClipboardNotRestored(message)
+                : new SessionEvent.ClipboardUnreadable(message));
 
         public void OnVideoFormat(GoVideoFormat format)
         {
@@ -967,7 +850,7 @@ public sealed class LibsharingSession
             Sink()?.VideoFormatChanged(new VideoFormat(
                 h264 ? VideoCodec.H264 : VideoCodec.Hevc,
                 format.ParameterSets,
-                Math.Max(1, format.Bands),
+                format.Bands,
                 format.Height,
                 isHdr));
             UpdateInfo(info => info with { VideoCodec = summary });
@@ -980,13 +863,13 @@ public sealed class LibsharingSession
                 return;
             }
             var now = MonotonicClock.Now;
-            sink.ReceivedVideo(new VideoAccessUnit(
+            sink.VideoReceived(new VideoAccessUnit(
                 Data: unit.Data,
                 IsSync: unit.Sync,
-                PresentationTime: (double)unit.Timestamp / Math.Max(1, unit.ClockRate),
+                PresentationTime: (double)unit.Timestamp / unit.ClockRate,
                 Band: unit.Band,
                 Bands: unit.Bands,
-                FrameID: unit.FrameID,
+                FrameId: unit.FrameID,
                 FrameEnd: unit.FrameEnd,
                 ChangedBands: unit.ChangedBands,
                 Discontinuity: unit.Discontinuity,
@@ -998,7 +881,7 @@ public sealed class LibsharingSession
             Sink()?.AudioFormatChanged(ToAudioFormat(format));
 
         public void OnAudioPacket(GoAudioPacket packet) =>
-            Sink()?.ReceivedAudio(new AudioAccessUnit(packet.Data, packet.Timestamp, packet.Lost));
+            Sink()?.AudioReceived(new AudioAccessUnit(packet.Data, packet.Timestamp, packet.Lost));
 
         public void OnMicrophoneOpened(GoAudioFormat format) =>
             Sink()?.MicrophoneChanged(ToAudioFormat(format));
@@ -1033,23 +916,23 @@ public sealed class LibsharingSession
                 string.IsNullOrEmpty(enclosure) ? Known(deviceColor) : enclosure));
         }
 
-        public void OnFileTransferProgress(long transferID, long transferred, long total)
+        public void OnFileTransferProgress(long transferId, long transferred, long total)
         {
         }
 
-        public void OnFileTransferFinished(long transferID, string name, int errorCode, string message)
+        public void OnFileTransferFinished(long transferId, string name, int errorCode, string message)
         {
             Sink()?.FileTransferFinished(
-                transferID,
+                transferId,
                 string.IsNullOrEmpty(name) ? null : name,
                 LibsharingValues.FileTransferError(errorCode, message));
         }
 
-        public void OnDropDestination(long dragID, string path)
+        public void OnDropDestination(long dragId, string path)
         {
             if (!string.IsNullOrEmpty(path))
             {
-                Sink()?.DropDestination(dragID, path);
+                Sink()?.DropDestinationReceived(dragId, path);
             }
         }
 
@@ -1069,7 +952,7 @@ public sealed class LibsharingSession
 
         private static AudioFormat ToAudioFormat(GoAudioFormat format) =>
             new(
-                FormatID: format.FormatID,
+                FormatId: format.FormatID,
                 SampleRate: format.SampleRate,
                 Channels: Math.Max(1, format.Channels),
                 FramesPerPacket: Math.Max(1, format.FramesPerPacket),

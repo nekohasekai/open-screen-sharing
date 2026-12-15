@@ -71,6 +71,17 @@ func sequenceNewer(a, b uint16) bool {
 	return a != b && a-b < 0x8000
 }
 
+func oldestSequence[T any](held map[uint16]T) uint16 {
+	var oldest uint16
+	first := true
+	for sequence := range held {
+		if first || sequenceNewer(oldest, sequence) {
+			oldest, first = sequence, false
+		}
+	}
+	return oldest
+}
+
 func timestampNewer(a, b uint32) bool {
 	return a != b && a-b < 0x80000000
 }

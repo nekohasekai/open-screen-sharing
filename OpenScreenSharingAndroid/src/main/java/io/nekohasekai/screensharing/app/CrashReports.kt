@@ -15,6 +15,7 @@ import io.nekohasekai.libsharing.listCrashReports
 import io.nekohasekai.libsharing.startCrashReports
 import io.nekohasekai.screensharing.App
 import io.nekohasekai.screensharing.BuildConfig
+import io.nekohasekai.screensharing.model.AppDirectory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -93,7 +94,7 @@ object CrashReports {
     suspend fun deleteAll() {
         withContext(Dispatchers.IO) {
             deleteAllCrashReports()
-            File(App.instance.cacheDir, "crash_reports").deleteRecursively()
+            File(AppDirectory.caches, "crash_reports").deleteRecursively()
         }
         reports?.forEach { it.close() }
         reports = emptyList()
@@ -104,7 +105,7 @@ object CrashReports {
         val crashedAt = report.crashedAt
         val files = report.files()
         val fileName = "OpenScreenSharing-$name.zip"
-        private val archive get() = File(App.instance.cacheDir, "crash_reports/$fileName")
+        private val archive get() = File(AppDirectory.caches, "crash_reports/$fileName")
 
         var isRead by mutableStateOf(report.isRead)
             private set

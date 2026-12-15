@@ -61,7 +61,6 @@ const (
 	updateTypePalette     = 0x2
 	updateTypeSynchronize = 0x3
 
-	bitmapDataSize               = 18
 	bitmapCompression            = 0x0001
 	noBitmapCompressionHeader    = 0x0400
 	compressedDataHeaderSize     = 8
@@ -119,7 +118,6 @@ type graphics struct {
 	logger   *slog.Logger
 	width    atomic.Int32
 	height   atomic.Int32
-	frames   atomic.Uint64
 	encoding atomic.Uint32
 
 	framebufferAccess sync.RWMutex
@@ -154,10 +152,6 @@ func validDesktopSize(width, height int) bool {
 	return width > 0 && height > 0 && width <= maxGraphicsDimension && height <= maxGraphicsDimension && width*height <= maxGraphicsPixels
 }
 
-func validFramebuffer(framebuffer *bgra.Image, width, height int) bool {
-	return framebuffer != nil && framebuffer.Width == width && framebuffer.Height == height && framebuffer.Validate() == nil
-}
-
 func setOpaque(img *bgra.Image) {
 	for y := range img.Height {
 		row := img.Pix[y*img.Stride:][:img.Width*4]
@@ -172,7 +166,7 @@ func (g *graphics) resize(width, height int) error {
 		return E.New("rdp: invalid desktop size ", width, "x", height)
 	}
 	g.framebufferAccess.RLock()
-	unchanged := validFramebuffer(g.framebuffer, width, height)
+	unchanged := g.framebuffer != nil && g.framebuffer.Width == width && g.framebuffer.Height == height
 	g.framebufferAccess.RUnlock()
 	if unchanged {
 		return nil
@@ -187,8 +181,9 @@ func (g *graphics) resize(width, height int) error {
 		return err
 	}
 	g.client.refreshInfo()
-	if !validFramebuffer(framebuffer, width, height) {
-		return E.New("rdp: the application supplied an invalid framebuffer for the ", width, "x", height, " desktop")
+	err = framebuffer.Validate(width, height)
+	if err != nil {
+		return err
 	}
 	g.framebufferAccess.Lock()
 	g.framebuffer = framebuffer
@@ -199,8 +194,9 @@ func (g *graphics) resize(width, height int) error {
 }
 
 func (g *graphics) attach(framebuffer *bgra.Image) error {
-	if !validFramebuffer(framebuffer, int(g.width.Load()), int(g.height.Load())) {
-		return E.New("rdp: framebuffer does not match the ", g.width.Load(), "x", g.height.Load(), " desktop")
+	err := framebuffer.Validate(int(g.width.Load()), int(g.height.Load()))
+	if err != nil {
+		return err
 	}
 	g.framebufferAccess.Lock()
 	g.framebuffer = framebuffer
@@ -235,7 +231,6 @@ func (g *graphics) endFrame() {
 	}
 	g.dirty, g.inFrame = image.Rectangle{}, false
 	if !dirty.Empty() {
-		g.frames.Add(1)
 		g.events.FramebufferUpdated(Update{Rectangle: dirty, Hold: time.Since(start)})
 	}
 }
@@ -423,9 +418,6 @@ func (g *graphics) processBitmapUpdate(r *reader) error {
 	count := int(r.u16())
 	if r.err != nil {
 		return r.err
-	}
-	if count > r.remaining()/bitmapDataSize {
-		return E.New("rdp: bitmap update lists ", count, " rectangles in ", r.remaining(), " bytes")
 	}
 	for range count {
 		left, top := int(r.u16()), int(r.u16())

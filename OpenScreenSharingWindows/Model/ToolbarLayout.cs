@@ -142,7 +142,7 @@ public sealed class ToolbarLayout : INotifyPropertyChanged
     public ToolbarPlan Plan(Func<SessionCommand, bool> isAvailable, int? slots)
     {
         var available = _bar.Where(isAvailable).ToArray();
-        var count = Math.Clamp(slots ?? available.Length, 0, available.Length);
+        var count = Math.Min(slots ?? available.Length, available.Length);
         return new ToolbarPlan(available[..count], available[count..]);
     }
 
@@ -189,7 +189,7 @@ public sealed record FloatingToolbarAnchor(
     public Point Center(Size size, Size bar)
     {
         var (cross, start, end) = EdgeGeometry(Edge, size, bar);
-        var along = start + (Math.Clamp(Location, 0.0, 1.0) * (end - start));
+        var along = start + (Location * (end - start));
         return Edge.IsVertical() ? new Point(cross, along) : new Point(along, cross);
     }
 

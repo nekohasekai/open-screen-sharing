@@ -33,7 +33,7 @@ internal static class LibsharingValues
         };
 
     public static long GoValue(this DisplaySelection selection) =>
-        selection is DisplaySelection.SingleDisplay single ? single.Id : GoLibsharing.AllDisplays;
+        selection is DisplaySelection.Display single ? single.Id : GoLibsharing.AllDisplays;
 
     public static int GoValue(this PointerButtons buttons) =>
         (buttons.HasFlag(PointerButtons.Primary) ? GoLibsharing.ButtonLeft : 0) |
@@ -81,15 +81,15 @@ internal static class LibsharingValues
         options.Username = credentials.Username;
         switch (credentials)
         {
-            case SessionCredentials.AccountCredentials account:
+            case SessionCredentials.Account account:
                 options.LoginType = GoLibsharing.LoginAccount;
                 options.Password = account.Password;
                 break;
-            case SessionCredentials.VncPasswordCredentials vnc:
+            case SessionCredentials.VncPassword vnc:
                 options.LoginType = GoLibsharing.LoginVNCPassword;
                 options.Password = vnc.Password;
                 break;
-            case SessionCredentials.AskForPermissionCredentials:
+            case SessionCredentials.AskForPermission:
                 options.LoginType = observes ? GoLibsharing.LoginRequestObserve : GoLibsharing.LoginRequestControl;
                 break;
             default:

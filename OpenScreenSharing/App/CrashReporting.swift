@@ -8,12 +8,7 @@ enum CrashReporting {
     private static var reporter: PLCrashReporter?
 
     static func install() {
-        #if os(iOS)
-        let parent = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        #else
-        let parent = AppDirectory.group
-        #endif
-        var root = parent.appendingPathComponent("crash_reports", isDirectory: true)
+        var root = AppDirectory.support.appendingPathComponent("crash_reports", isDirectory: true)
         let configuration = PLCrashReporterConfig(signalHandlerType: .BSD, symbolicationStrategy: [], basePath: root.path)
         reporter = PLCrashReporter(configuration: configuration)
         var crashTime: Int64 = 0

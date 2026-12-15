@@ -7,13 +7,11 @@
     <string name="model_control">Control</string>
     <string name="model_debug">Debug</string>
 
-    <string name="model_new_connection">New connection</string>
     <string name="model_sync_clipboard">Sync clipboard</string>
     <string name="model_receive_clipboard">Receive clipboard</string>
     <string name="model_send_clipboard">Send clipboard</string>
     <string name="model_zoom_mode">Zoom mode</string>
     <string name="model_zoom_to_fit_actual_size">Zoom to fit / actual size</string>
-    <string name="model_display_number">Display %1$d</string>
     <string name="model_all_displays">All displays</string>
     <string name="model_adaptive_quality">Adaptive quality</string>
     <string name="model_full_quality">Full quality</string>
@@ -51,7 +49,6 @@
     <string name="model_down_arrow">Down Arrow</string>
     <string name="model_left_arrow">Left Arrow</string>
     <string name="model_right_arrow">Right Arrow</string>
-    <string name="model_clear">Clear</string>
     <string name="model_keypad_key">Keypad %1$s</string>
     <string name="model_keypad_enter">Keypad Enter</string>
 
@@ -67,5 +64,4 @@
     <string name="model_meta_key">Meta key</string>
     <string name="model_windows_key">Windows key</string>
     <string name="model_load_failed">Load failed</string>
-    <string name="model_save_failed">Save failed</string>
 </resources>

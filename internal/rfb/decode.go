@@ -4,9 +4,10 @@ import (
 	"encoding/binary"
 	"image"
 
+	E "github.com/sagernet/sing/common/exceptions"
+
 	"github.com/nekohasekai/open-screen-sharing/internal/bgra"
 	"github.com/nekohasekai/open-screen-sharing/internal/rfb/mvs"
-	E "github.com/sagernet/sing/common/exceptions"
 )
 
 const (
@@ -119,7 +120,7 @@ func (d *decoders) decode(input *stream, framebuffer *bgra.Image, rectangle Rect
 
 func decodeRaw(input *stream, framebuffer *bgra.Image, x, y, width, height int) error {
 	if image.Rect(x, y, x+width, y+height).In(framebuffer.Bounds()) {
-		for line := 0; line < height; line++ {
+		for line := range height {
 			offset := (y+line)*framebuffer.Stride + x*4
 			row := framebuffer.Pix[offset : offset+width*4]
 			err := input.readFull(row)
@@ -143,7 +144,7 @@ func decodeRaw(input *stream, framebuffer *bgra.Image, x, y, width, height int) 
 func blitPixels(framebuffer *bgra.Image, x, y, width, height int, data []byte) {
 	clipped := image.Rect(x, y, x+width, y+height).Intersect(framebuffer.Bounds())
 	clippedX, clippedY, clippedWidth, clippedHeight := clipped.Min.X, clipped.Min.Y, clipped.Dx(), clipped.Dy()
-	for line := 0; line < clippedHeight; line++ {
+	for line := range clippedHeight {
 		sourceOffset := ((clippedY-y+line)*width + clippedX - x) * 4
 		source := data[sourceOffset : sourceOffset+clippedWidth*4]
 		targetOffset := (clippedY+line)*framebuffer.Stride + clippedX*4
@@ -167,9 +168,9 @@ func grayPixel(value uint32) uint32 {
 }
 
 func blitHalftone(framebuffer *bgra.Image, x, y, width, height int, data []byte, rowBytes int) {
-	for line := 0; line < height; line++ {
+	for line := range height {
 		row := data[line*rowBytes:]
-		for column := 0; column < width; column++ {
+		for column := range width {
 			var value uint32
 			if row[column/8]&(0x80>>(column%8)) != 0 {
 				value = 0xff
@@ -180,9 +181,9 @@ func blitHalftone(framebuffer *bgra.Image, x, y, width, height int, data []byte,
 }
 
 func blitGray(framebuffer *bgra.Image, x, y, width, height int, data []byte, rowBytes int) {
-	for line := 0; line < height; line++ {
+	for line := range height {
 		row := data[line*rowBytes:]
-		for column := 0; column < width; column++ {
+		for column := range width {
 			nibble := uint32(row[column/2] >> 4)
 			if column%2 == 1 {
 				nibble = uint32(row[column/2] & 0x0f)
@@ -201,8 +202,8 @@ func expandFive(value uint32) uint32 {
 }
 
 func blitThousands(framebuffer *bgra.Image, x, y, width, height int, data []byte) {
-	for line := 0; line < height; line++ {
-		for column := 0; column < width; column++ {
+	for line := range height {
+		for column := range width {
 			value := uint32(binary.BigEndian.Uint16(data[(line*width+column)*2:]))
 			red := expandFive(value >> 10 & 0x1f)
 			green := expandFive(value >> 5 & 0x1f)
@@ -265,7 +266,7 @@ func (d *decoders) decodeHextile(input *stream, framebuffer *bgra.Image, x, y, w
 				return err
 			}
 			coloured := subencoding&hextileSubrectsColoured != 0
-			for i := 0; i < int(count); i++ {
+			for range count {
 				color := foreground
 				if coloured {
 					color, err = input.u32()
@@ -321,7 +322,7 @@ func (d *decoders) decodeZRLE(framebuffer *bgra.Image, x, y, width, height int, 
 			subencoding := int(header[0])
 			rle := subencoding&0x80 != 0
 			paletteSize := subencoding & 0x7f
-			for i := 0; i < paletteSize; i++ {
+			for i := range paletteSize {
 				palette[i], err = compactPixel()
 				if err != nil {
 					return err
@@ -338,7 +339,7 @@ func (d *decoders) decodeZRLE(framebuffer *bgra.Image, x, y, width, height int, 
 			pixels := d.tile[:count*4]
 			switch {
 			case !rle && paletteSize == 0:
-				for i := 0; i < count; i++ {
+				for i := range count {
 					var pixel uint32
 					pixel, err = compactPixel()
 					if err != nil {
@@ -363,9 +364,9 @@ func (d *decoders) decodeZRLE(framebuffer *bgra.Image, x, y, width, height int, 
 					return err
 				}
 				mask := byte(1<<bitsPerIndex - 1)
-				for line := 0; line < tileHeight; line++ {
+				for line := range tileHeight {
 					row := packed[line*rowBytes:]
-					for column := 0; column < tileWidth; column++ {
+					for column := range tileWidth {
 						bit := column * bitsPerIndex
 						index := row[bit/8] >> (8 - bitsPerIndex - bit%8) & mask
 						binary.LittleEndian.PutUint32(pixels[(line*tileWidth+column)*4:], palette[index])
@@ -441,7 +442,7 @@ func zrleRunLength(take func(int) ([]byte, error)) (int, error) {
 func blitPixelsWithAlpha(framebuffer *bgra.Image, x, y, width, height int, data []byte) {
 	clipped := image.Rect(x, y, x+width, y+height).Intersect(framebuffer.Bounds())
 	clippedX, clippedY, clippedWidth, clippedHeight := clipped.Min.X, clipped.Min.Y, clipped.Dx(), clipped.Dy()
-	for line := 0; line < clippedHeight; line++ {
+	for line := range clippedHeight {
 		sourceOffset := ((clippedY-y+line)*width + clippedX - x) * 4
 		targetOffset := (clippedY+line)*framebuffer.Stride + clippedX*4
 		copy(framebuffer.Pix[targetOffset:targetOffset+clippedWidth*4], data[sourceOffset:sourceOffset+clippedWidth*4])

@@ -81,8 +81,7 @@ nonisolated enum StandardCursor: Equatable, Sendable {
         0x5047_ed4a_7be5_e306: .resize([.up, .down, .left, .right]),
     ]
 
-    static func fingerprint(width: Int, height: Int, hotspotX: Int, hotspotY: Int, pixels: Data) -> UInt64? {
-        guard pixels.count >= width * height * 4 else { return nil }
+    static func fingerprint(width: Int, height: Int, hotspotX: Int, hotspotY: Int, pixels: Data) -> UInt64 {
         var hash: UInt64 = 0xcbf2_9ce4_8422_2325
         func mix(_ byte: UInt8) {
             hash ^= UInt64(byte)

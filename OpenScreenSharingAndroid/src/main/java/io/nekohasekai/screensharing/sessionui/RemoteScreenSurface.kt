@@ -1,5 +1,6 @@
 package io.nekohasekai.screensharing.sessionui
 
+import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -17,31 +18,19 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.core.content.ContextCompat
-import io.nekohasekai.screensharing.session.CursorShape
 import io.nekohasekai.screensharing.session.ScaleMode
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-open class RemoteScreenSurface(context: Context, private val controller: RemoteScreenController) :
-    SurfaceView(context),
-    RemoteScreen,
+@SuppressLint("ViewConstructor")
+class RemoteScreenSurface(private val view: RemoteScreenView) :
+    SurfaceView(view.context),
     SurfaceHolder.Callback {
-    interface Delegate {
-        fun drawnCursor(shape: CursorShape?, visible: Boolean, scale: Float): DrawnCursor? = shape?.let { DrawnCursor(it, shownBySystem = false) }
-
-        fun cursorDidRender(rect: Rect?) {}
-
-        fun loupe(icon: Rect?): LoupeSpot? = null
-
-        fun geometryDidChange() {}
-    }
-
-    var delegate: Delegate = object : Delegate {}
-
+    private val controller = view.controller
     private val density = resources.displayMetrics.density
-    private val presenter = ScreenPresenter(this, controller, density)
+    private val presenter = ScreenPresenter(view)
     private var renderer: ScreenRenderer? = null
     private val displayManager = context.getSystemService(DisplayManager::class.java)
     private val displayListener = object : DisplayManager.DisplayListener {
@@ -94,11 +83,10 @@ open class RemoteScreenSurface(context: Context, private val controller: RemoteS
         super.onAttachedToWindow()
         val renderer = ScreenRenderer(
             controller.pipeline,
-            failure = { controller.drawingFailed(it) },
+            failure = controller::drawingFailed,
             hdrChanged = ::hdrChanged,
         )
         this.renderer = renderer
-        controller.screen = this
         controller.displaySupportsHDR = displaySupportsHDR()
         presenter.start(renderer)
         highestRefreshRate = 0f
@@ -110,10 +98,8 @@ open class RemoteScreenSurface(context: Context, private val controller: RemoteS
     override fun onDetachedFromWindow() {
         displayManager.unregisterDisplayListener(displayListener)
         context.unregisterReceiver(powerSaveReceiver)
-        if (controller.screen === this) controller.screen = null
         presenter.stop()
         super.onDetachedFromWindow()
-        renderer?.setSurface(null, 0, 0)
         renderer?.release()
         renderer = null
     }
@@ -144,11 +130,11 @@ open class RemoteScreenSurface(context: Context, private val controller: RemoteS
     private fun updateRefreshRate() {
         val display = display ?: return
         val current = display.refreshRate
-        presenter.setFrameInterval((1_000_000_000 / current).toLong())
+        presenter.frameInterval = (1_000_000_000 / current).toLong()
         val mode = display.mode
         val maximum = display.supportedModes
             .filter { it.physicalWidth == mode.physicalWidth && it.physicalHeight == mode.physicalHeight }
-            .maxOfOrNull { it.refreshRate } ?: current
+            .maxOf { it.refreshRate }
         if (maximum != requestedRefreshRate) {
             requestedRefreshRate = maximum
             applyFrameRate()
@@ -160,8 +146,8 @@ open class RemoteScreenSurface(context: Context, private val controller: RemoteS
     private fun applyFrameRate() {
         val rate = requestedRefreshRate
         val surface = holder.surface
-        if (rate <= 0f || surface == null || !surface.isValid || Build.VERSION.SDK_INT < 30) return
-        if (Build.VERSION.SDK_INT >= 31) {
+        if (rate <= 0f || !surface.isValid || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             surface.setFrameRate(rate, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT, Surface.CHANGE_FRAME_RATE_ONLY_IF_SEAMLESS)
         } else {
             surface.setFrameRate(rate, Surface.FRAME_RATE_COMPATIBILITY_DEFAULT)
@@ -170,7 +156,7 @@ open class RemoteScreenSurface(context: Context, private val controller: RemoteS
 
     private fun displaySupportsHDR(): Boolean {
         val display = display ?: return false
-        val types = if (Build.VERSION.SDK_INT >= 34) {
+        val types = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             display.mode.supportedHdrTypes
         } else {
             @Suppress("DEPRECATION")
@@ -180,20 +166,10 @@ open class RemoteScreenSurface(context: Context, private val controller: RemoteS
     }
 
     private fun hdrChanged(hdr: Boolean) {
-        if (Build.VERSION.SDK_INT >= 35) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             setDesiredHdrHeadroom(if (hdr) HDR_HEADROOM else 0f)
         }
     }
-
-    override val viewSize: Size get() = Size(width.toFloat(), height.toFloat())
-
-    override val isOccluded: Boolean get() = controller.sceneInBackground
-
-    override fun drawnCursor(shape: CursorShape?, visible: Boolean, scale: Float): DrawnCursor? = delegate.drawnCursor(shape, visible, scale)
-
-    override fun cursorDidRender(rect: Rect?) = delegate.cursorDidRender(rect)
-
-    override fun loupe(icon: Rect?): LoupeSpot? = delegate.loupe(icon)
 
     fun backgroundStateDidChange() {
         if (controller.sceneInBackground) {
@@ -204,13 +180,9 @@ open class RemoteScreenSurface(context: Context, private val controller: RemoteS
     }
 
     fun setNeedsRender() {
-        delegate.geometryDidChange()
+        view.pictureGeometryDidChange()
         presenter.setNeedsRender()
     }
-
-    open fun setKeyboardVisible(visible: Boolean) {}
-
-    open fun forgetTypedText() {}
 
     fun imageSizeDidChange() {
         if (controller.scaleMode == ScaleMode.ActualSize) {
@@ -241,13 +213,13 @@ open class RemoteScreenSurface(context: Context, private val controller: RemoteS
             return if (scale >= 1 && scale < 1.01f) 1f else scale
         }
 
-    override val displayScale: Float get() = fitScale * zoom
+    val displayScale: Float get() = fitScale * zoom
 
     private val maximumZoom: Float get() = max(4f, 8f / max(fitScale, 0.0001f))
 
     private val actualSizeZoom: Float get() = 1f / max(fitScale, 0.0001f)
 
-    override val imageRect: Rect
+    val imageRect: Rect
         get() {
             val scale = displayScale
             val size = Size(imageSize.width * scale, imageSize.height * scale)
@@ -335,7 +307,7 @@ open class RemoteScreenSurface(context: Context, private val controller: RemoteS
             }
             ScaleMode.ActualSize -> {
                 val anchor = controller.pointerPosition
-                zoom = max(actualSizeZoom, 0.0001f)
+                zoom = actualSizeZoom
                 viewportCenter = null
                 val centered = currentCenter()
                 val displayScale = displayScale
@@ -368,48 +340,42 @@ open class RemoteScreenSurface(context: Context, private val controller: RemoteS
             imageAnchor.y + (bounds.center.y - viewAnchor.y - keyboardLift) / scale,
         )
         clampCenter()
-        updateScaleMode()
-        liftAboveKeyboard()
-        setNeedsRender()
-    }
-
-    private fun updateScaleMode() {
         controller.scaleMode = when {
             abs(zoom - 1) < 0.01f -> ScaleMode.Fit
             abs(zoom - actualSizeZoom) < 0.01f -> ScaleMode.ActualSize
             else -> ScaleMode.Custom
         }
+        liftAboveKeyboard()
+        setNeedsRender()
     }
 
     fun keepPointerVisible() {
-        try {
-            if (zoom <= 1.01f) return
+        if (zoom > 1.01f) {
             val point = viewPoint(controller.pointerPosition)
             val insetX = min(POINTER_INSET * density, width / 4f)
             val insetY = min(POINTER_INSET * density, height / 4f)
-            val inset = Rect(insetX, insetY, width - insetX, height - insetY)
             val shiftX = when {
-                point.x < inset.left -> point.x - inset.left
-                point.x > inset.right -> point.x - inset.right
+                point.x < insetX -> point.x - insetX
+                point.x > width - insetX -> point.x - (width - insetX)
                 else -> 0f
             }
             val shiftY = when {
-                point.y < inset.top -> point.y - inset.top
-                point.y > inset.bottom -> point.y - inset.bottom
+                point.y < insetY -> point.y - insetY
+                point.y > height - insetY -> point.y - (height - insetY)
                 else -> 0f
             }
-            if (shiftX == 0f && shiftY == 0f) return
-            val scale = displayScale
-            val current = currentCenter()
-            viewportCenter = Offset(current.x + shiftX / scale, current.y + shiftY / scale)
-            clampCenter()
-            setNeedsRender()
-        } finally {
-            if (keyboardTop != null) {
-                val lift = keyboardLift
-                liftAboveKeyboard()
-                if (lift != keyboardLift) setNeedsRender()
+            if (shiftX != 0f || shiftY != 0f) {
+                val scale = displayScale
+                val current = currentCenter()
+                viewportCenter = Offset(current.x + shiftX / scale, current.y + shiftY / scale)
+                clampCenter()
+                setNeedsRender()
             }
+        }
+        if (keyboardTop != null) {
+            val lift = keyboardLift
+            liftAboveKeyboard()
+            if (lift != keyboardLift) setNeedsRender()
         }
     }
 

@@ -1,10 +1,10 @@
 package io.nekohasekai.screensharing.model
 
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.serializer
 import java.util.UUID
 
 @Serializable
@@ -33,25 +33,20 @@ data class QuickInput(
 }
 
 object QuickInputs {
-    private const val KEY = "quickInputs"
-
-    var inputs: List<QuickInput> by mutableStateOf(PreferenceStore.value<List<QuickInput>>(KEY) ?: emptyList())
+    var inputs: List<QuickInput> by Persisted("quickInputs", serializer<List<QuickInput>>(), emptyList())
         private set
 
     fun add(input: QuickInput) {
         inputs = inputs + input
-        PreferenceStore.set(KEY, inputs)
     }
 
     fun update(input: QuickInput) {
         val index = inputs.indexOfFirst { it.id == input.id }
         if (index < 0) return
         inputs = inputs.toMutableList().also { it[index] = input }
-        PreferenceStore.set(KEY, inputs)
     }
 
     fun remove(id: UUID) {
         inputs = inputs.filter { it.id != id }
-        PreferenceStore.set(KEY, inputs)
     }
 }

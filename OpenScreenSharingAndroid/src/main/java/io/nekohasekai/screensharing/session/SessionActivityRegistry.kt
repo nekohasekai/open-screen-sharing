@@ -18,7 +18,6 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import io.nekohasekai.screensharing.App
 import io.nekohasekai.screensharing.R
-import io.nekohasekai.screensharing.app.ContinuedTask
 import io.nekohasekai.screensharing.app.RuntimePermission
 import io.nekohasekai.screensharing.model.PreferenceStore
 
@@ -45,14 +44,9 @@ object SessionActivityRegistry {
             @Suppress("DEPRECATION")
             WifiManager.WIFI_MODE_FULL_HIGH_PERF
         }
-        try {
-            App.instance.applicationContext.getSystemService(WifiManager::class.java)
-                ?.createWifiLock(mode, "OpenScreenSharing:session")
-                ?.apply { setReferenceCounted(false) }
-        } catch (error: Exception) {
-            Log.w(TAG, "create the low-latency Wi-Fi lock", error)
-            null
-        }
+        App.instance.getSystemService(WifiManager::class.java)
+            ?.createWifiLock(mode, "OpenScreenSharing:session")
+            ?.apply { setReferenceCounted(false) }
     }
 
     var keepsAlive by mutableStateOf(false)
@@ -91,15 +85,12 @@ object SessionActivityRegistry {
     }
 
     fun set(controller: SessionController, active: Boolean) {
-        val index = sessions.indexOfFirst { it.controller === controller }
         if (active) {
-            if (index < 0) sessions.add(SessionEntry(controller, nextID++, System.currentTimeMillis()))
-        } else {
-            if (index < 0) return
-            sessions.removeAt(index)
+            if (sessions.none { it.controller === controller }) sessions.add(SessionEntry(controller, nextID++, System.currentTimeMillis()))
+        } else if (!sessions.removeAll { it.controller === controller }) {
+            return
         }
         refresh()
-        postRefresh()
     }
 
     internal fun add(task: ContinuedTask) {
@@ -135,7 +126,7 @@ object SessionActivityRegistry {
         }
     }
 
-    internal fun refresh() {
+    private fun refresh() {
         updateWifiLock()
         val service = service
         if ((sessions.isEmpty() && tasks.isEmpty()) || startBlocked) {
@@ -162,14 +153,10 @@ object SessionActivityRegistry {
     private fun updateWifiLock() {
         val lock = wifiLock ?: return
         val connected = sessions.any { it.controller.phase == SessionPhase.Connected }
-        try {
-            if (connected && !lock.isHeld) {
-                lock.acquire()
-            } else if (!connected && lock.isHeld) {
-                lock.release()
-            }
-        } catch (error: Exception) {
-            Log.w(TAG, "update the low-latency Wi-Fi lock", error)
+        if (connected && !lock.isHeld) {
+            lock.acquire()
+        } else if (!connected && lock.isHeld) {
+            lock.release()
         }
     }
 

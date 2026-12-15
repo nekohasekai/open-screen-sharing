@@ -49,6 +49,17 @@ internal unsafe struct MonitorInfoEx
     public fixed char DeviceName[32];
 }
 
+[StructLayout(LayoutKind.Sequential)]
+internal unsafe struct DisplayDevice
+{
+    public uint Size;
+    public fixed char DeviceName[32];
+    public fixed char DeviceString[128];
+    public uint StateFlags;
+    public fixed char DeviceId[128];
+    public fixed char DeviceKey[128];
+}
+
 [StructLayout(LayoutKind.Explicit, Size = 220)]
 internal struct DevMode
 {

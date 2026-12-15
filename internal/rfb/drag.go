@@ -63,7 +63,7 @@ func (c *Client) checkDrag(messageType uint8) error {
 // The Mac's drag follows pointer events with the left button held and drops where the
 // button is released.
 func (c *Client) SendDrag(clipboard *Clipboard) (uint32, error) {
-	err := c.checkDrag(0x20)
+	err := c.checkDrag(ClientMessageDropEvent)
 	if err != nil {
 		return 0, err
 	}
@@ -76,15 +76,15 @@ func (c *Client) SendDrag(clipboard *Clipboard) (uint32, error) {
 		return 0, E.New("rfb: drag of ", len(compressed), " compressed bytes is larger than the ", maximumDragSent, " bytes the Mac takes")
 	}
 	id := newDragID()
-	return id, c.send(append(dragMessage(id, uint32(len(archive)), uint32(len(compressed))), compressed...))
+	return id, c.outbox.Push(append(dragMessage(id, uint32(len(archive)), uint32(len(compressed))), compressed...), false)
 }
 
 func (c *Client) CancelDrag(id uint32) error {
-	err := c.checkDrag(0x20)
+	err := c.checkDrag(ClientMessageDropEvent)
 	if err != nil {
 		return err
 	}
-	return c.send(dragMessage(id, 0, 0))
+	return c.outbox.Push(dragMessage(id, 0, 0), false)
 }
 
 // ScreensharingAgent's CancelDrag handler ignores the ID and ends a drag of the Mac's own by
@@ -100,7 +100,7 @@ func newDragID() uint32 {
 }
 
 func dragMessage(id, size, compressedSize uint32) []byte {
-	message := []byte{0x20, 0, 0, 0}
+	message := []byte{ClientMessageDropEvent, 0, 0, 0}
 	message = binary.BigEndian.AppendUint32(message, id)
 	message = binary.BigEndian.AppendUint32(message, size)
 	return binary.BigEndian.AppendUint32(message, compressedSize)

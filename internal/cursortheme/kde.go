@@ -91,13 +91,9 @@ func decodeKDECursor(files map[string][]byte, directory string) []frame {
 }
 
 func indexThemeName(files map[string][]byte, root string) string {
-	name := path.Base(root)
-	if root == "." {
-		name = ""
-	}
 	index, found := files[path.Join(root, "index.theme")]
 	if !found {
-		return name
+		return directoryName(root)
 	}
 	scanner := bufio.NewScanner(bytes.NewReader(index))
 	section := ""
@@ -109,5 +105,5 @@ func indexThemeName(files map[string][]byte, root string) string {
 			return strings.TrimSpace(value)
 		}
 	}
-	return name
+	return directoryName(root)
 }

@@ -78,7 +78,7 @@ public sealed class ScreenDrop : IDisposable
                 break;
             case { Result: not null }:
                 _controller.DropMoved(_view.ImagePoint(e.GetPosition(_view)));
-                var target = _controller.CurrentDropTarget;
+                var target = _controller.DropTarget;
                 e.AcceptedOperation = target is null ? DataPackageOperation.None : DataPackageOperation.Copy;
                 e.DragUIOverride.IsCaptionVisible = target == DropTarget.Pointer;
                 e.DragUIOverride.IsGlyphVisible = target == DropTarget.Pointer;
@@ -121,7 +121,7 @@ public sealed class ScreenDrop : IDisposable
                 return;
             }
             _controller.DropMoved(point);
-            if (_controller.CurrentDropTarget is null)
+            if (_controller.DropTarget is null)
             {
                 e.AcceptedOperation = DataPackageOperation.None;
                 _controller.DropExited();

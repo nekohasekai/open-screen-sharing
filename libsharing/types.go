@@ -1,13 +1,18 @@
 package libsharing
 
 import (
-	"github.com/nekohasekai/open-screen-sharing/internal/rfb"
 	"github.com/sagernet/sing/common"
+
+	"github.com/nekohasekai/open-screen-sharing/internal/input"
+	"github.com/nekohasekai/open-screen-sharing/internal/rfb"
+	"github.com/nekohasekai/open-screen-sharing/internal/rfb/filecopy"
+	"github.com/nekohasekai/open-screen-sharing/internal/rfb/media"
 )
 
 const (
-	ProtocolRFB int32 = 0
-	ProtocolRDP int32 = 1
+	ProtocolAutomatic int32 = -1
+	ProtocolRFB       int32 = 0
+	ProtocolRDP       int32 = 1
 )
 
 const (
@@ -87,24 +92,24 @@ const (
 )
 
 const (
-	ButtonLeft   int32 = 1
-	ButtonMiddle int32 = 2
-	ButtonRight  int32 = 4
+	ButtonLeft   = int32(input.ButtonLeft)
+	ButtonMiddle = int32(input.ButtonMiddle)
+	ButtonRight  = int32(input.ButtonRight)
 )
 
 const ClipboardProblemNotRestored = int32(rfb.ClipboardNotRestored)
 
 const (
-	SessionChoiceCancel       int32 = -1
-	SessionChoiceShareConsole int32 = 0
-	SessionChoiceOwnSession   int32 = 2
+	SessionChoiceCancel       = int32(rfb.SessionCancel)
+	SessionChoiceShareConsole = int32(rfb.SessionShareConsole)
+	SessionChoiceOwnSession   = int32(rfb.SessionOwn)
 )
 
 const (
-	StatusControlAllowed int32 = 9
-	StatusObserveOnly    int32 = 10
-	StatusPointerHidden  int32 = 11
-	StatusPointerShown   int32 = 12
+	StatusControlAllowed = int32(rfb.StatusControlAllowed)
+	StatusObserveOnly    = int32(rfb.StatusObserveOnly)
+	StatusPointerHidden  = int32(rfb.StatusPointerHidden)
+	StatusPointerShown   = int32(rfb.StatusPointerShown)
 )
 
 const AllDisplays int64 = 0
@@ -156,7 +161,7 @@ type SessionOptions struct {
 
 func NewSessionOptions() *SessionOptions {
 	return &SessionOptions{
-		Port:            5900,
+		Port:            defaultRFBPort,
 		LoginType:       LoginAccount,
 		Quality:         QualityAdaptive,
 		Mode:            ModeControl,
@@ -212,27 +217,29 @@ func newServerInfo(info rfb.ServerInfo, platform int32) ServerInfo {
 	} else if platform == PlatformUnknown {
 		platform = PlatformPC
 	}
+	observeOnly := info.Flags&rfb.ServerFlagObserveOnly != 0
+	fileCopy := info.Accepts(filecopy.MessageType) && !observeOnly
 	return ServerInfo{
 		Width:                    int32(info.Width),
 		Height:                   int32(info.Height),
 		Dialect:                  dialect,
 		Platform:                 platform,
 		CursorPixelsPerPoint:     1,
-		ObserveOnly:              info.Flags&rfb.ServerFlagObserveOnly != 0,
-		SupportsDisplaySelection: info.Accepts(0x0d),
-		SupportsVirtualDisplay:   info.Accepts(0x1d),
-		SupportsHighPerformance:  info.Accepts(0x1c) && info.Accepts(0x1d),
-		SupportsClipboard:        !apple || info.Accepts(0x15),
+		ObserveOnly:              observeOnly,
+		SupportsDisplaySelection: info.Accepts(rfb.ClientMessageSetDisplay),
+		SupportsVirtualDisplay:   info.Accepts(rfb.ClientMessageVirtualDisplay),
+		SupportsHighPerformance:  info.Accepts(media.ClientMessageMediaStream) && info.Accepts(rfb.ClientMessageVirtualDisplay),
+		SupportsClipboard:        !apple || info.Accepts(rfb.ClientMessageAutoPasteboard),
 		SupportsClipboardRequest: apple,
 		SupportsQuality:          true,
 		SupportsObserve:          true,
-		SupportsKeyboardSource:   info.Accepts(0x1a),
-		SupportsKeyCodes:         info.Accepts(0x10),
-		SupportsFileTransfer:     info.Accepts(0x22) && info.Flags&rfb.ServerFlagObserveOnly == 0,
-		SupportsDragToRemote:     info.Accepts(0x20) && info.Accepts(0x22) && info.Flags&rfb.ServerFlagObserveOnly == 0,
-		SupportsDragFromRemote:   info.Accepts(0x0e) && info.Accepts(0x20) && info.Accepts(0x22) && info.Flags&rfb.ServerFlagObserveOnly == 0,
-		SupportsGestures:         info.Accepts(0x17),
-		SupportsAssistCursor:     info.Accepts(0x16),
+		SupportsKeyboardSource:   info.Accepts(rfb.ClientMessageKeyboardSource),
+		SupportsKeyCodes:         info.Accepts(rfb.ClientMessageEncryptedEvent),
+		SupportsFileTransfer:     fileCopy,
+		SupportsDragToRemote:     fileCopy && info.Accepts(rfb.ClientMessageDropEvent),
+		SupportsDragFromRemote:   fileCopy && info.Accepts(rfb.ClientMessageDropEvent) && info.Accepts(rfb.ClientMessageGetDragInfo),
+		SupportsGestures:         info.Accepts(rfb.ClientMessageGesture),
+		SupportsAssistCursor:     info.Accepts(rfb.ClientMessageAssistCursor),
 	}
 }
 
@@ -304,17 +311,6 @@ type ClipboardFlavor struct {
 	Type    string
 	Data    []byte
 	Promise bool
-}
-
-func (c Clipboard) text() (string, bool) {
-	for _, item := range c.Items {
-		for _, flavor := range item.Flavors {
-			if flavor.Type == rfb.TypeUTF8PlainText && !flavor.Promise {
-				return string(flavor.Data), true
-			}
-		}
-	}
-	return "", false
 }
 
 func newClipboard(clipboard *rfb.Clipboard) Clipboard {

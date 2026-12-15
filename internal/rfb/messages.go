@@ -7,14 +7,54 @@ import (
 	E "github.com/sagernet/sing/common/exceptions"
 )
 
+const (
+	ClientMessageSetPixelFormat           = 0x00
+	ClientMessageSetEncodings             = 0x02
+	ClientMessageFramebufferUpdateRequest = 0x03
+	ClientMessageKeyEvent                 = 0x04
+	ClientMessagePointerEvent             = 0x05
+	ClientMessageCutText                  = 0x06
+	ClientMessageAutoFramebufferUpdate    = 0x09
+	ClientMessageSetMode                  = 0x0a
+	ClientMessageFetchPasteboard          = 0x0b
+	ClientMessageSetDisplay               = 0x0d
+	ClientMessageGetDragInfo              = 0x0e
+	ClientMessageEncryptedEvent           = 0x10
+	ClientMessageSetEncryption            = 0x12
+	ClientMessageAutoPasteboard           = 0x15
+	ClientMessageAssistCursor             = 0x16
+	ClientMessageGesture                  = 0x17
+	ClientMessageKeyboardSource           = 0x1a
+	ClientMessageVirtualDisplay           = 0x1d
+	ClientMessagePasteboard               = 0x1f
+	ClientMessageDropEvent                = 0x20
+	ClientMessageViewerInfo               = 0x21
+	ClientMessageAccessibility            = 0x24
+	ClientMessageAccessibilityViewer      = 0x25
+	ClientMessageHIDReport                = 0x26
+)
+
+const (
+	serverMessageFramebufferUpdate = 0x00
+	serverMessageColorMap          = 0x01
+	serverMessageBell              = 0x02
+	serverMessageCutText           = 0x03
+	serverMessageStatus            = 0x14
+	serverMessageAccessibility     = 0x15
+	serverMessageDropDestination   = 0x1e
+	serverMessagePasteboard        = 0x1f
+	serverMessageDrag              = 0x20
+)
+
 func setPixelFormatMessage(format PixelFormat) []byte {
 	message := make([]byte, 20)
+	message[0] = ClientMessageSetPixelFormat
 	format.encode(message[4:])
 	return message
 }
 
 func setEncodingsMessage(encodings []Encoding) []byte {
-	message := []byte{2, 0}
+	message := []byte{ClientMessageSetEncodings, 0}
 	message = binary.BigEndian.AppendUint16(message, uint16(len(encodings)))
 	for _, encoding := range encodings {
 		message = binary.BigEndian.AppendUint32(message, uint32(encoding))
@@ -23,25 +63,25 @@ func setEncodingsMessage(encodings []Encoding) []byte {
 }
 
 func framebufferUpdateRequestMessage(incremental bool, width, height int) []byte {
-	message := []byte{3, boolByte(incremental), 0, 0, 0, 0}
+	message := []byte{ClientMessageFramebufferUpdateRequest, boolByte(incremental), 0, 0, 0, 0}
 	message = binary.BigEndian.AppendUint16(message, uint16(width))
 	message = binary.BigEndian.AppendUint16(message, uint16(height))
 	return message
 }
 
 func keyEventMessage(down bool, keysym uint32) []byte {
-	message := []byte{4, boolByte(down), 0, 0}
+	message := []byte{ClientMessageKeyEvent, boolByte(down), 0, 0}
 	return binary.BigEndian.AppendUint32(message, keysym)
 }
 
 func pointerEventMessage(buttons uint8, x, y int) []byte {
-	message := []byte{5, buttons}
+	message := []byte{ClientMessagePointerEvent, buttons}
 	message = binary.BigEndian.AppendUint16(message, clampUint16(x))
 	return binary.BigEndian.AppendUint16(message, clampUint16(y))
 }
 
 func clientCutTextMessage(text []byte) []byte {
-	message := []byte{6, 0, 0, 0}
+	message := []byte{ClientMessageCutText, 0, 0, 0}
 	message = binary.BigEndian.AppendUint32(message, uint32(len(text)))
 	return append(message, text...)
 }
@@ -50,7 +90,7 @@ func clientCutTextMessage(text []byte) []byte {
 // (ScreenSharing 776.27, macOS 27.0.1 26A434, UUID EC0B2C20-F816-3FCE-822D-F9403C09EB50,
 // _RFBAutoFrameUpdate 0x1cc068668..0x1cc06871c, 0x1cc0687a4..0x1cc0687b0).
 func autoFramebufferUpdateMessage(intervalMicroseconds uint32, width, height int) []byte {
-	message := []byte{0x09, 0}
+	message := []byte{ClientMessageAutoFramebufferUpdate, 0}
 	message = binary.BigEndian.AppendUint16(message, 1)
 	message = binary.BigEndian.AppendUint32(message, intervalMicroseconds)
 	message = append(message, 0, 0, 0, 0)
@@ -60,7 +100,7 @@ func autoFramebufferUpdateMessage(intervalMicroseconds uint32, width, height int
 
 func viewerInfoMessage() []byte {
 	message := make([]byte, 66)
-	message[0] = 0x21
+	message[0] = ClientMessageViewerInfo
 	binary.BigEndian.PutUint16(message[2:], 62)
 	binary.BigEndian.PutUint16(message[4:], 1)
 	for i, value := range []uint32{2, 6, 1, 0, 26, 6, 2} {
@@ -76,7 +116,7 @@ func viewerInfoMessage() []byte {
 }
 
 func setModeMessage(mode Mode) []byte {
-	return binary.BigEndian.AppendUint16([]byte{0x0a, 0}, uint16(mode))
+	return binary.BigEndian.AppendUint16([]byte{ClientMessageSetMode, 0}, uint16(mode))
 }
 
 func autoPasteboardMessage(enabled bool) []byte {
@@ -84,14 +124,14 @@ func autoPasteboardMessage(enabled bool) []byte {
 	if enabled {
 		selector = 1
 	}
-	return []byte{0x15, 0, 0, selector, 0, 0, 0, 0}
+	return []byte{ClientMessageAutoPasteboard, 0, 0, selector, 0, 0, 0, 0}
 }
 
 // Apple's RFBSetDisplay sends message 0x0d with the selector at byte 1 and a
 // big-endian display ID at byte 4 (ScreenSharing 776.27, macOS 27.0.1 26A434,
 // UUID EC0B2C20-F816-3FCE-822D-F9403C09EB50, _RFBSetDisplay 0x1cc066c1c..0x1cc066c3c).
 func setDisplayMessage(id uint32) []byte {
-	message := []byte{0x0d, boolByte(id == 0), 0, 0}
+	message := []byte{ClientMessageSetDisplay, boolByte(id == 0), 0, 0}
 	return binary.BigEndian.AppendUint32(message, id)
 }
 
@@ -130,11 +170,7 @@ func CheckVirtualDisplay(width, height int, density float64) error {
 // UUID DA1CD9BA-97A1-3758-B425-00FA34B428A3,
 // -[SSAgentVirtualDisplay initVirtualDisplay:displayInfo:blankScreen:dynamicResolution:]
 // 0x1000025b0..0x1000025b4, 0x1000026f8..0x10000274c).
-func virtualDisplayMessage(width, height int, density float64, maximumWidth, maximumHeight int, refreshRate float64, hdr bool) ([]byte, error) {
-	err := CheckVirtualDisplay(width, height, density)
-	if err != nil {
-		return nil, err
-	}
+func virtualDisplayMessage(width, height int, density float64, maximumWidth, maximumHeight int, refreshRate float64, hdr bool) []byte {
 	pixelWidth := int(float64(width) * density)
 	pixelHeight := int(float64(height) * density)
 	maximumWidth = max(min(maximumWidth, VirtualDisplayLargestSide), pixelWidth)
@@ -168,9 +204,9 @@ func virtualDisplayMessage(width, height int, density float64, maximumWidth, max
 	descriptor = binary.BigEndian.AppendUint64(descriptor, math.Float64bits(refreshRate))
 	descriptor = binary.BigEndian.AppendUint32(descriptor, uint32(boolByte(hdr)))
 	body = append(body, descriptor...)
-	message := []byte{0x1d, 0}
+	message := []byte{ClientMessageVirtualDisplay, 0}
 	message = binary.BigEndian.AppendUint16(message, uint16(len(body)))
-	return append(message, body...), nil
+	return append(message, body...)
 }
 
 func clampUint16(value int) uint16 {

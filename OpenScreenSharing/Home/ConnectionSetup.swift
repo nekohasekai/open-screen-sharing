@@ -218,13 +218,8 @@ struct SetupSignInView: View {
     @State private var task: Task<Void, Never>?
     @State private var problem: SetupProblem?
     @State private var alert: AlertState?
-    @FocusState private var focusedField: Field?
+    @FocusState private var focusedField: SignInField?
     @Environment(\.dismiss) private var dismiss
-
-    enum Field {
-        case username
-        case password
-    }
 
     init(computer: NewComputer, back: (() -> Void)? = nil, next: @escaping (SignedInComputer) -> Void) {
         self.computer = computer
@@ -238,48 +233,16 @@ struct SetupSignInView: View {
         computer.server.authentication.account
     }
 
-    private var trimmedUsername: String {
-        username.trimmingCharacters(in: .whitespaces)
-    }
-
-    private var isValid: Bool {
-        asksForUsername ? !trimmedUsername.isEmpty : !password.isEmpty
-    }
-
-    private var credentials: SessionCredentials {
-        asksForUsername ? .account(username: trimmedUsername, password: password) : .vncPassword(password)
+    private var credentials: SessionCredentials? {
+        SignInFields.credentials(asksForUsername: asksForUsername, username: username, password: password)
     }
 
     var body: some View {
         SheetForm(Text(verbatim: computer.name)) {
-            Section {
-                if asksForUsername {
-                    TextField("User Name", text: $username)
-                        .textContentType(.oneTimeCode)
-                        #if os(iOS)
-                        .textInputAutocapitalization(.never)
-                        #endif
-                        .autocorrectionDisabled()
-                        .focused($focusedField, equals: .username)
-                        .submitLabel(.next)
-                        .onSubmit { focusedField = .password }
-                }
-                SecureField("Password", text: $password)
-                    .textContentType(.oneTimeCode)
-                    .focused($focusedField, equals: .password)
-                    .submitLabel(.go)
-                    .onSubmit(signIn)
-            } footer: {
-                if task != nil {
-                    InlineProgress("Signing In…")
-                } else if let problem {
-                    SetupProblemView(problem: problem)
-                } else if asksForUsername {
-                    Text("Enter the user name and password to sign in to “\(computer.name)”.")
-                } else {
-                    Text("Enter the password to sign in to “\(computer.name)”.")
-                }
-            }
+            SignInFields(
+                computerName: computer.name, asksForUsername: asksForUsername, username: $username, password: $password,
+                isSigningIn: task != nil, problem: problem, focusedField: $focusedField, signIn: signIn
+            )
             .disabled(task != nil)
             if asksForUsername {
                 OtherConnectionSection(computerID: nil, signIn: signIn(with:))
@@ -300,12 +263,12 @@ struct SetupSignInView: View {
             #endif
             ToolbarItem(placement: .confirmationAction) {
                 Button("Next", action: signIn)
-                    .disabled(task != nil || !isValid)
+                    .disabled(task != nil || credentials == nil)
             }
         }
         .alert($alert)
         .onAppear {
-            focusedField = asksForUsername && trimmedUsername.isEmpty ? .username : .password
+            focusedField = SignInFields.initialField(asksForUsername: asksForUsername, username: username)
         }
         .onDisappear {
             task?.cancel()
@@ -316,7 +279,7 @@ struct SetupSignInView: View {
     }
 
     private func signIn() {
-        guard isValid else { return }
+        guard let credentials else { return }
         attempt(credentials) { failure in
             problem = SetupProblem(
                 failure, computerName: computer.name, remoteProtocol: computer.server.remoteProtocol, asksForUsername: asksForUsername)
@@ -344,42 +307,6 @@ struct SetupSignInView: View {
                 next(computer.signedIn(attempted, check: LoginCheck(supportsHighPerformance: false, fingerprint: "")))
             case .failure(let failure):
                 onFailure(failure)
-            }
-        }
-    }
-}
-
-struct SetupProblem {
-    var summary: String
-    var error = ""
-}
-
-extension SetupProblem {
-    init(_ failure: SessionFailure, computerName: String, remoteProtocol: RemoteProtocol, asksForUsername: Bool) {
-        if failure.kind == .authenticationFailed {
-            summary =
-                asksForUsername
-                ? String(localized: "The user name or password is incorrect.") : String(localized: "The password is incorrect.")
-            error = failure.message
-        } else if let reason = failure.presentation(computerName: computerName, remoteProtocol: remoteProtocol).reason {
-            summary = reason
-        } else {
-            summary = String(localized: "Connection failed.")
-            error = failure.message
-        }
-    }
-}
-
-struct SetupProblemView: View {
-    let problem: SetupProblem
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(problem.summary)
-                .foregroundStyle(.red)
-            if !problem.error.isEmpty {
-                Text(problem.error)
-                    .textSelection(.enabled)
             }
         }
     }

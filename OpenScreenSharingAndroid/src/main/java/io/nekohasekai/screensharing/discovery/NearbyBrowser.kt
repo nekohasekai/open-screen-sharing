@@ -83,7 +83,7 @@ class NearbyBrowser private constructor() {
     }
 
     fun stop() {
-        activeClients = maxOf(0, activeClients - 1)
+        activeClients -= 1
         if (activeClients != 0) return
         restart?.cancel()
         restart = null
@@ -167,11 +167,9 @@ class NearbyBrowser private constructor() {
         it.remoteProtocol == remoteProtocol && (it.port == null || it.port == address.port) && matches(it, address)
     }
 
-    fun host(address: ComputerAddress): NearbyComputer? = computers.firstOrNull { matches(it, address) }
-
     fun lacksHost(address: ComputerAddress): Boolean = state == State.Browsing && RemoteProtocol.Vnc in currentResults &&
         computers.none { it.remoteProtocol == RemoteProtocol.Vnc && it.hostName == null } &&
-        host(address) == null
+        computers.none { matches(it, address) }
 
     private fun update(names: Set<String>) {
         currentResults = currentResults + RemoteProtocol.Vnc
@@ -192,8 +190,8 @@ class NearbyBrowser private constructor() {
                 name,
                 network = browser?.found?.get(name)?.firstOrNull(),
                 resolved = { host, port -> replace(RemoteProtocol.Vnc, name) { it.copy(host = host, port = port) } },
-                hostName = { hostName -> replace(RemoteProtocol.Vnc, name) { it.copy(hostName = hostName) } },
-                addresses = { addresses ->
+                hostNameChanged = { hostName -> replace(RemoteProtocol.Vnc, name) { it.copy(hostName = hostName) } },
+                addressesChanged = { addresses ->
                     if (isOwn(addresses)) {
                         ownNames += name
                         computers = computers.filterNot { it.remoteProtocol == RemoteProtocol.Vnc && it.name == name }
@@ -201,8 +199,8 @@ class NearbyBrowser private constructor() {
                         replace(RemoteProtocol.Vnc, name) { it.copy(addresses = addresses) }
                     }
                 },
-                model = { model -> updateModel(model, name) },
-                serviceModel = { model -> updateServiceModel(model, name) },
+                modelChanged = { model -> updateModel(model, name) },
+                serviceModelChanged = { model -> updateServiceModel(model, name) },
             )
             resolvers[name] = resolver
             resolver.start()
@@ -237,7 +235,7 @@ class NearbyBrowser private constructor() {
                 type = WINDOWS_SERVICE_TYPE,
                 network = windowsBrowser?.found?.get(name)?.firstOrNull(),
                 resolved = { host, _ -> probeWindows(name, host) },
-                addresses = { addresses -> replace(RemoteProtocol.Rdp, name) { it.copy(addresses = addresses) } },
+                addressesChanged = { addresses -> replace(RemoteProtocol.Rdp, name) { it.copy(addresses = addresses) } },
             )
             windowsResolvers[name] = resolver
             resolver.start()
@@ -371,7 +369,7 @@ class NearbyBrowser private constructor() {
             return normalized(computer.name) == host || address.bonjourServiceName == computer.name
         }
 
-        private fun normalized(host: String): String = host.lowercase().removeSuffix(".").removeSuffix(".local")
+        private fun normalized(host: String): String = ComputerAddress.normalizedHost(host).removeSuffix(".local")
 
         private fun isOwn(addresses: Set<InetAddress>): Boolean = addresses.isNotEmpty() &&
             addresses.all { address ->

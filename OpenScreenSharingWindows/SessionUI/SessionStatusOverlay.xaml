@@ -35,7 +35,7 @@
             </StackPanel>
         </Grid>
 
-        <Border Visibility="{x:Bind local:SessionStatusOverlay.DropVisibility(Controller.CurrentDropTarget), Mode=OneWay}"
+        <Border Visibility="{x:Bind local:SessionStatusOverlay.DropVisibility(Controller.DropTarget), Mode=OneWay}"
                 IsHitTestVisible="False"
                 BorderBrush="{ThemeResource AccentFillColorDefaultBrush}"
                 BorderThickness="4"

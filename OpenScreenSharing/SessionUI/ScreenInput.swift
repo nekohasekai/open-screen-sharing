@@ -54,12 +54,8 @@ final class ScreenInput: NSObject, UIGestureRecognizerDelegate, UIPointerInterac
     private var lastLockedMoveTime: TimeInterval = 0
     private var lockedMouseSpeed: CGFloat = 0
 
-    private var twoFingerScroll = ScrollStream()
-    private var twoFingerPansView = false
-    private var twoFingerTranslation = CGPoint.zero
-    private var hardwareScroll = ScrollStream()
-    private var hardwareScrollPansView = false
-    private var hardwareScrollTranslation = CGPoint.zero
+    private var twoFingerPan = ScrollPan()
+    private var hardwareScroll = ScrollPan()
     private var wheelScroll = ScrollStream()
     private var wheelZoomsView = false
     private var wheelTranslation = CGPoint.zero
@@ -217,48 +213,27 @@ final class ScreenInput: NSObject, UIGestureRecognizerDelegate, UIPointerInterac
         }
     }
 
-    func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
+    func touchesEnded(_ touches: Set<UITouch>, cancelled: Bool) {
         let native = touches.filter { nativeTouches[$0] != nil }
-        liftNativeTouches(native, phase: .ended)
+        liftNativeTouches(native, phase: cancelled ? .cancelled : .ended)
         for touch in touches.subtracting(native) {
-            if zoomTouches[touch] != nil {
-                zoomTouchEnded(touch, cancelled: false)
-                continue
-            }
-            switch touch.type {
-            case .direct, .pencil:
-                if touch === handleTouch {
-                    handleTouch = nil
-                    if controller.toolbarHandleFrame?.contains(touch.location(in: nil)) == true { controller.tapToolbarHandle() }
-                } else {
-                    fingerEnded(touch, cancelled: false)
-                }
-            case .indirectPointer: pointerEnded(touch)
-            default: break
-            }
-        }
-    }
-
-    func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
-        let native = touches.filter { nativeTouches[$0] != nil }
-        liftNativeTouches(native, phase: .cancelled)
-        for touch in touches.subtracting(native) {
-            if touch === drag.takenTouch {
+            if cancelled, touch === drag.takenTouch {
                 fingers.remove(touch)
                 pointerTouches.remove(touch)
                 if touch === finger?.touch { finger = nil }
                 continue
             }
             if zoomTouches[touch] != nil {
-                zoomTouchEnded(touch, cancelled: true)
+                zoomTouchEnded(touch, cancelled: cancelled)
                 continue
             }
             switch touch.type {
             case .direct, .pencil:
                 if touch === handleTouch {
                     handleTouch = nil
+                    if !cancelled, controller.toolbarHandleFrame?.contains(touch.location(in: nil)) == true { controller.tapToolbarHandle() }
                 } else {
-                    fingerEnded(touch, cancelled: true)
+                    fingerEnded(touch, cancelled: cancelled)
                 }
             case .indirectPointer: pointerEnded(touch)
             default: break
@@ -471,63 +446,37 @@ final class ScreenInput: NSObject, UIGestureRecognizerDelegate, UIPointerInterac
     }
 
 
-    private struct ScrollStream {
-        var usesPhases = false
-        var started = false
-        var remainder = CGPoint.zero
-    }
-
-    private func scroll(_ stream: inout ScrollStream, by delta: CGPoint) {
-        let scale = view.displayScale
-        if stream.usesPhases {
-            controller.scroll(byPixels: CGPoint(x: delta.x / scale, y: delta.y / scale), phase: stream.started ? .changed : .began)
-            stream.started = true
-            return
-        }
-        stream.remainder.x += delta.x
-        stream.remainder.y += delta.y
-        let sendX = stream.remainder.x.rounded(.towardZero)
-        let sendY = stream.remainder.y.rounded(.towardZero)
-        guard sendX != 0 || sendY != 0 else { return }
-        stream.remainder.x -= sendX
-        stream.remainder.y -= sendY
-        controller.scroll(byPixels: CGPoint(x: sendX / scale, y: sendY / scale))
-    }
-
-    private func endScroll(_ stream: inout ScrollStream, velocity: CGPoint, cancelled: Bool) {
-        guard stream.started else { return }
-        stream.started = false
-        controller.scroll(byPixels: .zero, phase: cancelled ? .cancelled : .ended)
-        if !cancelled {
-            let scale = view.displayScale
-            controller.startScrollMomentum(pixelsPerSecond: CGPoint(x: velocity.x / scale, y: velocity.y / scale))
-        }
-    }
-
-
     @objc private func handleSecondaryTap(_ gesture: UITapGestureRecognizer) {
         controller.click(.secondary)
     }
 
     @objc private func handleTwoFingerPan(_ gesture: UIPanGestureRecognizer) {
+        handleScrollPan(gesture, &twoFingerPan, pansView: !controller.isControlling, scrollsOnBegin: false)
+    }
+
+    @objc private func handleHardwareScroll(_ gesture: UIPanGestureRecognizer) {
+        handleScrollPan(gesture, &hardwareScroll, pansView: controller.isZoomModeOn, scrollsOnBegin: true)
+    }
+
+    private func handleScrollPan(_ gesture: UIPanGestureRecognizer, _ pan: inout ScrollPan, pansView: Bool, scrollsOnBegin: Bool) {
         let translation = gesture.translation(in: view)
         switch gesture.state {
-        case .began:
-            twoFingerTranslation = .zero
-            twoFingerPansView = !controller.isControlling
-            twoFingerScroll = ScrollStream(usesPhases: controller.sendsGesturesToMac)
-        case .changed:
-            let delta = CGPoint(x: translation.x - twoFingerTranslation.x, y: translation.y - twoFingerTranslation.y)
-            twoFingerTranslation = translation
-            if twoFingerPansView {
+        case .began, .changed:
+            if gesture.state == .began {
+                pan = ScrollPan(pansView: pansView, stream: ScrollStream(usesPhases: controller.sendsGesturesToMac))
+                guard scrollsOnBegin else { return }
+            }
+            let delta = CGPoint(x: translation.x - pan.translation.x, y: translation.y - pan.translation.y)
+            pan.translation = translation
+            if pan.pansView {
                 view.panViewport(by: delta)
             } else {
-                scroll(&twoFingerScroll, by: delta)
+                pan.stream.scroll(by: delta, scale: view.displayScale, on: controller)
             }
         case .ended:
-            endScroll(&twoFingerScroll, velocity: gesture.velocity(in: view), cancelled: false)
+            pan.stream.end(velocity: gesture.velocity(in: view), cancelled: false, scale: view.displayScale, on: controller)
         default:
-            endScroll(&twoFingerScroll, velocity: .zero, cancelled: true)
+            pan.stream.end(velocity: .zero, cancelled: true, scale: view.displayScale, on: controller)
         }
     }
 
@@ -605,29 +554,6 @@ final class ScreenInput: NSObject, UIGestureRecognizerDelegate, UIPointerInterac
     }
 
 
-    @objc private func handleHardwareScroll(_ gesture: UIPanGestureRecognizer) {
-        let translation = gesture.translation(in: view)
-        switch gesture.state {
-        case .began:
-            hardwareScrollTranslation = .zero
-            hardwareScrollPansView = controller.isZoomModeOn
-            hardwareScroll = ScrollStream(usesPhases: controller.sendsGesturesToMac)
-            fallthrough
-        case .changed:
-            let delta = CGPoint(x: translation.x - hardwareScrollTranslation.x, y: translation.y - hardwareScrollTranslation.y)
-            hardwareScrollTranslation = translation
-            if hardwareScrollPansView {
-                view.panViewport(by: delta)
-            } else {
-                scroll(&hardwareScroll, by: delta)
-            }
-        case .ended:
-            endScroll(&hardwareScroll, velocity: gesture.velocity(in: view), cancelled: false)
-        default:
-            endScroll(&hardwareScroll, velocity: .zero, cancelled: true)
-        }
-    }
-
     @objc private func handleWheel(_ gesture: UIPanGestureRecognizer) {
         let translation = gesture.translation(in: view)
         switch gesture.state {
@@ -643,7 +569,7 @@ final class ScreenInput: NSObject, UIGestureRecognizerDelegate, UIPointerInterac
                 let factor = pow(2, delta.y / Self.wheelPointsPerZoomDoubling)
                 view.setZoom(view.zoom * factor, keeping: view.imagePoint(for: location), at: location)
             } else {
-                scroll(&wheelScroll, by: delta)
+                wheelScroll.scroll(by: delta, scale: view.displayScale, on: controller)
             }
         default:
             break
@@ -736,13 +662,13 @@ final class ScreenInput: NSObject, UIGestureRecognizerDelegate, UIPointerInterac
         } else if !held.isEmpty {
             controller.release(held)
         }
-        if isPointerLocked, let systemPointerLocation {
-            self.systemPointerLocation = nil
+        if isPointerLocked {
             controller.updateSystemPointerHover(nil)
-            controller.movePointer(to: view.imagePoint(for: view.convert(systemPointerLocation, from: nil)))
-            view.keepPointerVisible()
-        } else if isPointerLocked {
-            controller.updateSystemPointerHover(nil)
+            if let systemPointerLocation {
+                self.systemPointerLocation = nil
+                controller.movePointer(to: view.imagePoint(for: view.convert(systemPointerLocation, from: nil)))
+                view.keepPointerVisible()
+            }
         }
         pointerInteraction.invalidate()
     }
@@ -886,5 +812,11 @@ private final class TouchObserver: UIGestureRecognizer {
         touches.forEach(touchBegan)
         state = .failed
     }
+}
+
+private struct ScrollPan {
+    var translation = CGPoint.zero
+    var pansView = false
+    var stream = ScrollStream()
 }
 #endif

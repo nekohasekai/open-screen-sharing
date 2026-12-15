@@ -49,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -63,7 +64,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.window.core.layout.WindowSizeClass
-import io.nekohasekai.screensharing.App
 import io.nekohasekai.screensharing.R
 import io.nekohasekai.screensharing.app.AlertHost
 import io.nekohasekai.screensharing.app.AlertState
@@ -74,6 +74,9 @@ import io.nekohasekai.screensharing.app.slideInFromLeft
 import io.nekohasekai.screensharing.app.slideInFromRight
 import io.nekohasekai.screensharing.app.slideOutToLeft
 import io.nekohasekai.screensharing.app.slideOutToRight
+import io.nekohasekai.screensharing.app.topLevelEnter
+import io.nekohasekai.screensharing.app.topLevelExit
+import io.nekohasekai.screensharing.demo.Demo
 import io.nekohasekai.screensharing.discovery.AvailabilityMonitor
 import io.nekohasekai.screensharing.discovery.LocalNetworkAccess
 import io.nekohasekai.screensharing.discovery.NearbyBrowser
@@ -82,6 +85,7 @@ import io.nekohasekai.screensharing.model.ComputerAddress
 import io.nekohasekai.screensharing.model.ComputerStore
 import io.nekohasekai.screensharing.model.RemoteLink
 import io.nekohasekai.screensharing.model.RemoteProtocol
+import io.nekohasekai.screensharing.model.isTablet
 import io.nekohasekai.screensharing.session.SessionCredentials
 import io.nekohasekai.screensharing.session.SessionRoute
 import io.nekohasekai.screensharing.sessionui.SessionActivity
@@ -101,6 +105,7 @@ private class LinkLookup(val name: String, val job: Job)
 
 @Composable
 fun HomeView(pendingLink: String?, onLinkHandled: () -> Unit) {
+    val resources = LocalResources.current
     val context = LocalContext.current
     val activity = LocalActivity.current
     val scope = rememberCoroutineScope()
@@ -174,7 +179,7 @@ fun HomeView(pendingLink: String?, onLinkHandled: () -> Unit) {
         cancelLookup()
         val link = RemoteLink.parse(url)
         if (link == null) {
-            alert = AlertState(App.instance.getString(R.string.home_open_link_failed), App.instance.getString(R.string.home_invalid_address, url))
+            alert = AlertState(resources.getString(R.string.open_link_failed), resources.getString(R.string.home_invalid_address, url))
             return
         }
         val serviceName = link.address.bonjourServiceName
@@ -196,7 +201,7 @@ fun HomeView(pendingLink: String?, onLinkHandled: () -> Unit) {
                 throw error
             } catch (error: Exception) {
                 linkLookup = null
-                alert = AlertState.failure(App.instance.getString(R.string.home_open_link_failed), error)
+                alert = AlertState.failure(resources.getString(R.string.open_link_failed), error)
             }
         }
         linkLookup = LinkLookup(serviceName, job)
@@ -219,7 +224,7 @@ fun HomeView(pendingLink: String?, onLinkHandled: () -> Unit) {
     var requestedLocalNetworkAccess by rememberSaveable { mutableStateOf(false) }
     val discovers = watching && LocalWindowInfo.current.isWindowFocused
     LaunchedEffect(discovers) {
-        if (io.nekohasekai.screensharing.demo.Demo.current != null) return@LaunchedEffect
+        if (Demo.current != null) return@LaunchedEffect
         if (!discovers || requestedLocalNetworkAccess || LocalNetworkAccess.permission.isGranted) return@LaunchedEffect
         requestedLocalNetworkAccess = true
         localNetworkAccess.request()
@@ -228,14 +233,11 @@ fun HomeView(pendingLink: String?, onLinkHandled: () -> Unit) {
     DisposableEffect(Unit) { onDispose { cancelLookup() } }
 
     val isReady = navBackStackEntry != null
-    val pending = HomeRequest.pending
-    LaunchedEffect(pending, isReady) {
-        if (pending == null || !isReady) return@LaunchedEffect
-        HomeRequest.pending = null
-        when (pending) {
-            HomeRequest.Pending.NewConnection -> newConnection(null)
-            HomeRequest.Pending.Settings -> select(TopLevelRoute.Settings)
-        }
+    val pendingNewConnection = HomeRequest.pendingNewConnection
+    LaunchedEffect(pendingNewConnection, isReady) {
+        if (!pendingNewConnection || !isReady) return@LaunchedEffect
+        HomeRequest.pendingNewConnection = false
+        newConnection(null)
     }
     LaunchedEffect(pendingLink, isReady) {
         if (pendingLink == null || !isReady) return@LaunchedEffect
@@ -243,7 +245,7 @@ fun HomeView(pendingLink: String?, onLinkHandled: () -> Unit) {
         open(pendingLink)
     }
 
-    val multiWindow = activity?.isInMultiWindowMode == true || LocalConfiguration.current.smallestScreenWidthDp >= 600
+    val multiWindow = activity?.isInMultiWindowMode == true || LocalConfiguration.current.isTablet
     val usesRail = currentWindowAdaptiveInfo().windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
 
     val topBarContent: @Composable () -> Unit = {
@@ -257,8 +259,12 @@ fun HomeView(pendingLink: String?, onLinkHandled: () -> Unit) {
                     navController = navController,
                     startDestination = TopLevelRoute.Connections.route,
                     modifier = Modifier.fillMaxSize(),
+                    enterTransition = slideInFromRight,
+                    exitTransition = slideOutToLeft,
+                    popEnterTransition = slideInFromLeft,
+                    popExitTransition = slideOutToRight,
                 ) {
-                    composable(TopLevelRoute.Connections.route) {
+                    composable(TopLevelRoute.Connections.route, enterTransition = topLevelEnter, exitTransition = topLevelExit) {
                         ComputersView(
                             connect = ::connect,
                             openInNewWindow = if (multiWindow) {
@@ -271,22 +277,10 @@ fun HomeView(pendingLink: String?, onLinkHandled: () -> Unit) {
                             reselections = connectionsReselections,
                         )
                     }
-                    composable(
-                        "connections/new",
-                        enterTransition = slideInFromRight,
-                        exitTransition = slideOutToLeft,
-                        popEnterTransition = slideInFromLeft,
-                        popExitTransition = slideOutToRight,
-                    ) {
+                    composable("connections/new") {
                         ConnectionSetupView(link = setupLink, connect = ::connect, dismiss = { navController.navigateUp() })
                     }
-                    composable(
-                        "connections/edit/{id}",
-                        enterTransition = slideInFromRight,
-                        exitTransition = slideOutToLeft,
-                        popEnterTransition = slideInFromLeft,
-                        popExitTransition = slideOutToRight,
-                    ) { entry ->
+                    composable("connections/edit/{id}") { entry ->
                         val id = entry.arguments?.getString("id")
                         val computer = ComputerStore.computers.firstOrNull { it.id.toString() == id }
                         if (computer == null) {

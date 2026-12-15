@@ -29,13 +29,11 @@ const (
 	maxAhead          = 4 * history
 	ackOfAcksInterval = 20
 	ackPrompt         = 5 * time.Millisecond
-	ackEvery          = 2
 )
 
 func (c *Conn) connectUDP1(receiveWindow uint16) {
 	// rdpbase.dll of Windows 11 26200 sets up its stream asynchronously after the final ACK and
-	// drops datagrams until then, but keeps the data carried by the final ACK itself, so the first
-	// data datagram doubles as the final ACK and this one only answers a retransmitted SYN+ACK.
+	// drops datagrams until then, but keeps the data carried by the final ACK itself.
 	c.handshake = binary.BigEndian.AppendUint32(nil, c.remoteISN)
 	c.handshake = binary.BigEndian.AppendUint16(c.handshake, window)
 	c.handshake = binary.BigEndian.AppendUint16(c.handshake, flagACK)
@@ -47,7 +45,7 @@ func (c *Conn) connectUDP1(receiveWindow uint16) {
 	c.receiveHighest = uint64(c.remoteISN)
 	c.nextDelivery = uint64(c.remoteISN) + 1
 	c.remoteWindow = max(int(receiveWindow), 1)
-	c.ackEvery = ackEvery
+	c.ackEvery = 2
 }
 
 func (c *Conn) receiveDatagram(datagram []byte, now time.Time) {
@@ -180,7 +178,7 @@ func (c *Conn) receiveData(sourceStart uint32, payload []byte, now time.Time) {
 	c.receiveState[index] = true
 	if ackVectorLength(c.receiveState) > maxVectorEntries {
 		// rdpbase.dll of Windows 11 26200 takes every datagram older than the oldest one an ACK
-		// vector covers as received, so a missing datagram must never fall out of the vector.
+		// vector covers as received.
 		c.receiveState[index] = false
 		c.receiveState = c.receiveState[:previous]
 		return

@@ -60,8 +60,8 @@ github.com/sagernet/asc-go v0.0.0-20260914163356-9e3d45a797c1 h1:fOZrud4hyHSHPpg
 github.com/sagernet/asc-go v0.0.0-20260914163356-9e3d45a797c1/go.mod h1:JULDuzTMn2gyZFcjpTVZP4/UuwAdbHJ0bum2RdjXojU=
 github.com/sagernet/sing v0.9.7-0.20261206004715-de294b3b5cc2 h1:MEfnsqWfm3pZZGORA7GyZzdyspl/peuazvrEX7j94nY=
 github.com/sagernet/sing v0.9.7-0.20261206004715-de294b3b5cc2/go.mod h1:K3Owt3xPhHugvlnlPPxZJ/exXdaJfEPOTNorGk4AXjo=
-github.com/sagernet/sing-ffi v0.1.0-beta.1 h1:9EXP853pCNvv7JvbRlQb2JlOzZppUhdSrhLo8Gm2fIU=
-github.com/sagernet/sing-ffi v0.1.0-beta.1/go.mod h1:0tvYyQDkS56VeCOo4HVgJ5foM/JpHNUjmhvYub8iuG8=
+github.com/sagernet/sing-ffi v0.1.0-beta.5 h1:ABJ/4LeTaIZgRBvHessRF35imp05gacsw8HYACexZ0A=
+github.com/sagernet/sing-ffi v0.1.0-beta.5/go.mod h1:fhBiLCGSXW7ikVYjLVF1q7PaSdN4NSkoReh8dlwyYEY=
 github.com/spf13/afero v1.15.0 h1:b/YBCLWAJdFWJTN9cLhiXXcD7mzKn9Dm86dNnfyQw1I=
 github.com/spf13/afero v1.15.0/go.mod h1:NC2ByUVxtQs4b3sIUphxK0NioZnmxgyCrfzeuq8lxMg=
 github.com/spf13/cobra v1.10.2 h1:DMTTonx5m65Ic0GOoRY2c16WCbHxOOw6xxezuLaBpcU=

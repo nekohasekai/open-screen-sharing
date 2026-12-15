@@ -8,8 +8,7 @@
     PrimaryButtonText="{x:Bind app:L.Tr('Done')}"
     CloseButtonText="{x:Bind app:L.Tr('Cancel')}"
     DefaultButton="Primary"
-    Opened="OnOpened"
-    Closing="OnClosing">
+    Opened="OnOpened">
 
     <ContentDialog.Resources>
         <x:Double x:Key="ContentDialogMaxWidth">640</x:Double>

@@ -17,9 +17,9 @@ public sealed record DeviceAppearance(DeviceAppearance.DeviceKind Kind, DeviceAp
 
     public readonly record struct RGB(double Red, double Green, double Blue)
     {
-        public byte R => (byte)Math.Clamp((int)Math.Round(Red * 255.0), 0, 255);
-        public byte G => (byte)Math.Clamp((int)Math.Round(Green * 255.0), 0, 255);
-        public byte B => (byte)Math.Clamp((int)Math.Round(Blue * 255.0), 0, 255);
+        public byte R => (byte)Math.Round(Red * 255.0);
+        public byte G => (byte)Math.Round(Green * 255.0);
+        public byte B => (byte)Math.Round(Blue * 255.0);
     }
 
     private static readonly Dictionary<string, DeviceKind> AppleSiliconKinds = BuildAppleSiliconKinds();
@@ -114,16 +114,7 @@ public sealed record DeviceAppearance(DeviceAppearance.DeviceKind Kind, DeviceAp
             return null;
         }
 
-        Span<char> letters = stackalloc char[Math.Min(trimmed.Length, 64)];
-        var count = 0;
-        foreach (var ch in trimmed)
-        {
-            if (char.IsLetter(ch) && count < letters.Length)
-            {
-                letters[count++] = char.ToLowerInvariant(ch);
-            }
-        }
-        if (count > 0 && NamedColors.TryGetValue(new string(letters[..count]), out var named))
+        if (NamedColors.TryGetValue(string.Concat(trimmed.Where(char.IsLetter)).ToLowerInvariant(), out var named))
         {
             return named;
         }

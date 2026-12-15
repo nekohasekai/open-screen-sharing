@@ -19,19 +19,17 @@ public sealed record QuickInput(Guid Id, string Name, IReadOnlyList<InputStep> S
 
 public sealed class QuickInputs : INotifyPropertyChanged
 {
-    public static QuickInputs Shared { get; } = new(PreferenceStore.Shared);
+    public static QuickInputs Shared { get; } = new();
 
     private const string StorageKey = "quickInputs";
 
-    private readonly PreferenceStore _store;
-    private IReadOnlyList<QuickInput> _inputs;
+    private IReadOnlyList<QuickInput> _inputs =
+        PreferenceStore.Shared.Value(StorageKey, ModelJsonContext.Default.ListQuickInput) ?? [];
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    private QuickInputs(PreferenceStore store)
+    private QuickInputs()
     {
-        _store = store;
-        _inputs = _store.Value(StorageKey, ModelJsonContext.Default.ListQuickInput) ?? [];
     }
 
     public IReadOnlyList<QuickInput> Inputs => _inputs;
@@ -63,7 +61,7 @@ public sealed class QuickInputs : INotifyPropertyChanged
 
     private void Save()
     {
-        _store.Set(StorageKey, _inputs.ToList(), ModelJsonContext.Default.ListQuickInput);
+        PreferenceStore.Shared.Set(StorageKey, _inputs.ToList(), ModelJsonContext.Default.ListQuickInput);
         UiDispatcher.Post(() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Inputs))));
     }
 }

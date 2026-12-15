@@ -6,7 +6,7 @@ public sealed record VideoAccessUnit(
     double PresentationTime,
     int Band,
     int Bands,
-    long FrameID,
+    long FrameId,
     bool FrameEnd,
     int ChangedBands,
     bool Discontinuity,

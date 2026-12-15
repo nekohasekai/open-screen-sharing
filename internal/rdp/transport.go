@@ -26,7 +26,6 @@ const (
 	x224EndOfTransport  = 0x80
 	x224Request         = 0xE0
 	x224Confirm         = 0xD0
-	maximumPacket       = 1 << 20
 	receiveBuffer       = 64 << 10
 	receiveQueue        = 16
 
@@ -43,7 +42,6 @@ type transport struct {
 	reader      *bufio.Reader
 	receiver    *receiver
 	buffer      []byte
-	written     uint64
 	read        atomic.Uint64
 }
 
@@ -149,8 +147,7 @@ func (t *transport) upgrade(config *tls.Config) (*x509.Certificate, error) {
 }
 
 func (t *transport) write(packet []byte) error {
-	n, err := t.conn.Write(packet)
-	t.written += uint64(n)
+	_, err := t.conn.Write(packet)
 	return err
 }
 
@@ -234,9 +231,6 @@ func (t *transport) readX224() ([]byte, error) {
 }
 
 func (t *transport) fill(size int) ([]byte, error) {
-	if size < 0 || size > maximumPacket {
-		return nil, E.New("rdp: packet of ", size, " bytes exceeds the 1 MiB limit")
-	}
 	if cap(t.buffer) < size {
 		t.buffer = make([]byte, size)
 	}

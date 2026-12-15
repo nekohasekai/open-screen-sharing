@@ -77,7 +77,7 @@ public static class AvailabilityProbe
                 length += count;
             }
             var received = banner.AsSpan(0, length);
-            if (received.StartsWith("RFB 003.889"u8))
+            if (received.StartsWith("RFB 003.889"u8) || received.StartsWith("RFB 003.888"u8))
             {
                 return Answer.Mac;
             }

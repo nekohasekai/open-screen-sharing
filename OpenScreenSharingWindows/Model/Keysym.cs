@@ -42,11 +42,9 @@ public static class Keysym
     public const uint CommandLeft = 0xffeb;
     public const uint CommandRight = 0xffec;
 
-    public static uint Function(int number) =>
-        0xffbeu + (uint)(Math.Clamp(number, 1, 35) - 1);
+    public static uint Function(int number) => 0xffbeu + (uint)(number - 1);
 
-    public static uint Keypad(int digit) =>
-        0xffb0u + (uint)Math.Clamp(digit, 0, 9);
+    public static uint Keypad(int digit) => 0xffb0u + (uint)digit;
 
     public static uint Character(int codePoint) =>
         codePoint switch

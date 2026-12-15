@@ -138,11 +138,7 @@ public sealed partial class AddressEditorPage : SheetPage
         _endpoint = WithAddress(address);
         if (!_isNew)
         {
-            var index = _addresses.Endpoints.FindIndex(existing => existing.Id == _endpoint.Id);
-            if (index >= 0)
-            {
-                _addresses.Endpoints[index] = _endpoint;
-            }
+            _addresses.Endpoints[_addresses.Endpoints.FindIndex(existing => existing.Id == _endpoint.Id)] = _endpoint;
         }
         else if (!_addresses.Endpoints.Any(endpoint => endpoint.Address.Matches(address)))
         {
@@ -180,10 +176,7 @@ public sealed partial class AddressEditorPage : SheetPage
 
     private void OnDeleteClick(object sender, RoutedEventArgs e)
     {
-        if (_addresses.Endpoints.Count > 1)
-        {
-            _addresses.Endpoints.RemoveAll(endpoint => endpoint.Id == _endpoint.Id);
-        }
+        _addresses.Endpoints.RemoveAll(endpoint => endpoint.Id == _endpoint.Id);
         Sheet.GoBack();
     }
 }

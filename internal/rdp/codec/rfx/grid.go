@@ -36,9 +36,8 @@ type tileGrid struct {
 }
 
 func (g *tileGrid) reset(width, height int) {
-	g.width = max(width, 0)
-	g.height = max(height, 0)
-	words := (g.width*g.height + 63) / 64
+	g.width, g.height = width, height
+	words := (width*height + 63) / 64
 	if cap(g.bits) < words {
 		g.bits = make([]uint64, words)
 	} else {
@@ -48,7 +47,7 @@ func (g *tileGrid) reset(width, height int) {
 }
 
 func (g *tileGrid) contains(x, y int) bool {
-	return x >= 0 && y >= 0 && x < g.width && y < g.height
+	return x < g.width && y < g.height
 }
 
 func (g *tileGrid) set(x, y int) bool {

@@ -6,8 +6,7 @@
     xmlns:app="using:Io.Nekohasekai.ScreenSharing.App"
     xmlns:local="using:Io.Nekohasekai.ScreenSharing.Update"
     Title="{x:Bind DialogTitle}"
-    Opened="OnOpened"
-    Closing="OnClosing">
+    Opened="OnOpened">
 
     <ContentDialog.Resources>
         <Thickness x:Key="ContentDialogTitleMargin">0,0,0,2</Thickness>

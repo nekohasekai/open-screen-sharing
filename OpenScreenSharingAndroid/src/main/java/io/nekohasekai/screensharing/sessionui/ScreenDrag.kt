@@ -6,6 +6,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Point
 import android.os.SystemClock
+import android.view.DragEvent
 import android.view.View
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -26,54 +27,74 @@ class ScreenDrag(
 ) {
     data class TouchKey(val downTime: Long, val pointerId: Int)
 
+    private class Drag(val offer: RemoteDragOffer, val folder: File)
+
     private var attemptedTouch: TouchKey? = null
     var takenTouch: TouchKey? = null
         private set
-    private var session: Any? = null
-    private var offer: RemoteDragOffer? = null
-    private var folder: File? = null
+    private var drag: Drag? = null
     private var relative = false
     private var last: Pair<Offset, Long>? = null
     private var isOverMac = true
     private var droppedOnMac = false
 
-    val isDragging: Boolean get() = session != null
-
-    fun owns(localState: Any?): Boolean = localState != null && localState === session
+    val isDragging: Boolean get() = drag != null
 
     fun begin(
         touch: TouchKey,
         location: Offset,
         relative: Boolean,
     ) {
-        if (controller.remoteDragOffer == null || session != null || touch == attemptedTouch) return
+        if (controller.remoteDragOffer == null || drag != null || touch == attemptedTouch) return
         attemptedTouch = touch
         this.relative = relative
         last = location to SystemClock.uptimeMillis()
         val offer = controller.takeRemoteDrag() ?: return
-        if (offer.items.isEmpty()) return
         val folder = File(RemoteFileProvider.dragsFolder, UUID.randomUUID().toString())
         val offered = RemoteFileProvider.offer(controller, offer.items, folder)
         val description = ClipDescription(offered.first().name, offered.map { it.mimeType }.distinct().toTypedArray())
         val clip = ClipData(description, ClipData.Item(offered.first().uri))
         for (item in offered.drop(1)) clip.addItem(ClipData.Item(item.uri))
-        val session = Any()
-        this.session = session
-        this.offer = offer
-        this.folder = folder
+        val drag = Drag(offer, folder)
+        this.drag = drag
         takenTouch = touch
         isOverMac = true
         droppedOnMac = false
-        if (view.startDragAndDrop(clip, Preview(), session, View.DRAG_FLAG_GLOBAL or View.DRAG_FLAG_GLOBAL_URI_READ)) return
+        if (view.startDragAndDrop(clip, Preview(drag), drag, View.DRAG_FLAG_GLOBAL or View.DRAG_FLAG_GLOBAL_URI_READ)) return
         RemoteFileProvider.discard(folder)
-        this.session = null
-        this.offer = null
-        this.folder = null
+        finish()
+    }
+
+    fun onDragEvent(event: DragEvent): Boolean {
+        val drag = drag?.takeIf { it === event.localState } ?: return false
+        when (event.action) {
+            DragEvent.ACTION_DRAG_LOCATION -> moved(drag, Offset(event.x, event.y))
+            DragEvent.ACTION_DRAG_EXITED -> {
+                last = null
+                setOverMac(drag, false)
+            }
+            DragEvent.ACTION_DROP -> {
+                moved(drag, Offset(event.x, event.y))
+                if (!isOverMac) return false
+                droppedOnMac = true
+                controller.release(PointerButtons.Primary)
+            }
+            DragEvent.ACTION_DRAG_ENDED -> {
+                if (!droppedOnMac) controller.cancelRemoteDrag()
+                if (droppedOnMac || !event.result) RemoteFileProvider.discard(drag.folder)
+                finish()
+            }
+        }
+        return true
+    }
+
+    private fun finish() {
+        drag = null
         takenTouch = null
         last = null
     }
 
-    fun moved(location: Offset) {
+    private fun moved(drag: Drag, location: Offset) {
         val now = SystemClock.uptimeMillis()
         val surface = view.surface
         if (relative) {
@@ -81,74 +102,43 @@ class ScreenDrag(
                 val delta = location - previous
                 input.movePointer(delta, delta.getDistance() / max((now - time) / 1000f, 0.001f))
             }
-            setOverMac(true)
+            setOverMac(drag, true)
         } else if (surface.imageRect.intersect(Rect(0f, 0f, view.width.toFloat(), view.height.toFloat())).contains(location)) {
             controller.movePointer(surface.imagePoint(location))
-            setOverMac(true)
+            setOverMac(drag, true)
         } else {
-            setOverMac(false)
+            setOverMac(drag, false)
         }
         last = location to now
     }
 
-    fun exited() {
-        last = null
-        setOverMac(false)
-    }
-
-    fun drop(location: Offset): Boolean {
-        moved(location)
-        if (!isOverMac) return false
-        droppedOnMac = true
-        controller.release(PointerButtons.Primary)
-        return true
-    }
-
-    fun ended(result: Boolean) {
-        if (!droppedOnMac) controller.cancelRemoteDrag()
-        val folder = folder
-        if (folder != null && (droppedOnMac || !result)) RemoteFileProvider.discard(folder)
-        session = null
-        offer = null
-        this.folder = null
-        takenTouch = null
-        last = null
-    }
-
-    private fun setOverMac(over: Boolean) {
-        if (over == isOverMac || session == null) return
+    private fun setOverMac(drag: Drag, over: Boolean) {
+        if (over == isOverMac) return
         isOverMac = over
-        view.updateDragShadow(Preview())
+        view.updateDragShadow(Preview(drag))
     }
 
-    private inner class Preview : View.DragShadowBuilder() {
-        private val image = offer?.image
+    private inner class Preview(drag: Drag) : View.DragShadowBuilder() {
+        private val image = drag.offer.image
         private val icon = if (image != null) {
             null
         } else {
             ContextCompat.getDrawable(
                 this@ScreenDrag.view.context,
-                if (offer?.items?.firstOrNull()?.isFolder == true) R.drawable.input_drag_folder else R.drawable.input_drag_file,
+                if (drag.offer.items.first().isFolder) R.drawable.input_drag_folder else R.drawable.input_drag_file,
             )
         }
         private val width: Int
         private val height: Int
 
         init {
-            val scale = this@ScreenDrag.view.surface.displayScale
-            when {
-                image != null -> {
-                    width = max(1, (image.width * scale).roundToInt())
-                    height = max(1, (image.height * scale).roundToInt())
-                }
-                icon != null -> {
-                    width = (ICON_SIZE * this@ScreenDrag.view.resources.displayMetrics.density).roundToInt()
-                    height = width
-                }
-                else -> {
-                    width = 1
-                    height = 1
-                }
+            if (image != null) {
+                val scale = this@ScreenDrag.view.surface.displayScale
+                width = max(1, (image.width * scale).roundToInt())
+                height = max(1, (image.height * scale).roundToInt())
+            } else {
+                width = (ICON_SIZE * this@ScreenDrag.view.resources.displayMetrics.density).roundToInt()
+                height = width
             }
         }
 

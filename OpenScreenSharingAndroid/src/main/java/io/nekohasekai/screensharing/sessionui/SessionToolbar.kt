@@ -25,15 +25,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.absolutePadding
-import androidx.compose.foundation.layout.captionBar
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material.icons.Icons
@@ -100,13 +95,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import io.nekohasekai.screensharing.R
 import io.nekohasekai.screensharing.model.AppSettings
-import io.nekohasekai.screensharing.model.FloatingToolbarAnchor
-import io.nekohasekai.screensharing.model.FloatingToolbarDirection
 import io.nekohasekai.screensharing.model.FloatingToolbarEdge
-import io.nekohasekai.screensharing.model.FloatingToolbarPlacement
-import io.nekohasekai.screensharing.model.ToolbarLayout
-import io.nekohasekai.screensharing.model.ToolbarPlan
-import io.nekohasekai.screensharing.session.Letterbox
 import io.nekohasekai.screensharing.session.SessionController
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -150,24 +139,9 @@ private val LocalBarTooltipPosition = staticCompositionLocalOf { TooltipAnchorPo
 
 private val barItemShape = RoundedCornerShape(12.dp)
 
-@Composable
-fun BoxScope.FloatingToolbar(
-    controller: SessionController,
-    plan: ToolbarPlan,
-    dock: ToolbarDock?,
-    closes: Boolean,
-    onClose: () -> Unit,
-) {
-    if (dock != null) {
-        Docked(controller, plan, dock, closes, onClose)
-    } else {
-        Floating(controller, closes, onClose)
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun BoxScope.Docked(
+fun BoxScope.DockedToolbar(
     controller: SessionController,
     plan: ToolbarPlan,
     dock: ToolbarDock,
@@ -200,8 +174,12 @@ private fun BoxScope.Docked(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Floating(
+fun FloatingToolbar(
     controller: SessionController,
+    plan: ToolbarPlan,
+    placement: FloatingToolbarPlacement,
+    insets: WindowInsets,
+    obstructions: ScreenObstructions,
     closes: Boolean,
     onClose: () -> Unit,
 ) {
@@ -226,7 +204,7 @@ private fun Floating(
     val nearHandle = controller.isPointerNearToolbarHandle
     LaunchedEffect(visible, dragPoint != null, isSnapping, nearHandle, controller.isToolbarStashed, anchor) {
         if (visible || dragPoint != null || isSnapping || nearHandle) {
-            if (controller.isToolbarStashed) controller.isToolbarStashed = false
+            controller.isToolbarStashed = false
             return@LaunchedEffect
         }
         if (controller.isToolbarStashed) return@LaunchedEffect
@@ -235,12 +213,10 @@ private fun Floating(
     }
 
     val layoutDirection = LocalLayoutDirection.current
-    val floatingInsets = WindowInsets.systemBars.union(WindowInsets.captionBar).union(WindowInsets.ime)
-    val extraBottomPx = if (controller.isKeyboardVisible) with(density) { 64.dp.roundToPx() } else 0
-    val insetLeftPx = floatingInsets.getLeft(density, layoutDirection)
-    val insetTopPx = floatingInsets.getTop(density)
-    val insetRightPx = floatingInsets.getRight(density, layoutDirection)
-    val insetBottomPx = floatingInsets.getBottom(density) + extraBottomPx
+    val insetLeftPx = insets.getLeft(density, layoutDirection)
+    val insetTopPx = insets.getTop(density)
+    val insetRightPx = insets.getRight(density, layoutDirection)
+    val insetBottomPx = insets.getBottom(density)
     val touchesEdge =
         when (anchor.edge) {
             FloatingToolbarEdge.Left -> insetLeftPx == 0
@@ -248,49 +224,21 @@ private fun Floating(
             FloatingToolbarEdge.Top -> insetTopPx == 0
             FloatingToolbarEdge.Bottom -> insetBottomPx == 0
         }
-    val localDpObstructions =
-        FloatingToolbarAnchor.localObstructions(
-            obstructions = controller.screenObstructions,
-            density = density.density,
+    val localPxObstructions =
+        FloatingToolbarGeometry.localObstructions(
+            obstructions = obstructions,
+            density = 1f,
             insetLeftPx = insetLeftPx,
             insetTopPx = insetTopPx,
             insetRightPx = insetRightPx,
             insetBottomPx = insetBottomPx,
         )
-    val localPxObstructions =
-        ScreenObstructions(
-            occlusions =
-            localDpObstructions.occlusions.map {
-                Rect(
-                    it.left * density.density,
-                    it.top * density.density,
-                    it.right * density.density,
-                    it.bottom * density.density,
-                )
-            },
-            topLeft = localDpObstructions.topLeft * density.density,
-            topRight = localDpObstructions.topRight * density.density,
-            bottomLeft = localDpObstructions.bottomLeft * density.density,
-            bottomRight = localDpObstructions.bottomRight * density.density,
-            density = density.density,
-        )
 
     BoxWithConstraints(
         Modifier
             .fillMaxSize()
-            .windowInsetsPadding(floatingInsets)
-            .padding(bottom = if (controller.isKeyboardVisible) 64.dp else 0.dp),
+            .windowInsetsPadding(insets),
     ) {
-        val placement =
-            FloatingToolbarPlacement.of(
-                width = maxWidth,
-                height = maxHeight,
-                anchor = anchor,
-                itemWidth = ToolbarLayout.itemSize,
-                closes = closes,
-                obstructions = localDpObstructions,
-            )
-        val floatingPlan = ToolbarLayout.layout(controller).plan(controller, placement.slots)
         val widthPx = with(density) { maxWidth.toPx() }
         val heightPx = with(density) { maxHeight.toPx() }
         val ballSizePx = with(density) { ToolbarLayout.itemSize.toPx() }
@@ -440,7 +388,7 @@ private fun Floating(
 
                     fun finish(projected: Offset) {
                         val nextAnchor =
-                            FloatingToolbarAnchor.snap(
+                            FloatingToolbarGeometry.snap(
                                 projected,
                                 currentWidthPx,
                                 currentHeightPx,
@@ -494,7 +442,7 @@ private fun Floating(
                             grabOffset = (rootFinger - rootContainer) - startCenter
                             controller.isToolbarStashed = false
                             dragPoint =
-                                FloatingToolbarAnchor.clampBall(
+                                FloatingToolbarGeometry.clampBall(
                                     startCenter,
                                     currentWidthPx,
                                     currentHeightPx,
@@ -510,7 +458,7 @@ private fun Floating(
                             val rootContainer = containerCoords?.localToRoot(Offset.Zero) ?: Offset.Zero
                             velocityTracker.addPosition(change.uptimeMillis, rootFinger)
                             dragPoint =
-                                FloatingToolbarAnchor.clampBall(
+                                FloatingToolbarGeometry.clampBall(
                                     (rootFinger - rootContainer) - grabOffset,
                                     currentWidthPx,
                                     currentHeightPx,
@@ -587,7 +535,7 @@ private fun Floating(
                 ) {
                     Bar(
                         controller,
-                        floatingPlan,
+                        plan,
                         closes,
                         onClose,
                         vertical = placement.direction.vertical,
@@ -607,30 +555,29 @@ private fun Floating(
             val ballX = hitLeft.roundToInt()
             val ballY = hitTop.roundToInt()
             layout(constraints.maxWidth, constraints.maxHeight) {
-                if (barPlaceable != null && barPlaceable.width > 0 && barPlaceable.height > 0) {
-                    val anchorCenter = snappedCenterPx
+                if (barPlaceable != null) {
                     val clampedBarX =
-                        FloatingToolbarAnchor.clamp(
-                            anchorCenter.x - barPlaceable.width / 2f,
+                        FloatingToolbarGeometry.clamp(
+                            snappedCenterPx.x - barPlaceable.width / 2f,
                             edgeMarginPx,
                             constraints.maxWidth - edgeMarginPx - barPlaceable.width,
                         ).roundToInt()
                     val clampedBarY =
-                        FloatingToolbarAnchor.clamp(
-                            anchorCenter.y - barPlaceable.height / 2f,
+                        FloatingToolbarGeometry.clamp(
+                            snappedCenterPx.y - barPlaceable.height / 2f,
                             edgeMarginPx,
                             constraints.maxHeight - edgeMarginPx - barPlaceable.height,
                         ).roundToInt()
                     val (barX, barY) =
                         when (placement.direction) {
                             FloatingToolbarDirection.Right ->
-                                (anchorCenter.x + ballSizePx / 2f + gapPx).roundToInt() to clampedBarY
+                                (snappedCenterPx.x + ballSizePx / 2f + gapPx).roundToInt() to clampedBarY
                             FloatingToolbarDirection.Left ->
-                                (anchorCenter.x - ballSizePx / 2f - gapPx - barPlaceable.width).roundToInt() to clampedBarY
+                                (snappedCenterPx.x - ballSizePx / 2f - gapPx - barPlaceable.width).roundToInt() to clampedBarY
                             FloatingToolbarDirection.Down ->
-                                clampedBarX to (anchorCenter.y + ballSizePx / 2f + gapPx).roundToInt()
+                                clampedBarX to (snappedCenterPx.y + ballSizePx / 2f + gapPx).roundToInt()
                             FloatingToolbarDirection.Up ->
-                                clampedBarX to (anchorCenter.y - ballSizePx / 2f - gapPx - barPlaceable.height).roundToInt()
+                                clampedBarX to (snappedCenterPx.y - ballSizePx / 2f - gapPx - barPlaceable.height).roundToInt()
                         }
                     barPlaceable.place(barX, barY)
                 }
@@ -751,7 +698,7 @@ private fun Bar(
                 if (plan.inBar.isNotEmpty()) {
                     AxisStack(vertical, Modifier, 0.dp) {
                         for (command in plan.inBar) {
-                            key(command) { SessionCommandView(command, controller, SessionCommandStyle.BarItem) }
+                            key(command) { SessionCommandBarItem(command, controller) }
                         }
                     }
                 }

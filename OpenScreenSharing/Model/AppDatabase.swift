@@ -6,14 +6,7 @@ import UIKit
 #endif
 
 enum AppDatabase {
-    private static let url: URL = {
-        #if os(iOS)
-        let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        #else
-        let directory = AppDirectory.group
-        #endif
-        return directory.appendingPathComponent("Screen Sharing.sqlite")
-    }()
+    private static let url = AppDirectory.support.appendingPathComponent("Screen Sharing.sqlite")
 
     static let shared: DatabaseQueue = Demo.current?.database ?? open()
 

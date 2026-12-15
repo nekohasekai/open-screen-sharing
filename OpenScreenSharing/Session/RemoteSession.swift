@@ -29,7 +29,6 @@ nonisolated protocol RemoteSession: AnyObject, Sendable {
     func selectDisplay(_ selection: DisplaySelection)
     func setQuality(_ quality: SessionQuality)
     func startHighPerformance()
-    func startHighPerformanceWithConnection()
     func uploadFile(_ localURL: URL, remoteFolder: String) throws -> Int64
     func downloadFile(_ remotePath: String, localFolder: URL) throws -> Int64
     func downloadFiles(_ remotePaths: [String], localFolder: URL) throws
@@ -164,7 +163,7 @@ nonisolated enum SessionEvent: Sendable {
 
 typealias ClipboardContent = [[String: Data]]
 
-nonisolated struct FileTransferError: Error, Equatable, Sendable {
+nonisolated struct FileTransferError: LocalizedError, Equatable, Sendable {
     enum Kind: Equatable, Sendable {
         case cancelled
         case notAllowed
@@ -186,6 +185,8 @@ nonisolated struct FileTransferError: Error, Equatable, Sendable {
         self.kind = kind
         self.message = message
     }
+
+    var errorDescription: String? { message }
 }
 
 nonisolated struct RemoteDragItem: Sendable {

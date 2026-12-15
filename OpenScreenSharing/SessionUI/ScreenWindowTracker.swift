@@ -177,8 +177,8 @@ final class ScreenWindowTracker {
 
 extension UIWindowScene {
     // Duo uses 466×678 and 669×951 point canvases. The inner panel's native pixel size can differ from the canvas at 3x.
-    fileprivate var isDuoInnerDisplay: Bool {
-        guard DeviceModel.identifier == "iPhone19,4" else { return false }
+    var isDuoInnerDisplay: Bool {
+        guard DeviceModel.isDuo else { return false }
         let size = screen.bounds.size
         return min(size.width, size.height) >= 600
     }
@@ -197,16 +197,6 @@ extension UIWindowScene {
         } else {
             false
         }
-    }
-}
-
-final class AppDelegate: NSObject, UIApplicationDelegate {
-    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
-        // On iOS 27.1–27.3, -[UIApplication _supportedInterfaceOrientationsForWindow:] strips upside-down
-        // from .all on iPhone. With no app mask, -[UIViewController __supportedInterfaceOrientations] uses
-        // the hosting controller's own four orientations on the Duo inner display.
-        if #unavailable(iOS 27.4), window?.windowScene?.isDuoInnerDisplay == true { return [] }
-        return .all
     }
 }
 #endif

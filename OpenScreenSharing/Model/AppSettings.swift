@@ -92,7 +92,7 @@ final class AppSettings {
         cursorStyle = store.value(CursorStyle.self, for: Key.cursorStyle) ?? .system
         pictureFillsScreen = store.value(Bool.self, for: Key.pictureFillsScreen) ?? true
         #if os(iOS)
-        pinchZooms = store.value(Bool.self, for: Key.pinchZooms) ?? (UIDevice.current.userInterfaceIdiom == .phone && DeviceModel.identifier != "iPhone19,4")
+        pinchZooms = store.value(Bool.self, for: Key.pinchZooms) ?? (UIDevice.current.userInterfaceIdiom == .phone && !DeviceModel.isDuo)
         usesTabBar = store.value(Bool.self, for: Key.usesTabBar) ?? false
         #else
         hasCameraHousing = FullScreenCameraHousing.isAvailable

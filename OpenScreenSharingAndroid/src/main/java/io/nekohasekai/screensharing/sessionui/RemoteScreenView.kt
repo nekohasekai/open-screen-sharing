@@ -5,11 +5,11 @@ import android.content.Context
 import android.content.pm.ActivityInfo
 import android.content.res.Configuration
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import android.view.DragEvent
+import android.view.HapticFeedbackConstants
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.PointerIcon
@@ -19,7 +19,10 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.widget.FrameLayout
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.res.stringResource
@@ -29,35 +32,45 @@ import androidx.core.view.WindowInsetsAnimationCompat
 import androidx.core.view.WindowInsetsCompat
 import io.nekohasekai.screensharing.R
 import io.nekohasekai.screensharing.model.AppSettings
-import io.nekohasekai.screensharing.session.CursorShape
-import io.nekohasekai.screensharing.session.Letterbox
 import io.nekohasekai.screensharing.session.PointerButtons
+import io.nekohasekai.screensharing.session.RemoteScreenHost
+import io.nekohasekai.screensharing.session.ScaleMode
 import io.nekohasekai.screensharing.session.SessionController
 import io.nekohasekai.screensharing.session.SessionMode
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
-@SuppressLint("ViewConstructor")
-class RemoteScreenView(context: Context, val controller: SessionController) : FrameLayout(context) {
-    val surface: RemoteScreenSurface = object : RemoteScreenSurface(context, controller) {
-        override fun setKeyboardVisible(visible: Boolean) = keyInput.setKeyboardVisible(visible)
+data class Letterbox(
+    val left: Rect,
+    val top: Rect,
+    val topBetweenCorners: Rect?,
+)
 
-        override fun forgetTypedText() = keyInput.forgetTypedText()
-    }
+@SuppressLint("ViewConstructor")
+class RemoteScreenView(context: Context, val controller: SessionController) :
+    FrameLayout(context),
+    RemoteScreenHost {
+    var letterbox: Letterbox? by mutableStateOf(null)
+        private set
+    var obstructions: ScreenObstructions by mutableStateOf(ScreenObstructions())
+        private set
+    var debugInfoObstructions: ScreenObstructions? by mutableStateOf(null)
+        private set
 
     val windowTracker = ScreenWindowTracker(
         this,
-        report = { area, scale, screen -> controller.displayAreaDidChange(area, scale, screen) },
-        windowResized = { size -> controller.windowSizeDidChange(size) },
+        report = controller::displayAreaDidChange,
+        windowResized = controller::windowSizeDidChange,
     )
 
-    private val mainHandler = Handler(Looper.getMainLooper())
+    val surface = RemoteScreenSurface(this)
+
     private val density = resources.displayMetrics.density
     private val loupePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = ScreenObstructions.LOUPE_BORDER_WIDTH * density
-        color = android.graphics.Color.argb(217, 255, 255, 255)
+        color = Color.argb(217, 255, 255, 255)
     }
     private var loupeFrame: Rect? = null
     private var lastInsets: WindowInsets? = null
@@ -73,7 +86,7 @@ class RemoteScreenView(context: Context, val controller: SessionController) : Fr
     }
 
     init {
-        setBackgroundColor(android.graphics.Color.BLACK)
+        setBackgroundColor(Color.BLACK)
         addView(surface, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         isFocusable = true
         isFocusableInTouchMode = true
@@ -84,25 +97,6 @@ class RemoteScreenView(context: Context, val controller: SessionController) : Fr
     val keyInput = KeyInputProxy(this, controller)
 
     init {
-        val inputDelegate = surface.delegate
-        surface.delegate = object : RemoteScreenSurface.Delegate {
-            override fun drawnCursor(shape: CursorShape?, visible: Boolean, scale: Float): DrawnCursor? {
-                val shownBySystem = input.showsCursorAsPointer(shape, visible, scale)
-                val cursor = input.localPointer(shape, scale) ?: shape ?: return null
-                return DrawnCursor(cursor, shownBySystem)
-            }
-
-            override fun cursorDidRender(rect: Rect?) = inputDelegate.cursorDidRender(rect)
-
-            override fun loupe(icon: Rect?): LoupeSpot? = this@RemoteScreenView.loupe(icon)
-
-            override fun geometryDidChange() {
-                inputDelegate.geometryDidChange()
-                controller.letterbox = measureLetterbox()
-                controller.screenObstructions = windowTracker.obstructions
-                controller.debugInfoObstructions = windowTracker.obstructions.takeIf { windowTracker.fillsScreen }
-            }
-        }
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
         contentDescription = context.getString(R.string.screen_screen_of, controller.title)
         ViewCompat.addAccessibilityAction(this, context.getString(R.string.screen_click)) { _, _ ->
@@ -147,6 +141,26 @@ class RemoteScreenView(context: Context, val controller: SessionController) : Fr
         surface.keyboardTop = coveredKeyboardTop()
         surface.setNeedsRender()
     }
+
+    fun pictureGeometryDidChange() {
+        letterbox = measureLetterbox()
+        obstructions = windowTracker.obstructions
+        debugInfoObstructions = windowTracker.obstructions.takeIf { windowTracker.fillsScreen }
+    }
+
+    override fun backgroundStateDidChange() = surface.backgroundStateDidChange()
+
+    override fun imageSizeDidChange() = surface.imageSizeDidChange()
+
+    override fun applyScale(scale: ScaleMode) = surface.applyScale(scale)
+
+    override fun ringBell() {
+        performHapticFeedback(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) HapticFeedbackConstants.REJECT else HapticFeedbackConstants.LONG_PRESS)
+    }
+
+    override fun forgetTypedText() = keyInput.forgetTypedText()
+
+    override fun setKeyboardVisible(visible: Boolean) = keyInput.setKeyboardVisible(visible)
 
     var accessoryBarWindowTop: Float? = null
         set(value) {
@@ -197,7 +211,7 @@ class RemoteScreenView(context: Context, val controller: SessionController) : Fr
         )
     }
 
-    private fun loupe(icon: Rect?): LoupeSpot? {
+    fun loupe(icon: Rect?): LoupeSpot? {
         val bounds = bounds
         val spot = if (windowTracker.fillsScreen && icon != null && bounds.overlaps(icon)) windowTracker.obstructions.loupe(icon, bounds) else null
         if (spot == null) {
@@ -234,8 +248,10 @@ class RemoteScreenView(context: Context, val controller: SessionController) : Fr
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        controller.screen = this
         viewTreeObserver.addOnPreDrawListener(preDrawListener)
-        windowTracker.windowDidChange()
+        windowTracker.attach()
+        input.attachmentDidChange(true)
         geometryDidChange()
         post { takeKeyFocus() }
     }
@@ -244,8 +260,9 @@ class RemoteScreenView(context: Context, val controller: SessionController) : Fr
         viewTreeObserver.removeOnPreDrawListener(preDrawListener)
         controller.releaseAllKeys()
         windowTracker.detach()
+        input.attachmentDidChange(false)
+        if (controller.screen === this) controller.screen = null
         super.onDetachedFromWindow()
-        mainHandler.post { input.windowDidChange() }
     }
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
@@ -275,6 +292,7 @@ class RemoteScreenView(context: Context, val controller: SessionController) : Fr
     override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
         super.onWindowFocusChanged(hasWindowFocus)
         keyInput.onWindowFocusChanged(hasWindowFocus)
+        input.updatePointerCapture()
         if (!hasWindowFocus) {
             controller.releaseHeldKeys()
         }
@@ -302,7 +320,7 @@ class RemoteScreenView(context: Context, val controller: SessionController) : Fr
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean = keyInput.dispatchKeyEvent(event) || super.dispatchKeyEvent(event)
 
-    override fun onCheckIsTextEditor(): Boolean = keyInput.onCheckIsTextEditor()
+    override fun onCheckIsTextEditor(): Boolean = true
 
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection? = keyInput.onCreateInputConnection(outAttrs)
 }
@@ -314,7 +332,6 @@ fun RemoteScreen(controller: SessionController, modifier: Modifier = Modifier, o
         AndroidView(
             factory = { context -> RemoteScreenView(context, controller).also(onView) },
             modifier = modifier,
-            onRelease = { view -> view.input.detach() },
             update = { view ->
                 val tracker = view.windowTracker
                 tracker.setMatchesWindow(controller.wantsVirtualDisplay)

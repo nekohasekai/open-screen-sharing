@@ -85,9 +85,7 @@ class CursorTheme(val directory: File) {
                 else -> listOf("move", "all-scroll")
             }
         }
-        val role = (roles + "default").firstOrNull { it in cursors } ?: return null
-        val frames = cursors.getValue(role)
-        val frame = frames.firstOrNull { it.scale >= scale } ?: frames.lastOrNull() ?: return null
+        val frame = frame(cursors.getValue((roles + "default").first { it in cursors }), scale)
         val image = image(frame.file) ?: return null
         return Drawn(image, Offset((frame.hotspotX / frame.scale).toFloat(), (frame.hotspotY / frame.scale).toFloat()), frame.scale.toFloat())
     }
@@ -95,14 +93,15 @@ class CursorTheme(val directory: File) {
     fun previewImages(scale: Float): List<Preview> {
         previews?.let { (cachedScale, images) -> if (cachedScale == scale) return images }
         val images = previewRoles.asSequence().mapNotNull { role ->
-            val frames = cursors[role] ?: return@mapNotNull null
-            val frame = frames.firstOrNull { it.scale >= scale } ?: frames.lastOrNull() ?: return@mapNotNull null
+            val frame = frame(cursors[role] ?: return@mapNotNull null, scale)
             val image = image(frame.file) ?: return@mapNotNull null
             Preview(croppedToContent(image), frame.scale.toFloat())
         }.take(PREVIEW_COUNT).toList()
         previews = scale to images
         return images
     }
+
+    private fun frame(frames: List<Frame>, scale: Float): Frame = frames.firstOrNull { it.scale >= scale } ?: frames.last()
 
     private fun image(file: String): Bitmap? {
         images[file]?.let { return it }
@@ -146,10 +145,8 @@ object CursorThemeStore {
     var isImporting by mutableStateOf(false)
         private set
 
-    val directory: Result<File> by lazy {
-        runCatching {
-            File(App.instance.filesDir, "CursorThemes").also { Files.createDirectories(it.toPath()) }
-        }
+    private val directory: File by lazy {
+        File(App.instance.filesDir, "CursorThemes").also { Files.createDirectories(it.toPath()) }
     }
 
     private val collator: Collator = Collator.getInstance().also { (it as? RuleBasedCollator)?.numericCollation = true }
@@ -161,7 +158,6 @@ object CursorThemeStore {
     fun theme(id: String): CursorTheme? = themes.firstOrNull { it.id == id }
 
     suspend fun importFile(uri: Uri) {
-        val directory = directory.getOrThrow()
         isImporting = true
         try {
             withContext(Dispatchers.IO) {
@@ -251,7 +247,7 @@ object CursorThemeStore {
     }
 
     private fun reload() {
-        val entries = directory.getOrNull()?.listFiles()?.filter { !it.name.startsWith(".") }.orEmpty()
+        val entries = directory.listFiles()!!.filter { !it.name.startsWith(".") }
         val existing = themes.associateBy { it.id }
         themes = entries.mapNotNull { entry ->
             existing[entry.name] ?: try {

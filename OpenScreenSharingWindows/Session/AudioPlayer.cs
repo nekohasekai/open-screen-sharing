@@ -252,7 +252,6 @@ internal sealed unsafe class AudioPlayer : WasapiWorker
     private const long BufferDuration = 300_000;
 
     private readonly Action<Exception> _failed;
-    private readonly int _rate;
     private readonly double _sampleRate;
     private readonly int _channels;
     private readonly int _outputChannels;
@@ -283,18 +282,17 @@ internal sealed unsafe class AudioPlayer : WasapiWorker
         : base(Wasapi.EDataFlowRender, Wasapi.ERoleMultimedia)
     {
         _failed = failed;
-        _rate = format.SampleRate;
         _sampleRate = format.SampleRate;
         _channels = Math.Max(1, format.Channels);
         _outputChannels = Math.Min(_channels, 2);
         _packetFrames = Math.Max(1, format.FramesPerPacket);
         _fadeFrames = AudioOutput.FadeFrames(_sampleRate);
-        if (format.FormatID != AudioFormat.LinearPcm)
+        if (format.FormatId != AudioFormat.LinearPcm)
         {
-            _decoder = NativeAudioDecoder.Create(_rate, _channels, format.MagicCookie);
+            _decoder = NativeAudioDecoder.Create(format.SampleRate, _channels, format.MagicCookie);
             _decoded = new float[Math.Max(_packetFrames * 4, 4096) * _channels];
         }
-        _ring = new AudioRing(_outputChannels, 2 * _rate);
+        _ring = new AudioRing(_outputChannels, 2 * format.SampleRate);
         _ring.Target = (long)(MinimumTarget * _sampleRate);
         Start("AudioPlayer");
     }
@@ -334,7 +332,7 @@ internal sealed unsafe class AudioPlayer : WasapiWorker
         var output = new AudioOutput(_ring, _sampleRate);
         var stream = new WasapiStream<IAudioRenderClient>(
             device,
-            WaveFormatExtensible.CreateIeeeFloat(_rate, _outputChannels),
+            WaveFormatExtensible.CreateIeeeFloat((int)_sampleRate, _outputChannels),
             BufferDuration,
             Wasapi.IidIAudioRenderClient,
             "AudioPlayer.WASAPI",

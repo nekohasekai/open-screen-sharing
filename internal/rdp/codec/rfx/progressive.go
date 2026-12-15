@@ -50,8 +50,6 @@ var progressiveFullQuant [3]quantValues
 type ProgressiveSurface struct {
 	width      int
 	height     int
-	gridWidth  int
-	gridHeight int
 	tiles      []*progressiveTile
 	frame      uint64
 	frameTiles tileGrid
@@ -90,11 +88,8 @@ type progressiveJob struct {
 
 func NewProgressiveSurface(width, height int) *ProgressiveSurface {
 	gridWidth, gridHeight := (width+tileSize-1)/tileSize, (height+tileSize-1)/tileSize
-	s := &ProgressiveSurface{
-		width: width, height: height,
-		gridWidth: gridWidth, gridHeight: gridHeight,
-		tiles: make([]*progressiveTile, gridWidth*gridHeight),
-	}
+	s := &ProgressiveSurface{width: width, height: height, tiles: make([]*progressiveTile, gridWidth*gridHeight)}
+	s.grid.reset(gridWidth, gridHeight)
 	s.frameTiles.reset(gridWidth, gridHeight)
 	return s
 }
@@ -219,7 +214,7 @@ func (s *ProgressiveSurface) decodeRegion(body []byte, dst *bgra.Image, updated 
 			s.clips = append(s.clips, clip)
 		}
 	}
-	s.grid.reset(s.gridWidth, s.gridHeight)
+	s.grid.reset(s.grid.width, s.grid.height)
 	clear(s.jobs)
 	s.jobs = s.jobs[:0]
 	s.parts = s.parts[:0]
@@ -276,7 +271,7 @@ func (s *ProgressiveSurface) decodeRegion(body []byte, dst *bgra.Image, updated 
 		if len(data) != 0 {
 			return updated, E.New("rfx: progressive tile has ", len(data), " trailing bytes")
 		}
-		if xIdx >= s.gridWidth || yIdx >= s.gridHeight {
+		if !s.grid.contains(xIdx, yIdx) {
 			continue
 		}
 		job.origin = image.Pt(xIdx*tileSize, yIdx*tileSize)
@@ -289,7 +284,7 @@ func (s *ProgressiveSurface) decodeRegion(body []byte, dst *bgra.Image, updated 
 		if s.grid.set(xIdx, yIdx) {
 			duplicate = true
 		}
-		index := yIdx*s.gridWidth + xIdx
+		index := yIdx*s.grid.width + xIdx
 		job.tile = s.tiles[index]
 		if job.tile == nil && blockType != progressiveTileUpgrade {
 			job.tile = new(progressiveTile)
@@ -334,7 +329,7 @@ func (s *ProgressiveSurface) decodeRegion(body []byte, dst *bgra.Image, updated 
 	})
 
 	var tileErr error
-	s.grid.reset(s.gridWidth, s.gridHeight)
+	s.grid.reset(s.grid.width, s.grid.height)
 	for i := range s.jobs {
 		job := &s.jobs[i]
 		x, y := job.origin.X/tileSize, job.origin.Y/tileSize
@@ -365,7 +360,7 @@ func (s *ProgressiveSurface) reuseFrameTiles(remaining *int) error {
 		for word != 0 {
 			index := wordIndex*64 + bits.TrailingZeros64(word)
 			word &= word - 1
-			x, y := index%s.gridWidth, index/s.gridWidth
+			x, y := index%s.grid.width, index/s.grid.width
 			if s.grid.test(x, y) {
 				continue
 			}

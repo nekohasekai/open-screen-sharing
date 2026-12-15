@@ -5,8 +5,8 @@ nonisolated private struct SessionControllerKey: FocusedValueKey {
     typealias Value = SessionController
 }
 
-nonisolated private struct HomeActionsKey: FocusedValueKey {
-    typealias Value = HomeActions
+nonisolated private struct HomeRequestKey: FocusedValueKey {
+    typealias Value = HomeRequest
 }
 
 nonisolated extension FocusedValues {
@@ -15,15 +15,15 @@ nonisolated extension FocusedValues {
         set { self[SessionControllerKey.self] = newValue }
     }
 
-    var homeActions: HomeActions? {
-        get { self[HomeActionsKey.self] }
-        set { self[HomeActionsKey.self] = newValue }
+    var homeRequest: HomeRequest? {
+        get { self[HomeRequestKey.self] }
+        set { self[HomeRequestKey.self] = newValue }
     }
 }
 
 struct AppCommands: Commands {
     @FocusedValue(\.sessionController) private var session
-    @FocusedValue(\.homeActions) private var home
+    @FocusedValue(\.homeRequest) private var home
     #if os(macOS)
     @Environment(\.openWindow) private var openWindow
     #endif
@@ -40,7 +40,7 @@ struct AppCommands: Commands {
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
             #if os(iOS)
-            Button("New Connection…") { home?.newConnection() }
+            Button("New Connection…") { home?.pending = .newConnection }
                 .modifier(ActionShortcut(action: .newConnection))
                 .disabled(!homeEnabled)
             #else
@@ -108,12 +108,14 @@ private struct ClipboardCommandItems: View {
                 Toggle(isOn: Binding(get: { session?.clipboardSharing ?? false }, set: { session?.setClipboardSharing($0) })) { Label("Sync Clipboard", systemImage: "arrow.up.arrow.down") }
                     .modifier(ActionShortcut(action: .syncClipboard))
                     .disabled(session == nil)
-                Button { session?.getClipboardFromMac() } label: { Label("Receive Clipboard", systemImage: "doc.on.clipboard") }
-                    .modifier(ActionShortcut(action: .receiveClipboard))
-                    .disabled(session?.phase != .connected || session?.clipboardSharing == true)
-                Button { session?.sendClipboardToMac() } label: { Label("Send Clipboard", systemImage: "arrow.up.doc.on.clipboard") }
-                    .modifier(ActionShortcut(action: .sendClipboard))
-                    .disabled(session?.phase != .connected || session?.clipboardSharing == true)
+                Group {
+                    Button { session?.getClipboardFromMac() } label: { Label("Receive Clipboard", systemImage: "doc.on.clipboard") }
+                        .modifier(ActionShortcut(action: .receiveClipboard))
+                        .disabled(session?.capabilities.contains(.clipboardRequest) != true)
+                    Button { session?.sendClipboardToMac() } label: { Label("Send Clipboard", systemImage: "arrow.up.doc.on.clipboard") }
+                        .modifier(ActionShortcut(action: .sendClipboard))
+                }
+                .disabled(!SessionCommand.clipboard.isAvailable(in: session) || session?.clipboardSharing == true)
             }
         }
     }
@@ -132,9 +134,9 @@ private struct ViewCommandItems: View {
                         .modifier(ActionShortcut(action: .fullScreen))
                 }
                 #endif
-                Toggle("Zoom Mode", isOn: Binding(get: { session?.isZoomModeOn ?? false }, set: { session?.setZoomMode($0) }))
+                Toggle(String(localized: SessionCommand.zoomMode.title), isOn: Binding(get: { session?.isZoomModeOn ?? false }, set: { session?.setZoomMode($0) }))
                     .modifier(ActionShortcut(action: .zoomMode))
-                    .disabled(session == nil)
+                    .disabled(!SessionCommand.zoomMode.isAvailable(in: session))
                 if session?.pictureMatchesWindow != true {
                     Button(session?.scaleMode == .fit ? "Zoom to Actual Size" : "Zoom to Fit") {
                         session?.setScale(session?.scaleMode == .fit ? .actualSize : .fit)
@@ -160,7 +162,7 @@ private struct ViewCommandItems: View {
                     Toggle("All Displays", isOn: Binding(get: { session.displaySelection == .all }, set: { _ in session.selectDisplay(.all) }))
                         .modifier(ActionShortcut(action: .allDisplays))
                 }
-                .disabled(session.phase != .connected)
+                .disabled(!SessionCommand.displays.isEnabled(in: session))
             }
             if session.map({ SessionCommand.quality.isOffered(by: $0) }) ?? true {
                 Section {
@@ -176,15 +178,15 @@ private struct ViewCommandItems: View {
                 }
             }
             Section {
-                Menu("Resolution") {
+                Menu(String(localized: SessionCommand.resolution.title)) {
                     if let session {
                         ResolutionOptions(controller: session)
                     }
                 }
-                .disabled(!(session?.offersResolution ?? false) || !(session?.isControlling ?? false))
-                Toggle("High Dynamic Range", isOn: Binding(get: { session?.hdrEnabled ?? false }, set: { session?.setHDR($0) }))
+                .disabled(!SessionCommand.resolution.isAvailable(in: session))
+                Toggle(String(localized: SessionCommand.hdr.title), isOn: Binding(get: { session?.hdrEnabled ?? false }, set: { session?.setHDR($0) }))
                     .modifier(ActionShortcut(action: .hdr))
-                    .disabled(!(session?.canUseHDR ?? false))
+                    .disabled(!SessionCommand.hdr.isAvailable(in: session))
             }
             Section {
                 #if os(iOS)
@@ -205,12 +207,12 @@ private struct SoundCommandItems: View {
 
     var body: some View {
         WithPerceptionTracking {
-            Toggle("Receive Audio", isOn: Binding(get: { session?.receivesAudio ?? false }, set: { session?.setReceivesAudio($0) }))
+            Toggle(String(localized: SessionCommand.audio.title), isOn: Binding(get: { session?.receivesAudio ?? false }, set: { session?.setReceivesAudio($0) }))
                 .modifier(ActionShortcut(action: .receiveAudio))
-                .disabled(session.map { !SessionCommand.audio.isOffered(by: $0) } ?? true)
-            Toggle("Send Audio", isOn: Binding(get: { session?.sendsAudio ?? false }, set: { session?.setSendsAudio($0) }))
+                .disabled(!SessionCommand.audio.isAvailable(in: session))
+            Toggle(String(localized: SessionCommand.sendAudio.title), isOn: Binding(get: { session?.sendsAudio ?? false }, set: { session?.setSendsAudio($0) }))
                 .modifier(ActionShortcut(action: .sendAudio))
-                .disabled(session.map { !SessionCommand.sendAudio.isOffered(by: $0) } ?? true)
+                .disabled(!SessionCommand.sendAudio.isAvailable(in: session))
         }
     }
 }
@@ -218,34 +220,32 @@ private struct SoundCommandItems: View {
 private struct ControlCommandItems: View {
     let session: SessionController?
 
-    private var controlling: Bool { session?.isControlling ?? false }
-
     var body: some View {
         WithPerceptionTracking {
             Section {
                 if let session, SessionCommand.nativeTouch.isOffered(by: session) {
-                    Toggle("Native Touch", isOn: Binding(get: { session.isNativeTouchOn }, set: { session.setNativeTouch($0) }))
-                        .disabled(!controlling)
+                    Toggle(String(localized: SessionCommand.nativeTouch.title), isOn: Binding(get: { session.isNativeTouchOn }, set: { session.setNativeTouch($0) }))
+                        .disabled(!SessionCommand.nativeTouch.isEnabled(in: session))
                 }
-                Toggle("Observe Mode", isOn: Binding(get: { session?.mode == .observe }, set: { session?.setMode($0 ? .observe : .control) }))
+                Toggle(String(localized: SessionCommand.observe.title), isOn: Binding(get: { session?.mode == .observe }, set: { session?.setMode($0 ? .observe : .control) }))
                     .modifier(ActionShortcut(action: .observe))
-                    .disabled(session.map { !SessionCommand.observe.isOffered(by: $0) || !SessionCommand.observe.isEnabled(in: $0) } ?? true)
-                Toggle("Pointer Lock", isOn: Binding(get: { session?.isPointerLockOn ?? false }, set: { session?.setPointerLock($0) }))
+                    .disabled(!SessionCommand.observe.isAvailable(in: session))
+                Toggle(String(localized: SessionCommand.pointerLock.title), isOn: Binding(get: { session?.isPointerLockOn ?? false }, set: { session?.setPointerLock($0) }))
                     .modifier(ActionShortcut(action: .pointerLock))
-                    .disabled(session.map { !SessionCommand.pointerLock.isOffered(by: $0) || !$0.canLockPointer } ?? true)
+                    .disabled(!SessionCommand.pointerLock.isAvailable(in: session))
                 #if os(iOS)
                 Button(session?.isKeyboardVisible == true ? "Hide Keyboard" : "Show Keyboard") { session?.toggleKeyboard() }
                     .modifier(ActionShortcut(action: .keyboard))
-                    .disabled(!controlling)
+                    .disabled(!SessionCommand.keyboard.isAvailable(in: session))
                 #endif
             }
             Section {
-                Menu("Quick Input") {
+                Menu(String(localized: SessionCommand.quickInput.title)) {
                     if let session {
                         QuickInputItems(controller: session)
                     }
                 }
-                .disabled(!controlling)
+                .disabled(!SessionCommand.quickInput.isAvailable(in: session))
             }
             if session?.info.platform != .pc {
                 Section {
@@ -253,7 +253,7 @@ private struct ControlCommandItems: View {
                         WithPerceptionTracking {
                             Button(String(localized: command.title)) { session?.perform(command) }
                                 .modifier(ActionShortcut(action: ShortcutAction.system(command)))
-                                .disabled(!controlling || !(session?.canPerform(command) ?? false))
+                                .disabled(!(session.map { $0.isControlling && $0.canPerform(command) } ?? false))
                         }
                     }
                 }
@@ -295,8 +295,14 @@ private struct DebugInfoToggle: View {
 
     var body: some View {
         WithPerceptionTracking {
-            Toggle("Debug Panel", isOn: Binding(get: { settings.showsDebugInfo }, set: { settings.showsDebugInfo = $0 }))
+            Toggle(String(localized: SessionCommand.debugInfo.title), isOn: Binding(get: { settings.showsDebugInfo }, set: { settings.showsDebugInfo = $0 }))
                 .modifier(ActionShortcut(action: .debugPanel))
         }
+    }
+}
+
+extension SessionCommand {
+    fileprivate func isAvailable(in session: SessionController?) -> Bool {
+        session.map { isOffered(by: $0) && isEnabled(in: $0) } ?? false
     }
 }

@@ -53,16 +53,12 @@ enum PointerShape {
         case .system:
             body = arrow
             intensity = shapeIntensity
-        case .verticalBeam(let length):
+        case .verticalBeam(let length), .horizontalBeam(let length):
             let length = min(max(length, beamLengths.lowerBound), beamLengths.upperBound)
+            var size = CGSize(width: length, height: beamThickness)
+            if case .verticalBeam = shape { size = CGSize(width: beamThickness, height: length) }
             body = CGPath(
-                roundedRect: CGRect(x: -beamThickness / 2, y: -length / 2, width: beamThickness, height: length),
-                cornerWidth: beamThickness / 2, cornerHeight: beamThickness / 2, transform: nil)
-            intensity = beamIntensity
-        case .horizontalBeam(let length):
-            let length = min(max(length, beamLengths.lowerBound), beamLengths.upperBound)
-            body = CGPath(
-                roundedRect: CGRect(x: -length / 2, y: -beamThickness / 2, width: length, height: beamThickness),
+                roundedRect: CGRect(x: -size.width / 2, y: -size.height / 2, width: size.width, height: size.height),
                 cornerWidth: beamThickness / 2, cornerHeight: beamThickness / 2, transform: nil)
             intensity = beamIntensity
         case .path(let path):

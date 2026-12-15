@@ -5,6 +5,8 @@ import (
 	"math"
 	"slices"
 	"time"
+
+	E "github.com/sagernet/sing/common/exceptions"
 )
 
 const (
@@ -112,6 +114,13 @@ func newVideoAssembler(codec Codec, bands int, immediate bool, sink Sink, clock 
 }
 
 func (a *videoAssembler) expectAnswer(answer *Answer) {
+	if a.bands > 1 && (answer.SSRC == 0 || answer.Height <= 0) {
+		a.err = E.New("media: the answer gives no layout for ", a.bands, " bands (SSRC ", answer.SSRC, ", height ", answer.Height, ")")
+		return
+	}
+	if answer.SSRC == 0 {
+		return
+	}
 	if a.haveExpected && (answer.SSRC != a.expectedBase || answer.Width != a.width || answer.Height != a.height) {
 		a.requestSync()
 		a.recovering = false
@@ -288,7 +297,7 @@ func (a *videoAssembler) accept(unit *accessUnit, damaged bool) {
 		return
 	}
 	sync := unit.isSync(a.codec)
-	if sync && (a.awaitingSync || !a.inGroup(unit.ssrc) || a.decodeOrders && orderNewer(uint16(unit.decodeOrder), a.nextOrder)) {
+	if sync && (a.awaitingSync || !a.inGroup(unit.ssrc) || a.decodeOrders && sequenceNewer(uint16(unit.decodeOrder), a.nextOrder)) {
 		a.startChain(unit)
 		return
 	}
@@ -304,15 +313,11 @@ func (a *videoAssembler) accept(unit *accessUnit, damaged bool) {
 		return
 	}
 	order := uint16(unit.decodeOrder)
-	if order != a.nextOrder && !orderNewer(order, a.nextOrder) {
+	if order != a.nextOrder && !sequenceNewer(order, a.nextOrder) {
 		return
 	}
 	a.hold(unit)
 	a.release()
-}
-
-func orderNewer(a, b uint16) bool {
-	return a != b && a-b < 0x8000
 }
 
 func (a *videoAssembler) startChain(unit *accessUnit) {
@@ -335,7 +340,7 @@ func (a *videoAssembler) startChain(unit *accessUnit) {
 	origin := uint16(unit.decodeOrder)
 	kept := a.held[:0]
 	for _, held := range a.held {
-		if a.inGroup(held.ssrc) && orderNewer(uint16(held.decodeOrder), origin) {
+		if a.inGroup(held.ssrc) && sequenceNewer(uint16(held.decodeOrder), origin) {
 			kept = append(kept, held)
 		}
 	}
@@ -372,7 +377,7 @@ func (a *videoAssembler) release() {
 			break
 		}
 		unit := a.held[index]
-		a.held = append(a.held[:index], a.held[index+1:]...)
+		a.held = slices.Delete(a.held, index, index+1)
 		a.nextOrder++
 		progressed = true
 		a.deliver(unit)

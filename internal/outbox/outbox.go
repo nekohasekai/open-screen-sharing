@@ -4,7 +4,6 @@ import (
 	"context"
 	"net"
 	"sync"
-	"sync/atomic"
 )
 
 const writeChunk = 64 << 10
@@ -29,9 +28,6 @@ func (o *Outbox) PushWait(message []byte) error {
 	if o.closed {
 		err := o.err
 		o.access.Unlock()
-		if err == nil {
-			err = net.ErrClosed
-		}
 		return err
 	}
 	o.messages = append(o.messages, message)
@@ -47,9 +43,6 @@ func (o *Outbox) Push(message []byte, motion bool) error {
 	if o.closed {
 		err := o.err
 		o.access.Unlock()
-		if err == nil {
-			err = net.ErrClosed
-		}
 		return err
 	}
 	if motion && o.pendingMotion >= 0 {
@@ -67,11 +60,11 @@ func (o *Outbox) Push(message []byte, motion bool) error {
 	return nil
 }
 
-func (o *Outbox) Close(err error) {
+func (o *Outbox) Close() {
 	o.access.Lock()
 	if !o.closed {
 		o.closed = true
-		o.err = err
+		o.err = net.ErrClosed
 	}
 	o.access.Unlock()
 	o.signal()
@@ -106,10 +99,9 @@ func (o *Outbox) take() ([][]byte, []chan error, bool) {
 }
 
 type Writer struct {
-	conn    net.Conn
-	encode  func(wire []byte, messages [][]byte) []byte
-	wire    []byte
-	written atomic.Uint64
+	conn   net.Conn
+	encode func(wire []byte, messages [][]byte) []byte
+	wire   []byte
 }
 
 func NewWriter(conn net.Conn) *Writer {
@@ -118,23 +110,6 @@ func NewWriter(conn net.Conn) *Writer {
 
 func (w *Writer) SetEncoder(encode func(wire []byte, messages [][]byte) []byte) {
 	w.encode = encode
-}
-
-func (w *Writer) Written() uint64 {
-	return w.written.Load()
-}
-
-func (w *Writer) send(data []byte) error {
-	for len(data) > 0 {
-		piece := data[:min(len(data), writeChunk)]
-		written, err := w.conn.Write(piece)
-		w.written.Add(uint64(written))
-		data = data[written:]
-		if err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 func (w *Writer) Write(messages [][]byte) error {
@@ -146,7 +121,15 @@ func (w *Writer) Write(messages [][]byte) error {
 			w.wire = append(w.wire, message...)
 		}
 	}
-	return w.send(w.wire)
+	data := w.wire
+	for len(data) > 0 {
+		written, err := w.conn.Write(data[:min(len(data), writeChunk)])
+		data = data[written:]
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (w *Writer) Run(ctx context.Context, box *Outbox) error {

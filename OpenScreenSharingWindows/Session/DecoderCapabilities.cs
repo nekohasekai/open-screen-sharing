@@ -1,3 +1,4 @@
+using Io.Nekohasekai.ScreenSharing.Interop;
 using Io.Nekohasekai.ScreenSharing.Model;
 using SharpGen.Runtime;
 using Vortice.Direct3D11;
@@ -49,10 +50,10 @@ public sealed class DecoderCapabilities
 
     public static void Prepare() => _ = Computation.Value;
 
-    public bool SupportsHEVC { get; }
+    public bool SupportsHevc { get; }
     public bool SupportsH264 { get; }
     public bool SupportsFullChroma { get; }
-    public bool SupportsHDRDecode { get; }
+    public bool SupportsHdrDecode { get; }
     public long MaximumPixelRate { get; } = SoftwarePixelRate;
     public long FullChromaPixelRate { get; } = SoftwarePixelRate;
 
@@ -74,7 +75,7 @@ public sealed class DecoderCapabilities
         {
             formats |= DecoderPixelFormats.Yuv444FullRange | DecoderPixelFormats.Yuv444VideoRange;
         }
-        if (SupportsHDRDecode && displaySupportsHdr)
+        if (SupportsHdrDecode && displaySupportsHdr)
         {
             formats |= DecoderPixelFormats.Yuv444TenBitFullRange;
         }
@@ -86,13 +87,13 @@ public sealed class DecoderCapabilities
         try
         {
             SupportsH264 = CanOpenCodec(NativeAv.CodecH264);
-            SupportsHEVC = CanOpenCodec(NativeAv.CodecHevc);
+            SupportsHevc = CanOpenCodec(NativeAv.CodecHevc);
         }
         catch (DllNotFoundException)
         {
             return;
         }
-        if (!SupportsHEVC || ScreenRenderer.CreateVideoDevice() is not { } device)
+        if (!SupportsHevc || ScreenRenderer.CreateVideoDevice() is not { } device)
         {
             return;
         }
@@ -107,7 +108,7 @@ public sealed class DecoderCapabilities
             FullChromaPixelRate = DecodesInHardware(device, FullChromaParameterSets, FullChromaFrame)
                 ? MaximumPixelRate
                 : Math.Min(MaximumPixelRate, SoftwarePixelRate);
-            SupportsHDRDecode = DecodesInHardware(device, HdrParameterSets, HdrFrame);
+            SupportsHdrDecode = DecodesInHardware(device, HdrParameterSets, HdrFrame);
         }
     }
 

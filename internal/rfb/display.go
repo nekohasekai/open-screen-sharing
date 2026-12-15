@@ -75,7 +75,7 @@ func parseDisplayLayout(payload []byte) (*DisplayLayout, error) {
 		right := int(int16(binary.BigEndian.Uint16(record[6:])))
 		return Rectangle{X: left, Y: top, Width: right - left, Height: bottom - top}
 	}
-	for i := 0; i < count; i++ {
+	for i := range count {
 		record := payload[layoutHeaderSize+i*layoutRecordSize:]
 		display := Display{
 			Density: math.Float64frombits(binary.BigEndian.Uint64(record[0x00:])),
@@ -133,7 +133,7 @@ func (c *Client) receiveDisplayLayout() error {
 	sharedClipboard := c.sharedClipboard
 	c.access.Unlock()
 	if sharedClipboard {
-		err = c.send(autoPasteboardMessage(true))
+		err = c.outbox.Push(autoPasteboardMessage(true), false)
 		if err != nil {
 			return err
 		}

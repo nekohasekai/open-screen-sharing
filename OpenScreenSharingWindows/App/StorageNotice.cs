@@ -7,7 +7,7 @@ public sealed class StorageNotice : INotifyPropertyChanged
 {
     public static StorageNotice Shared { get; } = new();
 
-    private readonly Queue<AlertState> _queued = new();
+    private readonly Queue<AlertState> _alerts = new();
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
@@ -15,7 +15,7 @@ public sealed class StorageNotice : INotifyPropertyChanged
     {
     }
 
-    public AlertState? Alert { get; private set; }
+    public AlertState? Alert => _alerts.TryPeek(out var alert) ? alert : null;
 
     public void Report(string failure, Exception error)
     {
@@ -23,37 +23,21 @@ public sealed class StorageNotice : INotifyPropertyChanged
         UiDispatcher.Post(() =>
         {
             var alert = AlertState.Failure(failure, error);
-            if ((Alert is not null && Alert.Title == alert.Title && Alert.Message == alert.Message) ||
-                _queued.Any(existing => existing.Title == alert.Title && existing.Message == alert.Message))
+            if (_alerts.Any(existing => existing.Title == alert.Title && existing.Message == alert.Message))
             {
                 return;
             }
-            if (Alert is not null)
+            _alerts.Enqueue(alert);
+            if (_alerts.Count == 1)
             {
-                _queued.Enqueue(alert);
-                return;
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Alert)));
             }
-            Alert = alert;
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Alert)));
         });
     }
 
     public void Dismiss()
     {
-        Alert = null;
+        _alerts.Dequeue();
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Alert)));
-        if (_queued.Count == 0)
-        {
-            return;
-        }
-        UiDispatcher.Post(() =>
-        {
-            if (Alert is not null || !_queued.TryDequeue(out var next))
-            {
-                return;
-            }
-            Alert = next;
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Alert)));
-        });
     }
 }

@@ -41,7 +41,7 @@ public sealed partial class SessionController
         }
     }
 
-    public bool CanLockPointer => _mode.Controls();
+    public bool CanLockPointer => _mode == SessionMode.Control;
     public bool TouchesNatively => _isNativeTouchOn && _capabilities.HasFlag(SessionCapabilities.Touch) && IsControlling;
     public bool SendsGesturesToMac => _capabilities.HasFlag(SessionCapabilities.Gestures) && IsControlling;
 
@@ -158,8 +158,8 @@ public sealed partial class SessionController
     private void UpdateAssistCursor()
     {
         var wanted = _capabilities.HasFlag(SessionCapabilities.AssistCursor) &&
-                     !_mode.Controls() &&
-                     _phase is SessionPhase.ConnectedPhase;
+                     _mode != SessionMode.Control &&
+                     _phase is SessionPhase.Connected;
         if (wanted)
         {
             _assistCursorShown = true;

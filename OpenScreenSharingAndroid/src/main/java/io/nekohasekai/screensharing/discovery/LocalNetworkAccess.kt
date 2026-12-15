@@ -5,6 +5,8 @@ import android.os.Build
 import io.nekohasekai.screensharing.App
 import io.nekohasekai.screensharing.R
 import io.nekohasekai.screensharing.app.RuntimePermission
+import io.nekohasekai.screensharing.demo.Demo
+import io.nekohasekai.screensharing.model.ComputerAddress
 import io.nekohasekai.screensharing.model.parseNumericAddress
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -19,10 +21,10 @@ object LocalNetworkAccess {
         }
 
     suspend fun request(host: String, requester: RuntimePermission.Requester) {
-        if (io.nekohasekai.screensharing.demo.Demo.current != null) return
+        if (Demo.current != null) return
         if (permission.isGranted) return
         val local = when (val address = parseNumericAddress(host)) {
-            null -> host.lowercase().removeSuffix(".").endsWith(".local") || resolvesLocally(host)
+            null -> ComputerAddress.isMulticastDNSName(host) || resolvesLocally(host)
             else -> isLocal(address)
         }
         if (local) requester.request()

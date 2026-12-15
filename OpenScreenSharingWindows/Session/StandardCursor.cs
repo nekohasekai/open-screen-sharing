@@ -107,13 +107,8 @@ public readonly record struct StandardCursor(StandardCursorKind Kind, ResizeDire
         [0x5047_ed4a_7be5_e306UL] = Resize(ResizeDirections.Up | ResizeDirections.Down | ResizeDirections.Left | ResizeDirections.Right),
     };
 
-    public static ulong? Fingerprint(int width, int height, int hotspotX, int hotspotY, ReadOnlySpan<byte> pixels)
+    public static ulong Fingerprint(int width, int height, int hotspotX, int hotspotY, ReadOnlySpan<byte> pixels)
     {
-        if (width <= 0 || height <= 0 || pixels.Length < width * height * 4)
-        {
-            return null;
-        }
-
         ulong hash = 0xcbf2_9ce4_8422_2325UL;
         static void Mix(ref ulong h, byte b)
         {
@@ -145,18 +140,18 @@ public readonly record struct StandardCursor(StandardCursorKind Kind, ResizeDire
     public static StandardCursor? FromFingerprint(ulong fingerprint) =>
         Known.TryGetValue(fingerprint, out StandardCursor cursor) ? cursor : null;
 
-    private int? SystemCursorId => Kind switch
+    private nint? SystemCursorId => Kind switch
     {
-        StandardCursorKind.Arrow => (int)Win32.IdcArrow,
-        StandardCursorKind.IBeam => 32513,
-        StandardCursorKind.Crosshair => 32515,
-        StandardCursorKind.PointingHand => (int)Win32.IdcHand,
-        StandardCursorKind.OperationNotAllowed => 32648,
+        StandardCursorKind.Arrow => Win32.IdcArrow,
+        StandardCursorKind.IBeam => Win32.IdcIBeam,
+        StandardCursorKind.Crosshair => Win32.IdcCross,
+        StandardCursorKind.PointingHand => Win32.IdcHand,
+        StandardCursorKind.OperationNotAllowed => Win32.IdcNo,
         StandardCursorKind.Resize => ResizeCursorId(Directions),
         _ => null,
     };
 
-    private static int ResizeCursorId(ResizeDirections directions)
+    private static nint ResizeCursorId(ResizeDirections directions)
     {
         var vertical = (directions & (ResizeDirections.Up | ResizeDirections.Down)) != 0;
         var horizontal = (directions & (ResizeDirections.Left | ResizeDirections.Right)) != 0;
@@ -164,12 +159,12 @@ public readonly record struct StandardCursor(StandardCursorKind Kind, ResizeDire
         var nesw = (directions & (ResizeDirections.UpRight | ResizeDirections.DownLeft)) != 0;
         return (vertical, horizontal, nwse, nesw) switch
         {
-            (true, true, _, _) => 32646,
-            (_, _, true, false) => 32642,
-            (_, _, false, true) => 32643,
-            (false, true, _, _) => 32644,
-            (true, false, _, _) => 32645,
-            _ => 32646,
+            (true, true, _, _) => Win32.IdcSizeAll,
+            (_, _, true, false) => Win32.IdcSizeNwse,
+            (_, _, false, true) => Win32.IdcSizeNesw,
+            (false, true, _, _) => Win32.IdcSizeWe,
+            (true, false, _, _) => Win32.IdcSizeNs,
+            _ => Win32.IdcSizeAll,
         };
     }
 
@@ -180,39 +175,21 @@ public readonly record struct StandardCursor(StandardCursorKind Kind, ResizeDire
             return null;
         }
         var size = Win32.GetSystemMetricsForDpi(SmCxCursor, (uint)Math.Round(96 * backingScale));
-        var cursor = size > 0 ? Win32.LoadImageW(0, id, Win32.ImageCursor, size, size, Win32.LrShared) : 0;
-        if (cursor == 0 || !Win32.GetIconInfo(cursor, out var icon))
-        {
-            return null;
-        }
-        if (icon.Mask != 0)
-        {
-            _ = Win32.DeleteObject(icon.Mask);
-        }
-        if (icon.Color != 0)
-        {
-            _ = Win32.DeleteObject(icon.Color);
-        }
+        var cursor = Win32.LoadImageW(0, id, Win32.ImageCursor, size, size, Win32.LrShared);
+        _ = Win32.GetIconInfo(cursor, out var icon);
+        _ = Win32.DeleteObject(icon.Mask);
+        _ = Win32.DeleteObject(icon.Color);
 
         var dc = Win32.CreateCompatibleDC(0);
-        if (dc == 0)
-        {
-            return null;
-        }
         try
         {
             var header = BitmapInfoHeader.TopDown32(size, size);
             void* bits;
             var dib = Win32.CreateDIBSection(dc, &header, Win32.DibRgbColors, &bits, 0, 0);
-            if (dib == 0)
-            {
-                return null;
-            }
             try
             {
                 var previous = Win32.SelectObject(dc, dib);
                 var canvas = new Span<byte>(bits, size * size * 4);
-                canvas.Clear();
                 _ = Win32.DrawIconEx(dc, 0, 0, cursor, size, size, 0, 0, Win32.DiNormal);
                 var onBlack = canvas.ToArray();
                 canvas.Fill(255);

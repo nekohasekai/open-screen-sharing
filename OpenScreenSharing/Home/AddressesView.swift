@@ -258,7 +258,6 @@ struct AddressesView: View {
     }
 
     private func removeEndpoint(id: UUID) {
-        guard endpoints.count > 1 else { return }
         withAnimation {
             endpoints.removeAll { $0.id == id }
         }
@@ -407,6 +406,10 @@ private struct AddressEditorView: View {
         addressText.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    private var parsedAddress: ComputerAddress? {
+        ConnectionTarget.endpoint(parsing: Substring(trimmedAddress)).map { ComputerAddress(host: $0.host, port: $0.port ?? remoteProtocol.defaultPort) }
+    }
+
     private var bandwidthRange: ClosedRange<Double> {
         let range = NetworkConfiguration.bandwidthRangeMbps
         return Double(range.lowerBound)...Double(range.upperBound)
@@ -435,18 +438,12 @@ private struct AddressEditorView: View {
                         .focused($isAddressFocused)
                         .submitLabel(.done)
                         .onSubmit(commit)
-                        .onChangeCompat(of: addressText) { newValue in
+                        .onChangeCompat(of: addressText) {
                             invalidAddress = false
-                            let trimmed = newValue.trimmingCharacters(in: .whitespacesAndNewlines)
-                            guard let parsed = ConnectionTarget.endpoint(parsing: Substring(trimmed)) else { return }
-                            let updated = ComputerAddress(host: parsed.host, port: parsed.port ?? remoteProtocol.defaultPort)
-                            if isNew {
-                                endpoint.address = updated
-                                if !customizedNetwork {
-                                    endpoint.networkConfiguration = .defaultConfiguration(for: updated.kind)
-                                }
-                            } else {
-                                endpoint.address = updated
+                            guard let address = parsedAddress else { return }
+                            endpoint.address = address
+                            if isNew, !customizedNetwork {
+                                endpoint.networkConfiguration = .defaultConfiguration(for: address.kind)
                             }
                         }
                 }
@@ -505,9 +502,9 @@ private struct AddressEditorView: View {
                         .foregroundStyle(.red)
                 }
             }
-            if !isNew, let onDelete {
+            if let onDelete {
                 Section {
-                    Button("Delete Address", role: .destructive) {
+                    Button("Delete", role: .destructive) {
                         onDelete()
                         dismiss()
                     }
@@ -549,17 +546,12 @@ private struct AddressEditorView: View {
     }
 
     private func commit() {
-        guard let parsed = ConnectionTarget.endpoint(parsing: Substring(trimmedAddress)) else {
+        guard parsedAddress != nil else {
             invalidAddress = true
             isAddressFocused = true
             return
         }
-        let updatedAddress = ComputerAddress(host: parsed.host, port: parsed.port ?? remoteProtocol.defaultPort)
-        endpoint.address = updatedAddress
         if isNew {
-            if !customizedNetwork {
-                endpoint.networkConfiguration = .defaultConfiguration(for: updatedAddress.kind)
-            }
             onAdd?(endpoint)
             dismiss()
         } else {

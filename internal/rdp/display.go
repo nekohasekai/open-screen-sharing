@@ -103,9 +103,6 @@ func (d *displayChannel) set(width, height, scale int) error {
 	if !d.pending && width == d.width && height == d.height && scale == d.scale {
 		return nil
 	}
-	if d.maxMonitors > 0 && uint64(width)*uint64(height) > d.maxArea {
-		return E.New("rdp: the server does not accept a ", width, "x", height, " display, over its ", d.maxArea, "-pixel limit")
-	}
 	d.width, d.height, d.scale, d.pending = width, height, scale, true
 	return d.flush()
 }

@@ -96,10 +96,6 @@ nonisolated final class DemoRemoteSession: RemoteSession, @unchecked Sendable {
     }
 
     func startHighPerformance() {
-        startHighPerformanceWithConnection()
-    }
-
-    func startHighPerformanceWithConnection() {
         queue.async { [self] in
             highPerformanceStarted = true
             present()

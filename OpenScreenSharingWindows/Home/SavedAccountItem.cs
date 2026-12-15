@@ -11,7 +11,7 @@ public sealed partial class SavedAccountItem(Computer computer)
 
     public string Username => Computer.Username;
 
-    public SessionCredentials Credentials => SessionCredentials.Account(Computer.Username, Computer.Password);
+    public SessionCredentials Credentials => new SessionCredentials.Account(Computer.Username, Computer.Password);
 
     public static List<SavedAccountItem> FromStore(Guid? excludingComputerId = null)
     {

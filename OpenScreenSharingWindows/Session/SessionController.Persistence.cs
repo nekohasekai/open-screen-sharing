@@ -14,7 +14,7 @@ public sealed partial class SessionController
         _clipboardSharing = memory.SharesClipboard;
         _resolutionScale = memory.ResolutionScale;
         _chosenDisplay = memory.Display;
-        _hdrPreference = memory.UsesHDR;
+        _hdrPreference = memory.UsesHdr;
         _receivesAudio = memory.ReceivesAudio;
         _sendsAudio = memory.SendsAudio;
         _windowSize = memory.WindowSize;
@@ -30,7 +30,7 @@ public sealed partial class SessionController
             SharesClipboard: _clipboardSharing,
             ResolutionScale: _resolutionScale,
             Display: _chosenDisplay,
-            UsesHDR: _hdrPreference,
+            UsesHdr: _hdrPreference,
             ReceivesAudio: _receivesAudio,
             SendsAudio: _sendsAudio,
             WindowSize: _windowSize,
@@ -41,7 +41,7 @@ public sealed partial class SessionController
 
     private async void CaptureThumbnail()
     {
-        if (_phase is not SessionPhase.ConnectedPhase)
+        if (_phase is not SessionPhase.Connected)
         {
             return;
         }
@@ -70,10 +70,10 @@ public sealed partial class SessionController
         SaveToStore(store =>
         {
             _computerId = store.Record(new ConnectionRecord(
-                ComputerID: _computerId,
+                ComputerId: _computerId,
                 Name: Route.Name,
                 Address: _activeAddress,
-                Username: _credentials.AccountInfo?.Username ?? "",
+                Username: (_credentials as SessionCredentials.Account)?.Username ?? "",
                 Password: _passwordUpdate,
                 RemoteProtocol: Route.RemoteProtocol,
                 UsesHighPerformance: _usesHighPerformance,
@@ -81,7 +81,7 @@ public sealed partial class SessionController
                 Device: _device));
             _passwordUpdate = PasswordUpdate.Keep;
         });
-        UpdateOpenSessions();
+        SessionActivity.Update(this);
         SaveKeyboardSources();
     }
 
@@ -93,7 +93,7 @@ public sealed partial class SessionController
         }
         catch (Exception ex)
         {
-            CurrentAlert = AlertState.Failure(L.Tr("Save Failed"), ex);
+            Alert = AlertState.Failure(L.Tr("Save Failed"), ex);
         }
     }
 

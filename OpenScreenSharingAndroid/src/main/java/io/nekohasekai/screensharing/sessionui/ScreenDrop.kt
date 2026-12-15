@@ -1,7 +1,6 @@
 package io.nekohasekai.screensharing.sessionui
 
 import android.provider.DocumentsContract
-import android.view.DragAndDropPermissions
 import android.view.DragEvent
 import androidx.compose.ui.geometry.Offset
 import io.nekohasekai.screensharing.R
@@ -12,20 +11,8 @@ class ScreenDrop(
     private val controller: SessionController,
     private val drag: ScreenDrag,
 ) {
-    private val permissions = ArrayList<DragAndDropPermissions>()
-
     fun onDragEvent(event: DragEvent): Boolean {
-        val local = event.localState
-        if (local != null) {
-            if (!drag.owns(local)) return false
-            when (event.action) {
-                DragEvent.ACTION_DRAG_LOCATION -> drag.moved(Offset(event.x, event.y))
-                DragEvent.ACTION_DRAG_EXITED -> drag.exited()
-                DragEvent.ACTION_DROP -> return drag.drop(Offset(event.x, event.y))
-                DragEvent.ACTION_DRAG_ENDED -> drag.ended(event.result)
-            }
-            return true
-        }
+        if (event.localState != null) return drag.onDragEvent(event)
         when (event.action) {
             DragEvent.ACTION_DRAG_STARTED -> {
                 val description = event.clipDescription ?: return false
@@ -45,7 +32,7 @@ class ScreenDrop(
                     controller.dropExited()
                     return false
                 }
-                view.context.findActivity()?.requestDragAndDropPermissions(event)?.let(permissions::add)
+                view.context.findActivity().requestDragAndDropPermissions(event)
                 controller.drop(uris)
             }
         }

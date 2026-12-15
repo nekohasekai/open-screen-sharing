@@ -24,8 +24,8 @@
 
     <string name="chrome_reset_to_default">Reset to default</string>
     <string name="chrome_reset_toolbar_confirm">Reset toolbar?</string>
-    <string name="chrome_reset_toolbar">Reset toolbar</string>
-    <string name="chrome_remove_from_toolbar">Remove from toolbar</string>
+    <string name="chrome_reset">Reset</string>
+    <string name="chrome_remove">Remove</string>
     <string name="chrome_in_more">In More</string>
 
     <string name="chrome_unlock">Unlock</string>

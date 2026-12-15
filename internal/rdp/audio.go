@@ -2,7 +2,6 @@ package rdp
 
 import (
 	"encoding/binary"
-	"sync/atomic"
 	"time"
 
 	E "github.com/sagernet/sing/common/exceptions"
@@ -11,8 +10,6 @@ import (
 const (
 	audioClose       = 0x01
 	audioWave        = 0x02
-	audioSetVolume   = 0x03
-	audioSetPitch    = 0x04
 	audioWaveConfirm = 0x05
 	audioTraining    = 0x06
 	audioFormats     = 0x07
@@ -24,9 +21,7 @@ const (
 	audioWaveInfoLength     = 12
 	audioWaveInfoPrefix     = 4
 	audioWave2HeaderLength  = 12
-	audioFormatMinimum      = 18
 	audioFormatsHeader      = 14
-	audioControlLength      = 4
 	audioTrainingLength     = 4
 
 	audioCapabilityAlive = 0x00000001
@@ -50,10 +45,7 @@ type audioPendingWave struct {
 }
 
 type audioChannel struct {
-	events  Events
-	changed func()
-
-	available atomic.Bool
+	events    Events
 	send      func([]byte) error
 	formats   []AudioFormat
 	active    AudioFormat
@@ -78,9 +70,6 @@ func (c *audioChannel) OnOpen(send func([]byte) error) error {
 func (c *audioChannel) OnClose() {
 	c.send = nil
 	c.pending = nil
-	if c.available.Swap(false) {
-		c.changed()
-	}
 }
 
 func (c *audioChannel) OnData(data []byte) error {
@@ -158,22 +147,12 @@ func (c *audioChannel) OnData(data []byte) error {
 		}
 		return c.deliver(wave, append([]byte(nil), r.rest()...))
 	case audioClose:
-		if bodySize != 0 {
-			return E.New("rdp: audio close of ", bodySize, " bytes, want 0")
-		}
 		c.announced = false
-	case audioSetVolume, audioSetPitch:
-		if bodySize != audioControlLength {
-			return E.New("rdp: audio control message ", kind, " of ", bodySize, " bytes, want ", audioControlLength)
-		}
 	}
 	return nil
 }
 
 func (c *audioChannel) negotiate(r *reader) error {
-	if c.available.Swap(false) {
-		c.changed()
-	}
 	c.formats = nil
 	c.announced = false
 	c.clock = audioTimestampClock{}
@@ -188,9 +167,6 @@ func (c *audioChannel) negotiate(r *reader) error {
 	formats, encoded, err := readPCMFormats(r, count)
 	if err != nil {
 		return err
-	}
-	if r.remaining() != 0 {
-		return E.New("rdp: ", r.remaining(), " bytes after the audio formats")
 	}
 	body := binary.LittleEndian.AppendUint32(nil, audioCapabilityAlive)
 	body = binary.LittleEndian.AppendUint32(body, audioVolumeMaximum)
@@ -212,10 +188,6 @@ func (c *audioChannel) negotiate(r *reader) error {
 		}
 	}
 	c.formats = formats
-	if len(formats) != 0 {
-		c.available.Store(true)
-		c.changed()
-	}
 	return nil
 }
 
@@ -266,9 +238,6 @@ func (c *audioTimestampClock) extend(raw uint32, bits uint, arrival time.Time) u
 }
 
 func readPCMFormats(r *reader, count int) ([]AudioFormat, []byte, error) {
-	if count > r.remaining()/audioFormatMinimum {
-		return nil, nil, E.New("rdp: ", count, " audio formats do not fit in ", r.remaining(), " bytes")
-	}
 	var formats []AudioFormat
 	var encoded []byte
 	for range count {

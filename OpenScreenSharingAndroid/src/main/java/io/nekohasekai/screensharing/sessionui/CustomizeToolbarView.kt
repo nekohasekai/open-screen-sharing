@@ -45,19 +45,18 @@ import androidx.compose.ui.unit.dp
 import io.nekohasekai.screensharing.R
 import io.nekohasekai.screensharing.app.AlertHost
 import io.nekohasekai.screensharing.app.AlertState
+import io.nekohasekai.screensharing.app.CloseButton
 import io.nekohasekai.screensharing.app.FormDialog
 import io.nekohasekai.screensharing.app.ListGroup
 import io.nekohasekai.screensharing.app.PageScaffold
 import io.nekohasekai.screensharing.app.SectionHeader
-import io.nekohasekai.screensharing.model.ToolbarLayout
 import io.nekohasekai.screensharing.session.SessionController
-import io.nekohasekai.screensharing.settings.CloseButton
 import sh.calvin.reorderable.ReorderableColumn
 
 @Composable
 fun CustomizeToolbarView(
     controller: SessionController,
-    slots: Int?,
+    slots: Int,
     onDismiss: () -> Unit,
 ) {
     val layout = ToolbarLayout.layout(controller)
@@ -68,9 +67,9 @@ fun CustomizeToolbarView(
             .filter { (_, commands) -> commands.isNotEmpty() }
     val haptic = LocalHapticFeedback.current
     var isConfirmingReset by remember { mutableStateOf(false) }
-    val moveUp = stringResource(R.string.home_move_up)
-    val moveDown = stringResource(R.string.home_move_down)
-    val removeLabel = stringResource(R.string.chrome_remove_from_toolbar)
+    val moveUp = stringResource(R.string.move_up)
+    val moveDown = stringResource(R.string.move_down)
+    val removeLabel = stringResource(R.string.chrome_remove)
     val notAvailable = stringResource(R.string.home_not_available)
 
     FormDialog(onDismissRequest = onDismiss) {
@@ -198,7 +197,7 @@ fun CustomizeToolbarView(
                 title = stringResource(R.string.chrome_reset_toolbar_confirm),
                 actions =
                 listOf(
-                    AlertState.Action(stringResource(R.string.chrome_reset_toolbar), AlertState.Role.Destructive) { layout.reset() },
+                    AlertState.Action(stringResource(R.string.chrome_reset), AlertState.Role.Destructive) { layout.reset() },
                     AlertState.Action(stringResource(R.string.cancel), AlertState.Role.Cancel) {},
                 ),
             ),

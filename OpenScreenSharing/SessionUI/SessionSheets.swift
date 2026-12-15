@@ -12,13 +12,8 @@ struct CredentialsView: View {
     @State private var remember: Bool
     @State private var task: Task<Void, Never>?
     @State private var alert: AlertState?
-    @FocusState private var focusedField: Field?
+    @FocusState private var focusedField: SignInField?
     @Environment(\.dismiss) private var dismiss
-
-    enum Field {
-        case username
-        case password
-    }
 
     init(
         prompt: CredentialPrompt, computerName: String, onSubmit: @escaping (SessionCredentials, Bool) -> Void,
@@ -41,43 +36,23 @@ struct CredentialsView: View {
         prompt.form == .account(allowsRequest: true)
     }
 
-    private var trimmedUsername: String {
-        username.trimmingCharacters(in: .whitespaces)
-    }
-
-    private var isValid: Bool {
-        asksForUsername ? !trimmedUsername.isEmpty : !password.isEmpty
+    private var credentials: SessionCredentials? {
+        SignInFields.credentials(asksForUsername: asksForUsername, username: username, password: password)
     }
 
     var body: some View {
         NavigationStackCompat {
             ScrollViewReader { scroller in
                 SheetForm(Text(verbatim: computerName)) {
-                    Section {
-                        if asksForUsername {
-                            TextField("User Name", text: $username)
-                                .textContentType(.oneTimeCode)
-                                #if os(iOS)
-                                .textInputAutocapitalization(.never)
-                                #endif
-                                .autocorrectionDisabled()
-                                .focused($focusedField, equals: .username)
-                                .submitLabel(.next)
-                                .onSubmit { focusedField = .password }
-                        }
-                        SecureField("Password", text: $password)
-                            .textContentType(.oneTimeCode)
-                            .focused($focusedField, equals: .password)
-                            .submitLabel(.go)
-                            .onSubmit(signIn)
-                            .id(Field.password)
-                    } footer: {
-                        if task != nil {
-                            InlineProgress("Signing In…")
-                        } else {
-                            message
-                        }
-                    }
+                    SignInFields(
+                        computerName: computerName, asksForUsername: asksForUsername, username: $username, password: $password,
+                        isSigningIn: task != nil,
+                        problem: prompt.failure.map {
+                            SetupProblem(
+                                $0, computerName: computerName, remoteProtocol: prompt.server.remoteProtocol, asksForUsername: asksForUsername)
+                        },
+                        focusedField: $focusedField, signIn: signIn
+                    )
                     if asksForUsername {
                         Section {
                             Toggle("Remember Password", isOn: $remember)
@@ -108,14 +83,14 @@ struct CredentialsView: View {
                     }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Sign In", role: .confirmCompat, action: signIn)
-                            .disabled(task != nil || !isValid)
+                            .disabled(task != nil || credentials == nil)
                     }
                 }
                 .alert($alert)
                 .onAppear {
-                    let field: Field = asksForUsername && username.isEmpty ? .username : .password
+                    let field = SignInFields.initialField(asksForUsername: asksForUsername, username: username)
                     if field == .password {
-                        scroller.scrollTo(Field.password)
+                        scroller.scrollTo(SignInField.password)
                     }
                     Task { focusedField = field }
                 }
@@ -127,27 +102,9 @@ struct CredentialsView: View {
         }
     }
 
-    @ViewBuilder
-    private var message: some View {
-        if prompt.failed {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(asksForUsername ? "The user name or password is incorrect." : "The password is incorrect.")
-                    .foregroundStyle(.red)
-                if !prompt.errorMessage.isEmpty {
-                    Text(prompt.errorMessage)
-                        .textSelection(.enabled)
-                }
-            }
-        } else if asksForUsername {
-            Text("Enter the user name and password to sign in to “\(computerName)”.")
-        } else {
-            Text("Enter the password to sign in to “\(computerName)”.")
-        }
-    }
-
     private func signIn() {
-        guard task == nil, isValid else { return }
-        onSubmit(asksForUsername ? .account(username: trimmedUsername, password: password) : .vncPassword(password), remember)
+        guard task == nil, let credentials else { return }
+        onSubmit(credentials, remember)
         dismiss()
     }
 
@@ -173,7 +130,7 @@ struct CredentialsView: View {
     }
 
     private func askForPermission() {
-        onSubmit(.askForPermission(username: trimmedUsername), remember)
+        onSubmit(.askForPermission(username: username.trimmingCharacters(in: .whitespaces)), remember)
         dismiss()
     }
 }

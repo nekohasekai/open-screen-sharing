@@ -13,7 +13,6 @@ import (
 	"math/big"
 	"slices"
 	"strconv"
-	"strings"
 
 	E "github.com/sagernet/sing/common/exceptions"
 )
@@ -50,7 +49,6 @@ const (
 	licenseBlobMachineName   = 0x0010
 
 	licenseStatusValidClient   = 0x07
-	licenseTransitionNone      = 2
 	licenseTransitionReset     = 3
 	licenseTransitionResend    = 4
 	licenseMaximumRetries      = 3
@@ -63,7 +61,6 @@ const (
 	licenseCertificateChain2   = 2
 	licenseCertificateMask     = 0x7fffffff
 	licenseRSAMagic            = 0x31415352
-	licenseSignatureLength     = 72
 	licenseMACPad1             = 0x36
 	licenseMACPad2             = 0x5c
 	licensePremasterLength     = 48
@@ -128,9 +125,6 @@ func (l *licenseState) receiveAlert(payload []byte) ([]byte, error) {
 		return nil, err
 	}
 	if code == licenseStatusValidClient {
-		if transition != licenseTransitionNone {
-			return nil, E.New("rdp: licensing transition ", transition, " for a valid client")
-		}
 		l.phase = licenseCompleted
 		l.lastResponse = nil
 		return nil, nil
@@ -186,9 +180,6 @@ func (l *licenseState) receiveRequest(payload []byte) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(l.username) > 16384 || len(l.hostname) > 4096 || strings.ContainsRune(l.username, 0) || strings.ContainsRune(l.hostname, 0) {
-		return nil, E.New("rdp: invalid licensing client identity")
-	}
 	var clientRandom [32]byte
 	var premaster [licensePremasterLength]byte
 	_, _ = rand.Read(clientRandom[:])
@@ -224,9 +215,6 @@ func (l *licenseState) receiveChallenge(payload []byte) ([]byte, error) {
 	err := licenseDone(r)
 	if err != nil {
 		return nil, err
-	}
-	if len(encrypted) == 0 || len(encrypted) > 4096 {
-		return nil, E.New("rdp: licensing challenge of ", len(encrypted), " bytes is outside 1 to 4096")
 	}
 	challenge := licenseCrypt(l.cipherKey, encrypted)
 	expectedMAC := licenseMAC(l.macKey, challenge)
@@ -265,13 +253,10 @@ func (l *licenseState) receiveIssuedLicense(payload []byte) error {
 	r.take(int(r.u32()))
 	r.take(int(r.u32()))
 	r.take(int(r.u32()))
-	license := r.take(int(r.u32()))
+	r.take(int(r.u32()))
 	err = licenseDone(r)
 	if err != nil {
 		return err
-	}
-	if len(license) == 0 {
-		return E.New("rdp: empty issued license")
 	}
 	l.phase = licenseCompleted
 	l.lastResponse = nil
@@ -341,34 +326,30 @@ func parseLicensingCertificate(data []byte) (*rsa.PublicKey, error) {
 			return nil, E.New("rdp: unsupported licensing certificate algorithms: signature ", signatureAlgorithm, ", key exchange ", keyAlgorithm)
 		}
 		public := licenseBlob(r, licenseBlobRSAKey)
-		signature := licenseBlob(r, licenseBlobRSASignature)
+		licenseBlob(r, licenseBlobRSASignature)
 		err := licenseDone(r)
 		if err != nil {
 			return nil, err
 		}
-		if len(signature) != licenseSignatureLength {
-			return nil, E.New("rdp: licensing certificate signature of ", len(signature), " bytes, expected 72")
-		}
 		p := &reader{data: public}
-		magic, keyLength, bitLength, dataLength, exponent := p.u32(), p.u32(), p.u32(), p.u32(), p.u32()
-		if magic != licenseRSAMagic || keyLength < 72 || keyLength > 2056 || bitLength != (keyLength-8)*8 || dataLength != keyLength-9 {
-			return nil, E.New("rdp: invalid licensing RSA key: magic 0x", strconv.FormatUint(uint64(magic), 16), ", key length ", keyLength, ", bit length ", bitLength, ", data length ", dataLength)
+		magic, keyLength := p.u32(), p.u32()
+		p.take(8)
+		exponent := p.u32()
+		if magic != licenseRSAMagic {
+			return nil, E.New("rdp: invalid licensing RSA key magic 0x", strconv.FormatUint(uint64(magic), 16))
 		}
-		modulus := p.take(int(keyLength - 8))
+		modulus := p.take(int(keyLength) - 8)
 		p.take(8)
 		err = licenseDone(p)
 		if err != nil {
 			return nil, err
-		}
-		if exponent > 0x7fffffff {
-			return nil, E.New("rdp: licensing RSA exponent 0x", strconv.FormatUint(uint64(exponent), 16), " exceeds 31 bits")
 		}
 		modulus = slices.Clone(modulus)
 		slices.Reverse(modulus)
 		key = &rsa.PublicKey{N: new(big.Int).SetBytes(modulus), E: int(exponent)}
 	case licenseCertificateChain2:
 		count := r.u32()
-		if count == 0 || count > 200 || count > uint32(r.remaining()/4) {
+		if count > uint32(r.remaining()/4) {
 			return nil, E.New("rdp: invalid licensing certificate count ", count)
 		}
 		var last []byte
@@ -395,7 +376,7 @@ func parseLicensingCertificate(data []byte) (*rsa.PublicKey, error) {
 		return nil, E.New("rdp: unsupported licensing certificate version ", version)
 	}
 	// The fixed licensing key of xrdp before 0.10.1 has a 511-bit modulus, though its key blob declares 512 bits.
-	if key.N.BitLen() <= licensePremasterLength*8 || key.N.BitLen() > 16384 || key.N.Bit(0) != 1 || key.E < 3 || key.E&1 != 1 || uint64(key.E) > 0x7fffffff {
+	if key.N.BitLen() <= licensePremasterLength*8 {
 		return nil, E.New("rdp: unsupported licensing RSA public key: ", key.N.BitLen(), "-bit modulus, exponent ", key.E)
 	}
 	return key, nil

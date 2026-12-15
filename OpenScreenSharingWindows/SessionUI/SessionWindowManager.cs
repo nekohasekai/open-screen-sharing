@@ -7,10 +7,9 @@ public static class SessionWindowManager
 {
     private static readonly List<SessionWindow> Windows = [];
 
-    public static void OpenSession(SessionLaunchRequest request)
+    public static void OpenSession(SessionRoute route)
     {
-        var route = SessionRoute.FromRequest(request);
-        var existing = Windows.FirstOrDefault(w => w.Controller.ComputerID == route.ComputerID);
+        var existing = Windows.FirstOrDefault(w => w.Controller.ComputerId == route.ComputerId);
         if (existing is not null)
         {
             if (!existing.Controller.Phase.IsTerminal)

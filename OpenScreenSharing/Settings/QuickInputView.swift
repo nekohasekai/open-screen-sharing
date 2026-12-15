@@ -36,7 +36,7 @@ struct QuickInputView: View {
                             }
                             .buttonStyle(.borderless)
                             .foregroundStyle(.secondary)
-                            .accessibilityLabel(Text("Delete Quick Input"))
+                            .accessibilityLabel(Text("Delete"))
                         }
                     }
                     .onDelete { offsets in
@@ -131,21 +131,8 @@ private struct QuickInputEditor: View {
     }
 
     private func record(_ stepID: UUID, _ press: ShortcutPress) -> Bool {
-        switch press {
-        case .cancel:
-            recording = nil
-        case .clear:
-            recording = nil
-            guard let index = steps.firstIndex(where: { $0.id == stepID }) else { break }
-            steps[index].clearKey()
-        case .shortcut(let shortcut):
-            guard let index = steps.firstIndex(where: { $0.id == stepID }), steps[index].record(shortcut) else { return false }
-            recording = nil
-        #if os(macOS)
-        case .modifierChord:
-            return false
-        #endif
-        }
+        guard steps.record(press, step: stepID) else { return false }
+        recording = nil
         return true
     }
 

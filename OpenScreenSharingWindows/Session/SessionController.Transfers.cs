@@ -14,7 +14,7 @@ public sealed partial class SessionController
 
     private readonly Dictionary<long, FileTransfer> _transfers = [];
 
-    public bool CanTransferFiles => _capabilities.HasFlag(SessionCapabilities.FileTransfer) && _phase is SessionPhase.ConnectedPhase;
+    public bool CanTransferFiles => _capabilities.HasFlag(SessionCapabilities.FileTransfer) && _phase is SessionPhase.Connected;
 
     private void UploadFile(string localPath, string remoteFolder, bool temporary)
     {
@@ -25,7 +25,7 @@ public sealed partial class SessionController
             {
                 AppDirectory.DeleteQuietly(localPath);
             }
-            CurrentAlert = new AlertState(L.Tr("File Transfer Failed"), L.Tr("Not connected."));
+            Alert = new AlertState(L.Tr("File Transfer Failed"), L.Tr("Not connected."));
             return;
         }
         try
@@ -38,7 +38,7 @@ public sealed partial class SessionController
             {
                 AppDirectory.DeleteQuietly(localPath);
             }
-            CurrentAlert = AlertState.Failure(L.Tr("File Transfer Failed"), name, ex);
+            Alert = AlertState.Failure(L.Tr("File Transfer Failed"), name, ex);
         }
     }
 
@@ -50,7 +50,7 @@ public sealed partial class SessionController
         }
         if (_session is not { } session)
         {
-            CurrentAlert = new AlertState(L.Tr("File Transfer Failed"), L.Tr("Not connected."));
+            Alert = new AlertState(L.Tr("File Transfer Failed"), L.Tr("Not connected."));
             return Task.FromException<string>(new InvalidOperationException(L.Tr("Not connected.")));
         }
         long id;
@@ -61,7 +61,7 @@ public sealed partial class SessionController
         }
         catch (Exception ex)
         {
-            CurrentAlert = AlertState.Failure(L.Tr("File Transfer Failed"), item.Name, ex);
+            Alert = AlertState.Failure(L.Tr("File Transfer Failed"), item.Name, ex);
             return Task.FromException<string>(ex);
         }
         var completion = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -80,7 +80,7 @@ public sealed partial class SessionController
         Settle(transfer, name, error);
         if (error is { Kind: not FileTransferErrorKind.Cancelled })
         {
-            CurrentAlert = AlertState.Failure(L.Tr("File Transfer Failed"), string.IsNullOrEmpty(name) ? transfer.Name : name, error);
+            Alert = AlertState.Failure(L.Tr("File Transfer Failed"), string.IsNullOrEmpty(name) ? transfer.Name : name, error);
         }
     }
 
@@ -101,7 +101,7 @@ public sealed partial class SessionController
             ? L.Tr("The connection was interrupted before “{0}” finished.", abandoned[0].Name)
             : L.Tr("The connection was interrupted before these files finished:") + "\n" +
               string.Join('\n', abandoned.Select(transfer => transfer.Name));
-        CurrentAlert = new AlertState(L.Tr("File Transfer Failed"), message);
+        Alert = new AlertState(L.Tr("File Transfer Failed"), message);
     }
 
     private static void Settle(FileTransfer transfer, string? name, FileTransferError? error)

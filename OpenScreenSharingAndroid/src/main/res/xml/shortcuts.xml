@@ -4,8 +4,8 @@
         android:enabled="true"
         android:icon="@drawable/ic_shortcut_new_connection"
         android:shortcutId="new_connection"
-        android:shortcutLongLabel="@string/home_new_connection"
-        android:shortcutShortLabel="@string/home_new_connection">
+        android:shortcutLongLabel="@string/new_connection"
+        android:shortcutShortLabel="@string/new_connection">
         <intent
             android:action="io.nekohasekai.screensharing.action.NEW_CONNECTION"
             android:targetClass="io.nekohasekai.screensharing.app.MainActivity"

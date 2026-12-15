@@ -53,11 +53,11 @@ struct SessionTrackpad: UIViewRepresentable {
         }
 
         override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-            forward(touches) { $0.touchesEnded($1, with: event) }
+            forward(touches) { $0.touchesEnded($1, cancelled: false) }
         }
 
         override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
-            forward(touches) { $0.touchesCancelled($1, with: event) }
+            forward(touches) { $0.touchesEnded($1, cancelled: true) }
         }
     }
 }

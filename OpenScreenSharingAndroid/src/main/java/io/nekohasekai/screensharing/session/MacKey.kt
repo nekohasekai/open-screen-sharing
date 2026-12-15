@@ -8,24 +8,42 @@ data class MacKey(val keyCode: Int?, val keysym: Int) {
     val isModifier: Boolean get() = Keysym.isModifier(keysym)
 
     companion object {
-        val returnKey = MacKey(36, Keysym.returnKey)
-        val tab = MacKey(48, Keysym.tab)
-        val space = MacKey(49, Keysym.space)
-        val backspace = MacKey(51, Keysym.backSpace)
-        val escape = MacKey(53, Keysym.escape)
-        val forwardDelete = MacKey(117, Keysym.forwardDelete)
-        val home = MacKey(115, Keysym.home)
-        val end = MacKey(119, Keysym.end)
-        val pageUp = MacKey(116, Keysym.pageUp)
-        val pageDown = MacKey(121, Keysym.pageDown)
-        val left = MacKey(123, Keysym.left)
-        val right = MacKey(124, Keysym.right)
-        val down = MacKey(125, Keysym.down)
-        val up = MacKey(126, Keysym.up)
-        val command = MacKey(55, Keysym.commandLeft)
-        val shift = MacKey(56, Keysym.shiftLeft)
-        val option = MacKey(58, Keysym.optionLeft)
-        val control = MacKey(59, Keysym.controlLeft)
+        private val functionKeyCodes = intArrayOf(122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111, 105, 107, 113, 106, 64, 79, 80, 90)
+        private val keypadKeyCodes = intArrayOf(82, 83, 84, 85, 86, 87, 88, 89, 91, 92)
+
+        private val namedKeyCodes: Map<Int, Int> = buildMap {
+            val keys = listOf(
+                Keysym.returnKey to 36, Keysym.tab to 48, Keysym.space to 49, Keysym.backSpace to 51, Keysym.escape to 53,
+                Keysym.forwardDelete to 117, Keysym.home to 115, Keysym.end to 119, Keysym.pageUp to 116, Keysym.pageDown to 121,
+                Keysym.left to 123, Keysym.right to 124, Keysym.down to 125, Keysym.up to 126,
+                Keysym.commandLeft to 55, Keysym.shiftLeft to 56, Keysym.optionLeft to 58, Keysym.controlLeft to 59,
+                Keysym.commandRight to 54, Keysym.shiftRight to 60, Keysym.optionRight to 61, Keysym.controlRight to 62,
+                Keysym.help to 114, Keysym.numLock to 71, Keysym.keypadDecimal to 65, Keysym.keypadPlus to 69, Keysym.keypadMinus to 78,
+                Keysym.keypadMultiply to 67, Keysym.keypadDivide to 75, Keysym.keypadEqual to 81, Keysym.keypadEnter to 76,
+            )
+            putAll(keys)
+            functionKeyCodes.forEachIndexed { index, keyCode -> put(Keysym.function(index + 1), keyCode) }
+            keypadKeyCodes.forEachIndexed { digit, keyCode -> put(Keysym.keypad(digit), keyCode) }
+        }
+
+        val returnKey = MacKey(Keysym.returnKey)
+        val tab = MacKey(Keysym.tab)
+        val space = MacKey(Keysym.space)
+        val backspace = MacKey(Keysym.backSpace)
+        val escape = MacKey(Keysym.escape)
+        val forwardDelete = MacKey(Keysym.forwardDelete)
+        val home = MacKey(Keysym.home)
+        val end = MacKey(Keysym.end)
+        val pageUp = MacKey(Keysym.pageUp)
+        val pageDown = MacKey(Keysym.pageDown)
+        val left = MacKey(Keysym.left)
+        val right = MacKey(Keysym.right)
+        val down = MacKey(Keysym.down)
+        val up = MacKey(Keysym.up)
+        val command = MacKey(Keysym.commandLeft)
+        val shift = MacKey(Keysym.shiftLeft)
+        val option = MacKey(Keysym.optionLeft)
+        val control = MacKey(Keysym.controlLeft)
         val insert = MacKey(null, Keysym.insert)
         val printScreen = MacKey(null, Keysym.printScreen)
         val menu = MacKey(null, Keysym.menu)
@@ -37,25 +55,20 @@ data class MacKey(val keyCode: Int?, val keysym: Int) {
         // sub_100035484 0x10003552c..0x100035624, keyCode 0x39 jump table entry 0x100035640).
         val capsLock = MacKey(57, 0)
 
-        private val functionKeyCodes = intArrayOf(122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111, 105, 107, 113, 106, 64, 79, 80, 90)
+        fun function(number: Int): MacKey = MacKey(Keysym.function(number))
 
-        fun function(number: Int): MacKey = MacKey(if (number in 1..functionKeyCodes.size) functionKeyCodes[number - 1] else null, Keysym.function(number))
+        fun keypad(digit: Int): MacKey = MacKey(Keysym.keypad(digit))
 
-        private val namedKeyCodes: Map<Int, Int> = buildMap {
-            val keys = listOf(
-                returnKey, tab, space, backspace, escape, forwardDelete, home, end, pageUp, pageDown,
-                left, right, down, up, command, shift, option, control,
-                MacKey(54, Keysym.commandRight), MacKey(60, Keysym.shiftRight),
-                MacKey(61, Keysym.optionRight), MacKey(62, Keysym.controlRight),
-                MacKey(114, Keysym.help),
-            )
-            for (key in keys) {
-                put(key.keysym, key.keyCode!!)
-            }
-            functionKeyCodes.forEachIndexed { index, keyCode -> put(Keysym.function(index + 1), keyCode) }
-        }
+        val numLock = MacKey(Keysym.numLock)
+        val keypadDecimal = MacKey(Keysym.keypadDecimal)
+        val keypadPlus = MacKey(Keysym.keypadPlus)
+        val keypadMinus = MacKey(Keysym.keypadMinus)
+        val keypadMultiply = MacKey(Keysym.keypadMultiply)
+        val keypadDivide = MacKey(Keysym.keypadDivide)
+        val keypadEqual = MacKey(Keysym.keypadEqual)
+        val keypadEnter = MacKey(Keysym.keypadEnter)
 
-        fun keyCode(event: KeyEvent, type: MacKeyboardType): Int? {
+        private fun keyCode(event: KeyEvent, type: MacKeyboardType): Int? {
             if (event.scanCode == 0) {
                 return when (event.keyCode) {
                     KeyEvent.KEYCODE_GRAVE -> if (type == MacKeyboardType.Iso) 10 else 50
@@ -114,8 +127,18 @@ data class MacKey(val keyCode: Int?, val keysym: Int) {
             for (number in 13..20) {
                 put(KeyEvent.KEYCODE_F13 + number - 13, functionKeyCodes[number - 1])
             }
-            val numpad = intArrayOf(82, 83, 84, 85, 86, 87, 88, 89, 91, 92)
-            numpad.forEachIndexed { digit, keyCode -> put(KeyEvent.KEYCODE_NUMPAD_0 + digit, keyCode) }
+            keypadKeyCodes.forEachIndexed { digit, keyCode -> put(KeyEvent.KEYCODE_NUMPAD_0 + digit, keyCode) }
+            val keypad = listOf(
+                KeyEvent.KEYCODE_NUM_LOCK to Keysym.numLock,
+                KeyEvent.KEYCODE_NUMPAD_DIVIDE to Keysym.keypadDivide,
+                KeyEvent.KEYCODE_NUMPAD_MULTIPLY to Keysym.keypadMultiply,
+                KeyEvent.KEYCODE_NUMPAD_SUBTRACT to Keysym.keypadMinus,
+                KeyEvent.KEYCODE_NUMPAD_ADD to Keysym.keypadPlus,
+                KeyEvent.KEYCODE_NUMPAD_ENTER to Keysym.keypadEnter,
+                KeyEvent.KEYCODE_NUMPAD_DOT to Keysym.keypadDecimal,
+                KeyEvent.KEYCODE_NUMPAD_EQUALS to Keysym.keypadEqual,
+            )
+            for ((androidKeyCode, keysym) in keypad) put(androidKeyCode, namedKeyCodes.getValue(keysym))
             val others = listOf(
                 KeyEvent.KEYCODE_ENTER to 36, KeyEvent.KEYCODE_ESCAPE to 53, KeyEvent.KEYCODE_DEL to 51, KeyEvent.KEYCODE_TAB to 48,
                 KeyEvent.KEYCODE_SPACE to 49, KeyEvent.KEYCODE_MINUS to 27, KeyEvent.KEYCODE_EQUALS to 24,
@@ -126,10 +149,7 @@ data class MacKey(val keyCode: Int?, val keysym: Int) {
                 KeyEvent.KEYCODE_INSERT to 114, KeyEvent.KEYCODE_MOVE_HOME to 115, KeyEvent.KEYCODE_PAGE_UP to 116,
                 KeyEvent.KEYCODE_FORWARD_DEL to 117, KeyEvent.KEYCODE_MOVE_END to 119, KeyEvent.KEYCODE_PAGE_DOWN to 121,
                 KeyEvent.KEYCODE_DPAD_RIGHT to 124, KeyEvent.KEYCODE_DPAD_LEFT to 123, KeyEvent.KEYCODE_DPAD_DOWN to 125,
-                KeyEvent.KEYCODE_DPAD_UP to 126, KeyEvent.KEYCODE_NUM_LOCK to 71, KeyEvent.KEYCODE_NUMPAD_DIVIDE to 75,
-                KeyEvent.KEYCODE_NUMPAD_MULTIPLY to 67, KeyEvent.KEYCODE_NUMPAD_SUBTRACT to 78, KeyEvent.KEYCODE_NUMPAD_ADD to 69,
-                KeyEvent.KEYCODE_NUMPAD_ENTER to 76, KeyEvent.KEYCODE_NUMPAD_DOT to 65, KeyEvent.KEYCODE_NUMPAD_EQUALS to 81,
-                KeyEvent.KEYCODE_NUMPAD_COMMA to 95, KeyEvent.KEYCODE_MENU to 110, KeyEvent.KEYCODE_HELP to 114,
+                KeyEvent.KEYCODE_DPAD_UP to 126, KeyEvent.KEYCODE_NUMPAD_COMMA to 95, KeyEvent.KEYCODE_MENU to 110, KeyEvent.KEYCODE_HELP to 114,
                 KeyEvent.KEYCODE_RO to 94, KeyEvent.KEYCODE_YEN to 93, KeyEvent.KEYCODE_KANA to 104, KeyEvent.KEYCODE_EISU to 102,
                 KeyEvent.KEYCODE_CTRL_LEFT to 59, KeyEvent.KEYCODE_SHIFT_LEFT to 56, KeyEvent.KEYCODE_ALT_LEFT to 58,
                 KeyEvent.KEYCODE_META_LEFT to 55, KeyEvent.KEYCODE_CTRL_RIGHT to 62, KeyEvent.KEYCODE_SHIFT_RIGHT to 60,
@@ -185,10 +205,6 @@ enum class MacKeyboardType {
         val jisScanCodes = setOf(89, 124, 122, 123, 121)
         val jisKeyCodes = setOf(KeyEvent.KEYCODE_RO, KeyEvent.KEYCODE_YEN, KeyEvent.KEYCODE_KANA, KeyEvent.KEYCODE_EISU, KeyEvent.KEYCODE_NUMPAD_COMMA)
     }
-}
-
-object WindowsKeyboardLayout {
-    const val current = 0
 }
 
 val ModifierKey.macKey: MacKey

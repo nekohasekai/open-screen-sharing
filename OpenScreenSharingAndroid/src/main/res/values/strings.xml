@@ -6,6 +6,9 @@
     <string name="done">Done</string>
     <string name="copy">Copy</string>
     <string name="delete">Delete</string>
+    <string name="clear">Clear</string>
+    <string name="clear_key">Clear</string>
+    <string name="delete_key">Delete</string>
     <string name="edit">Edit</string>
     <string name="save">Save</string>
     <string name="close">Close</string>
@@ -16,4 +19,14 @@
     <string name="open_settings">Open settings</string>
     <string name="not_connected">Not connected.</string>
     <string name="item_error">“%1$s”: %2$s</string>
+    <string name="open_link_failed">Couldn’t open link</string>
+    <string name="delete_failed">Delete failed</string>
+    <string name="move_up">Move up</string>
+    <string name="move_down">Move down</string>
+    <string name="name">Name</string>
+    <string name="save_failed">Save failed</string>
+    <string name="back">Back</string>
+    <string name="new_connection">New connection</string>
+    <string name="display_number">Display %1$d</string>
+    <string name="delete_named">Delete “%1$s”?</string>
 </resources>

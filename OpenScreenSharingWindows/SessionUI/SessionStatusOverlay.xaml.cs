@@ -60,13 +60,13 @@ public sealed partial class SessionStatusOverlay : UserControl
     public static string ProgressTitle(SessionPhase phase, ScreenPicture picture, bool hasPicture) =>
         phase switch
         {
-            SessionPhase.PreparingCursorsPhase => L.Tr("Preparing Remote Cursors…"),
-            SessionPhase.IdlePhase or SessionPhase.ConnectingPhase or SessionPhase.AuthenticatingPhase => L.Tr("Connecting…"),
-            SessionPhase.ConnectedPhase when picture.Kind == ScreenPictureKind.None => L.Tr("Connecting…"),
-            SessionPhase.ReconnectingPhase => L.Tr("Reconnecting…"),
-            SessionPhase.ConnectedPhase when picture.Kind == ScreenPictureKind.Previous && !hasPicture => L.Tr("Reconnecting…"),
-            SessionPhase.WaitingForPermissionPhase => L.Tr("Waiting for Permission…"),
-            SessionPhase.ConnectedPhase when picture.Kind == ScreenPictureKind.Previous => picture.Change switch
+            SessionPhase.PreparingCursors => L.Tr("Preparing Remote Cursors…"),
+            SessionPhase.Idle or SessionPhase.Connecting or SessionPhase.Authenticating => L.Tr("Connecting…"),
+            SessionPhase.Connected when picture.Kind == ScreenPictureKind.None => L.Tr("Connecting…"),
+            SessionPhase.Reconnecting => L.Tr("Reconnecting…"),
+            SessionPhase.Connected when picture.Kind == ScreenPictureKind.Previous && !hasPicture => L.Tr("Reconnecting…"),
+            SessionPhase.WaitingForPermission => L.Tr("Waiting for Permission…"),
+            SessionPhase.Connected when picture.Kind == ScreenPictureKind.Previous => picture.Change switch
             {
                 PictureChange.Reconnection => L.Tr("Reconnecting…"),
                 PictureChange.Resize => L.Tr("Changing Resolution…"),
@@ -80,7 +80,7 @@ public sealed partial class SessionStatusOverlay : UserControl
         ProgressTitle(phase, picture, hasPicture).Length > 0;
 
     public static Visibility CancelVisibility(SessionPhase phase) =>
-        phase is SessionPhase.WaitingForPermissionPhase ? Visibility.Visible : Visibility.Collapsed;
+        phase is SessionPhase.WaitingForPermission ? Visibility.Visible : Visibility.Collapsed;
 
     public static Visibility DropVisibility(DropTarget? target) =>
         target == DropTarget.Desktop ? Visibility.Visible : Visibility.Collapsed;

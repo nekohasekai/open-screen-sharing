@@ -1,6 +1,5 @@
 package io.nekohasekai.screensharing.home
 
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,13 +9,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -36,18 +33,23 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import io.nekohasekai.screensharing.App
 import io.nekohasekai.screensharing.R
+import io.nekohasekai.screensharing.app.BackButton
+import io.nekohasekai.screensharing.app.FieldModifier
 import io.nekohasekai.screensharing.app.FormButton
+import io.nekohasekai.screensharing.app.InlineProgress
 import io.nekohasekai.screensharing.app.ListGroup
 import io.nekohasekai.screensharing.app.PageScaffold
 import io.nekohasekai.screensharing.app.SectionHeader
+import io.nekohasekai.screensharing.app.menuOffset
+import io.nekohasekai.screensharing.app.secondaryClick
 import io.nekohasekai.screensharing.discovery.ComputerAvailability
 import io.nekohasekai.screensharing.discovery.LocalNetworkAccess
 import io.nekohasekai.screensharing.discovery.NearbyBrowser
@@ -61,6 +63,8 @@ import io.nekohasekai.screensharing.session.ProbeResult
 import io.nekohasekai.screensharing.session.ProbedServer
 import io.nekohasekai.screensharing.session.ServerProber
 import io.nekohasekai.screensharing.session.SessionFailure
+import io.nekohasekai.screensharing.sessionui.SetupProblem
+import io.nekohasekai.screensharing.sessionui.SetupProblemView
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -73,6 +77,7 @@ internal fun ConnectToView(
     signIn: (NewComputer) -> Unit,
     signedIn: (SignedInComputer) -> Unit,
 ) {
+    val resources = LocalResources.current
     val nearby = NearbyBrowser.shared
     val scope = rememberCoroutineScope()
     var text by rememberSaveable { mutableStateOf("") }
@@ -162,7 +167,6 @@ internal fun ConnectToView(
     val localNetworkAccess = LocalNetworkAccess.permission.rememberRequester()
 
     fun begin(target: ConnectionTarget) {
-        if (task != null) return
         problem = null
         nearbyProblem = null
         task = scope.launch {
@@ -176,7 +180,7 @@ internal fun ConnectToView(
         if (task != null || typed.isEmpty()) return
         val target = ConnectionTarget.parse(typed)
         if (target == null) {
-            problem = SetupProblem(App.instance.getString(R.string.home_invalid_address, typed))
+            problem = SetupProblem(resources.getString(R.string.home_invalid_address, typed))
             return
         }
         begin(target)
@@ -194,13 +198,11 @@ internal fun ConnectToView(
     }
 
     PageScaffold(
-        title = stringResource(R.string.home_new_connection),
+        title = stringResource(R.string.new_connection),
         navigationIcon = {
-            IconButton(onClick = {
+            BackButton {
                 task?.cancel()
                 close()
-            }) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.home_back))
             }
         },
     ) {
@@ -273,7 +275,6 @@ private fun NearbyPlaceholder(modifier: Modifier) {
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun NearbyRow(computer: NearbyComputer, isChecked: Boolean, enabled: Boolean, choose: () -> Unit, showDetails: () -> Unit) {
     var menuAt by remember { mutableStateOf<Offset?>(null) }

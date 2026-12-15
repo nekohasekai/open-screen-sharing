@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.window.core.layout.WindowSizeClass
+import io.nekohasekai.screensharing.model.isTablet
 import io.nekohasekai.screensharing.session.DebugInfoMonitor
 import io.nekohasekai.screensharing.session.RemotePlatform
 import io.nekohasekai.screensharing.session.ServerDialect
@@ -70,7 +71,7 @@ fun DebugInfoView(controller: SessionController, modifier: Modifier = Modifier) 
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
     val width = with(density) { (measurer.measure("0", style).size.width * COLUMNS).toDp() }
-    val deviceName = if (LocalConfiguration.current.smallestScreenWidthDp >= 600) "This Tablet" else "This Phone"
+    val deviceName = if (LocalConfiguration.current.isTablet) "This Tablet" else "This Phone"
 
     val monitor = controller.debugInfo
     LaunchedEffect(controller) {

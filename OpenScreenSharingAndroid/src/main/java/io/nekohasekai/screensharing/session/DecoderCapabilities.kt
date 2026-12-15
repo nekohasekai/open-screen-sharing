@@ -26,11 +26,7 @@ class DecoderCapabilities private constructor() {
     val maximumPixelRate: Long
 
     init {
-        val decoders = try {
-            MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filter { !it.isEncoder && it.isHardwareDecoder() }
-        } catch (e: RuntimeException) {
-            emptyList()
-        }
+        val decoders = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.filter { !it.isEncoder && it.isHardwareDecoder() }
         hevcDecoders = decoders.filter { it.supports(MediaFormat.MIMETYPE_VIDEO_HEVC) }
         h264Decoders = decoders.filter { it.supports(MediaFormat.MIMETYPE_VIDEO_AVC) }
         supportsHEVC = hevcDecoders.isNotEmpty()
@@ -63,14 +59,10 @@ class DecoderCapabilities private constructor() {
     }
 
     private fun decoderMaximumPixelRate(): Long = hevcDecoders.maxOf { decoder ->
-        val video = runCatching { decoder.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_HEVC).videoCapabilities }.getOrNull()
-        if (video == null) {
-            0L
-        } else {
-            probeSizes.firstNotNullOfOrNull { (width, height) ->
-                maximumFrameRate(video, width, height)?.let { (it * width * height).toLong() }
-            } ?: 0L
-        }
+        val video = decoder.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_HEVC).videoCapabilities ?: return@maxOf 0L
+        probeSizes.firstNotNullOfOrNull { (width, height) ->
+            maximumFrameRate(video, width, height)?.let { (it * width * height).toLong() }
+        } ?: 0L
     }
 
     private fun maximumFrameRate(video: MediaCodecInfo.VideoCapabilities, width: Int, height: Int): Double? {
@@ -87,20 +79,14 @@ class DecoderCapabilities private constructor() {
                 return low.takeIf { it > 0 }?.toDouble()
             }
         }
-        val achievable = runCatching { video.getAchievableFrameRatesFor(width, height) }.getOrNull()
-        if (achievable != null) return achievable.upper
-        return runCatching { video.getSupportedFrameRatesFor(width, height).upper }.getOrNull()
+        return (video.getAchievableFrameRatesFor(width, height) ?: video.getSupportedFrameRatesFor(width, height)).upper
     }
 
     private fun decodesInHardware(decoder: MediaCodecInfo, probe: Probe): Boolean? {
-        val video = runCatching { decoder.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_HEVC).videoCapabilities }.getOrNull()
-        if (video == null || !video.isSizeSupported(PROBE_SIZE, PROBE_SIZE)) return null
-        val format = try {
-            VideoDecoder.makeFormatDescription(VideoFormat(VideoCodec.Hevc, probe.parameterSets.map { hexData(it) }, bands = 1))
-        } catch (e: Exception) {
-            return false
-        }
-        val sample = VideoDecoder.makeSampleBuffer(hexData(probe.frame)) ?: return false
+        val video = decoder.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_HEVC).videoCapabilities ?: return null
+        if (!video.isSizeSupported(PROBE_SIZE, PROBE_SIZE)) return null
+        val format = VideoDecoder.makeFormatDescription(VideoFormat(VideoCodec.Hevc, probe.parameterSets.map { hexData(it) }, bands = 1))
+        val sample = VideoDecoder.makeSampleBuffer(hexData(probe.frame))!!
         val texture = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) SurfaceTexture(false) else SurfaceTexture(0)
         val surface = Surface(texture)
         var codec: MediaCodec? = null
@@ -194,9 +180,7 @@ class DecoderCapabilities private constructor() {
 
         private fun MediaCodecInfo.supports(type: String) = supportedTypes.any { it.equals(type, ignoreCase = true) }
 
-        private fun MediaCodecInfo.supportsProfile(profile: Int) = runCatching {
-            getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_HEVC).profileLevels.any { it.profile == profile }
-        }.getOrDefault(false)
+        private fun MediaCodecInfo.supportsProfile(profile: Int) = getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_HEVC).profileLevels.any { it.profile == profile }
 
         private fun MediaCodecInfo.supportsTenBit() = supportsProfile(CodecProfileLevel.HEVCProfileMain10) || supportsProfile(CodecProfileLevel.HEVCProfileMain10HDR10)
 

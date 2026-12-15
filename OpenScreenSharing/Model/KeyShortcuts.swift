@@ -210,7 +210,7 @@ struct KeyShortcut: Codable, Hashable {
         add("return", "↩", title: String(localized: "Return"), pc: "Enter", .returnKey, equivalent: .return)
         add("tab", "⇥", title: String(localized: "Tab"), pc: "Tab", .tab, equivalent: .tab)
         add("space", String(localized: "Space"), pc: "Space", .space, equivalent: .space)
-        add("delete", "⌫", title: String(localized: "Delete"), pc: "Backspace", .backspace, equivalent: .delete)
+        add("delete", "⌫", title: String(localized: "Delete Key", defaultValue: "Delete"), pc: "Backspace", .backspace, equivalent: .delete)
         add("deleteForward", "⌦", title: String(localized: "Forward Delete"), pc: "Delete", .forwardDelete, equivalent: .deleteForward)
         add("escape", "⎋", title: String(localized: "Escape"), pc: "Esc", .escape, equivalent: .escape)
         add("insert", "Insert", .insert, for: [.pc], standalone: true)
@@ -233,7 +233,7 @@ struct KeyShortcut: Codable, Hashable {
                 "f\(number)", "F\(number)", .function(number), for: number <= 20 ? [.apple, .pc] : [.pc],
                 equivalent: equivalent ? KeyEquivalent(Character(Unicode.Scalar(0xF703 + UInt32(number))!)) : nil, standalone: true)
         }
-        add("numLock", "⌧", title: String(localized: "Clear"), pc: "Num Lock", MacKey(keyCode: 71, keysym: Keysym.numLock))
+        add("numLock", "⌧", title: String(localized: "Clear Key", defaultValue: "Clear"), pc: "Num Lock", MacKey(keyCode: 71, keysym: Keysym.numLock))
         for (digit, keyCode) in [82, 83, 84, 85, 86, 87, 88, 89, 91, 92].enumerated() {
             let title = String(localized: "Keypad \(String(digit))")
             add("keypad\(digit)", title, pc: "Numpad \(digit)", MacKey(keyCode: UInt16(keyCode), keysym: Keysym.keypad(digit)))
@@ -369,11 +369,7 @@ struct KeyShortcut: Codable, Hashable {
 
     #if os(iOS)
     init?(key press: UIKey) {
-        var modifiers: EventModifiers = []
-        if press.modifierFlags.contains(.control) { modifiers.insert(.control) }
-        if press.modifierFlags.contains(.alternate) { modifiers.insert(.option) }
-        if press.modifierFlags.contains(.shift) { modifiers.insert(.shift) }
-        if press.modifierFlags.contains(.command) { modifiers.insert(.command) }
+        let modifiers = EventModifiers(press.modifierFlags)
         if let name = Self.usageNames[press.keyCode] {
             self.init(key: name, modifiers: modifiers)
         } else {
@@ -402,7 +398,15 @@ extension EventModifiers {
         return symbols
     }
 
-    #if os(macOS)
+    #if os(iOS)
+    init(_ flags: UIKeyModifierFlags) {
+        self = []
+        if flags.contains(.control) { insert(.control) }
+        if flags.contains(.alternate) { insert(.option) }
+        if flags.contains(.shift) { insert(.shift) }
+        if flags.contains(.command) { insert(.command) }
+    }
+    #else
     init(_ flags: NSEvent.ModifierFlags) {
         self = []
         if flags.contains(.control) { insert(.control) }
@@ -649,12 +653,7 @@ final class KeyShortcuts {
 
     func passthroughKeyCommands(includingAssigned: Bool) -> [UIKeyCommand] {
         Self.swiftUIConsumed.compactMap { input, flags in
-            var modifiers: EventModifiers = []
-            if flags.contains(.control) { modifiers.insert(.control) }
-            if flags.contains(.alternate) { modifiers.insert(.option) }
-            if flags.contains(.shift) { modifiers.insert(.shift) }
-            if flags.contains(.command) { modifiers.insert(.command) }
-            guard includingAssigned || action(using: KeyShortcut(key: input, modifiers: modifiers)) == nil else { return nil }
+            guard includingAssigned || action(using: KeyShortcut(key: input, modifiers: EventModifiers(flags))) == nil else { return nil }
             let command = UIKeyCommand(input: input, modifierFlags: flags, action: NSSelectorFromString("passKeyThrough:"))
             command.wantsPriorityOverSystemBehavior = true
             return command

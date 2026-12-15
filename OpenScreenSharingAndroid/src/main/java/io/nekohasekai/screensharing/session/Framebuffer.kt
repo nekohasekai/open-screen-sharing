@@ -29,13 +29,6 @@ class Framebuffer(val width: Int, val height: Int) {
     val baseAddress: Long = NativeMemory.address(buffer)
     private val references = AtomicInteger(1)
 
-    init {
-        if (baseAddress == 0L) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) SharedMemory.unmap(buffer)
-            throw MessageError("GetDirectBufferAddress returned no address")
-        }
-    }
-
     fun retain(): Framebuffer {
         references.incrementAndGet()
         return this
@@ -85,7 +78,6 @@ object PixelBufferImage {
     fun thumbnailScale(width: Int): Float = min(1f, THUMBNAIL_WIDTH / width)
 
     fun makeThumbnail(image: Bitmap, bgra: Boolean = false): ByteArray? {
-        if (image.width <= 0 || image.height <= 0) return null
         val scale = thumbnailScale(image.width)
         val width = max(1, (image.width * scale).roundToInt())
         val height = max(1, (image.height * scale).roundToInt())

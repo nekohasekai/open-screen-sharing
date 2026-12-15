@@ -3,6 +3,7 @@ package io.nekohasekai.screensharing.session
 import androidx.compose.ui.geometry.Size
 import io.nekohasekai.screensharing.App
 import io.nekohasekai.screensharing.model.SessionQuality
+import io.nekohasekai.screensharing.model.isTablet
 
 data class SessionMemory(
     val quality: SessionQuality = SessionQuality.Adaptive,
@@ -19,6 +20,6 @@ data class SessionMemory(
 ) {
     companion object {
         val defaultUsesNativeTouch: Boolean
-            get() = App.instance.resources.configuration.smallestScreenWidthDp >= 600
+            get() = App.instance.resources.configuration.isTablet
     }
 }

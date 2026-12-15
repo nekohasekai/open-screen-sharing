@@ -9,16 +9,9 @@ namespace Io.Nekohasekai.ScreenSharing.Session;
 
 public sealed partial class SessionController : INotifyPropertyChanged
 {
-    private const uint EsContinuous = 0x80000000u;
-    private const uint EsSystemRequired = 0x00000001u;
-    private const uint EsDisplayRequired = 0x00000002u;
-
-    private static readonly HashSet<SessionController> Open = [];
-    private static bool _preventsSleep;
-
     private readonly ComputerStore _store = ComputerStore.Shared;
 
-    private SessionPhase _phase = SessionPhase.Idle;
+    private SessionPhase _phase = new SessionPhase.Idle();
     private SessionMode _mode = SessionMode.Control;
     private SessionCapabilities _capabilities = SessionCapabilities.None;
     private SessionInfo _info;
@@ -27,6 +20,7 @@ public sealed partial class SessionController : INotifyPropertyChanged
     private AlertState? _alert;
     private bool _isClosing;
     private RemoteScreenControl? _screen;
+    private ID3D11Device? _d3d11Device;
     private LibsharingSession? _session;
     private SessionEventSink? _sink;
 
@@ -38,11 +32,11 @@ public sealed partial class SessionController : INotifyPropertyChanged
         _activeAddress = route.Address;
         Title = route.Name;
         _info = new SessionInfo(route.RemoteProtocol, route.KnownPlatform);
-        _computerId = route.ComputerID;
+        _computerId = route.ComputerId;
         _server = route.Server;
         _device = route.Model is { Length: > 0 } model ? new DeviceInfo(model) : null;
         _usesHighPerformance = route.RemoteProtocol == RemoteProtocol.Vnc && route.UsesHighPerformance;
-        _windowSize = _store.Stored(route.ComputerID)?.Memory.WindowSize;
+        _windowSize = _store.Stored(route.ComputerId)?.Memory.WindowSize;
 
         _virtualDisplayRequests.OnIdle = VirtualDisplayDidSettle;
         Pipeline.SetShownHandler(() =>
@@ -61,7 +55,7 @@ public sealed partial class SessionController : INotifyPropertyChanged
     public DebugInfoMonitor DebugInfo { get; } = new();
     public Action OnClose { get; set; } = static () => { };
 
-    public Guid ComputerID => _computerId;
+    public Guid ComputerId => _computerId;
 
     public SessionPhase Phase
     {
@@ -73,7 +67,7 @@ public sealed partial class SessionController : INotifyPropertyChanged
                 return;
             }
             _phase = value;
-            UpdateOpenSessions();
+            SessionActivity.Update(this);
             Notify(nameof(Phase));
             Notify(nameof(IsControlling));
             Notify(nameof(CanTransferFiles));
@@ -110,15 +104,11 @@ public sealed partial class SessionController : INotifyPropertyChanged
                 return;
             }
             _isFullScreen = value;
-            if (_screen?.WindowHandle is { } hwnd and not 0)
-            {
-                WinKeyHook.SetFullScreen(hwnd, value);
-            }
             Notify(nameof(IsFullScreen));
         }
     }
 
-    public AlertState? CurrentAlert
+    public AlertState? Alert
     {
         get => _alert;
         set
@@ -128,48 +118,19 @@ public sealed partial class SessionController : INotifyPropertyChanged
                 return;
             }
             _alert = value;
-            Notify(nameof(CurrentAlert));
+            Notify(nameof(Alert));
         }
     }
 
-    public bool IsControlling => _mode.Controls() && _phase is SessionPhase.ConnectedPhase;
+    public bool IsControlling => _mode == SessionMode.Control && _phase is SessionPhase.Connected;
     public MappingTarget MappingTarget => _info.Platform == RemotePlatform.Pc ? MappingTarget.Pc : MappingTarget.Apple;
 
-    public void AttachScreen(RemoteScreenControl? screen)
-    {
-        if (_screen?.WindowHandle is { } previousHwnd and not 0)
-        {
-            WinKeyHook.SetFullScreen(previousHwnd, false);
-        }
-        _screen = screen;
-        if (_screen?.WindowHandle is { } nextHwnd and not 0)
-        {
-            WinKeyHook.SetFullScreen(nextHwnd, _isFullScreen);
-        }
-        _sink?.SetD3D11Device(screen?.Renderer?.Device);
-    }
+    public void AttachScreen(RemoteScreenControl? screen) => _screen = screen;
 
-    public void NotifyD3D11DeviceReady(ID3D11Device? device) => _sink?.SetD3D11Device(device);
-
-    private void UpdateOpenSessions()
+    public void SetD3D11Device(ID3D11Device device)
     {
-        if (_phase.IsTerminal)
-        {
-            Open.Remove(this);
-        }
-        else
-        {
-            Open.Add(this);
-        }
-        JumpListManager.SetOpenComputers(Open.Select(controller => controller._computerId).ToArray());
-        var preventsSleep = Open.Any(controller => controller._phase.IsActive);
-        if (preventsSleep != _preventsSleep)
-        {
-            _preventsSleep = preventsSleep;
-            _ = Win32.SetThreadExecutionState(preventsSleep
-                ? EsContinuous | EsSystemRequired | EsDisplayRequired
-                : EsContinuous);
-        }
+        _d3d11Device = device;
+        _sink?.SetD3D11Device(device);
     }
 
     public void WindowDeactivated()
@@ -209,7 +170,7 @@ public sealed partial class SessionController : INotifyPropertyChanged
         {
             Mode = SessionMode.Control;
         }
-        if (gained.HasFlag(SessionCapabilities.VirtualDisplay) && _phase is SessionPhase.ConnectedPhase)
+        if (gained.HasFlag(SessionCapabilities.VirtualDisplay) && _phase is SessionPhase.Connected)
         {
             RequestVirtualDisplay();
         }
@@ -230,22 +191,22 @@ public sealed partial class SessionController : INotifyPropertyChanged
     {
         switch (sessionEvent)
         {
-            case SessionEvent.BellEvent:
+            case SessionEvent.Bell:
                 _ = Win32.MessageBeep(Win32.MbOk);
                 break;
-            case SessionEvent.PointerVisibleEvent ptr:
-                _remotePointerVisible = ptr.Visible;
-                Pipeline.SetCursorPosition(_pointerPosition, ptr.Visible);
+            case SessionEvent.PointerVisible pointer:
+                _remotePointerVisible = pointer.Visible;
+                Pipeline.SetCursorPosition(_pointerPosition, pointer.Visible);
                 Notify(nameof(RemotePointerVisible));
                 break;
-            case SessionEvent.ClipboardUnreadableEvent unrd:
-                CurrentAlert = AlertState.Failure(L.Tr("Clipboard Sync Failed"), unrd.Message);
+            case SessionEvent.ClipboardUnreadable unreadable:
+                Alert = AlertState.Failure(L.Tr("Clipboard Sync Failed"), unreadable.Message);
                 break;
-            case SessionEvent.ClipboardNotRestoredEvent nrest:
+            case SessionEvent.ClipboardNotRestored notRestored:
                 if (!_reportedClipboardNotRestored)
                 {
                     _reportedClipboardNotRestored = true;
-                    CurrentAlert = AlertState.Failure(L.Tr("Clipboard Sync Failed"), nrest.Message);
+                    Alert = AlertState.Failure(L.Tr("Clipboard Sync Failed"), notRestored.Message);
                 }
                 break;
         }
@@ -253,11 +214,11 @@ public sealed partial class SessionController : INotifyPropertyChanged
 
     public void AnswerSessionChoice(SessionChoice choice)
     {
-        if (_phase is not SessionPhase.ChoosingSessionPhase choosing)
+        if (_phase is not SessionPhase.ChoosingSession choosing)
         {
             return;
         }
-        Phase = choice == SessionChoice.Cancel ? SessionPhase.Disconnected : SessionPhase.Authenticating;
+        Phase = choice == SessionChoice.Cancel ? new SessionPhase.Disconnected() : new SessionPhase.Authenticating();
         _session?.AnswerSessionChoice(choosing.Prompt, choice);
     }
 
@@ -279,9 +240,36 @@ public sealed partial class SessionController : INotifyPropertyChanged
 
     public void SampleDebugInfo()
     {
-        DebugInfo.Sample(_phase is SessionPhase.ConnectedPhase ? _session?.Statistics() : null);
+        DebugInfo.Sample(_phase is SessionPhase.Connected ? _session?.Statistics() : null);
     }
 
     private void Notify(string propertyName) =>
         UiDispatcher.Run(() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName)));
+}
+
+internal static class SessionActivity
+{
+    private static readonly HashSet<SessionController> Open = [];
+    private static bool _preventsSleep;
+
+    public static void Update(SessionController controller)
+    {
+        if (controller.Phase.IsTerminal)
+        {
+            Open.Remove(controller);
+        }
+        else
+        {
+            Open.Add(controller);
+        }
+        JumpListManager.SetOpenComputers(Open.Select(open => open.ComputerId).ToArray());
+        var preventsSleep = Open.Any(open => open.Phase.IsActive);
+        if (preventsSleep != _preventsSleep)
+        {
+            _preventsSleep = preventsSleep;
+            _ = Win32.SetThreadExecutionState(preventsSleep
+                ? Win32.EsContinuous | Win32.EsSystemRequired | Win32.EsDisplayRequired
+                : Win32.EsContinuous);
+        }
+    }
 }

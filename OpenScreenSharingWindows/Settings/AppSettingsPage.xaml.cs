@@ -42,8 +42,7 @@ public sealed partial class AppSettingsPage : SettingsPage, INotifyPropertyChang
             .. AppLanguage.Available.Select(language => new LanguageOption(language.Code, language.Name)),
         ];
         LanguageBox.ItemsSource = languages;
-        LanguageBox.SelectedItem = languages.Find(option => string.Equals(option.Code, selected, StringComparison.OrdinalIgnoreCase))
-                                   ?? _systemLanguage;
+        LanguageBox.SelectedItem = languages.Find(option => option.Code == selected);
         LanguageBox.SelectionChanged += OnLanguageSelectionChanged;
     }
 
@@ -79,11 +78,7 @@ public sealed partial class AppSettingsPage : SettingsPage, INotifyPropertyChang
 
     private void OnLanguageSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (LanguageBox.SelectedItem is not LanguageOption option ||
-            string.Equals(option.Code, AppLanguage.Selected, StringComparison.OrdinalIgnoreCase))
-        {
-            return;
-        }
+        var option = (LanguageOption)LanguageBox.SelectedItem;
         AppLanguage.Select(option.Code);
         _systemLanguage.Name = AppLanguage.SystemDefaultName(option.Code);
         _ = Dialogs.ShowAlertAsync(new AlertState(
@@ -93,7 +88,7 @@ public sealed partial class AppSettingsPage : SettingsPage, INotifyPropertyChang
             [
                 new AlertAction(L.Tr("Later"), AlertRole.Cancel),
                 new AlertAction(L.Tr("Restart"), IsDefault: true, Perform: Relaunch),
-            ]), XamlRoot);
+            ]));
     }
 
     private void Relaunch()
@@ -104,7 +99,7 @@ public sealed partial class AppSettingsPage : SettingsPage, INotifyPropertyChang
         }
         catch (Exception error)
         {
-            _ = Dialogs.ShowAlertAsync(AlertState.Failure(L.Tr("Restart Failed"), error), XamlRoot);
+            _ = Dialogs.ShowAlertAsync(AlertState.Failure(L.Tr("Restart Failed"), error));
         }
     }
 
@@ -117,14 +112,14 @@ public sealed partial class AppSettingsPage : SettingsPage, INotifyPropertyChang
         }
         catch (Exception error)
         {
-            _ = Dialogs.ShowAlertAsync(AlertState.Failure(L.Tr("Clearing Cache Failed"), error), XamlRoot);
+            _ = Dialogs.ShowAlertAsync(AlertState.Failure(L.Tr("Clearing Cache Failed"), error));
         }
         await RefreshCacheSizeAsync();
     }
 
     private async Task RefreshCacheSizeAsync() => CacheSize = await Task.Run(AppDirectory.CacheSize);
 
-    private void OnSetTokenClick(object sender, RoutedEventArgs e) => _ = Dialogs.ShowAsync(new GitHubTokenDialog(), XamlRoot);
+    private void OnSetTokenClick(object sender, RoutedEventArgs e) => _ = Dialogs.ShowAsync(new GitHubTokenDialog());
 
     private void OnCheckUpdatesClick(object sender, RoutedEventArgs e) => _ = UpdateManager.Shared.CheckAsync(manually: true);
 }

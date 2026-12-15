@@ -1,7 +1,6 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -47,18 +46,13 @@ internal sealed partial class UpdateJsonContext : JsonSerializerContext;
 
 public static class UpdateChecker
 {
-    private static readonly string CurrentVersion = AssemblyMetadata("MarketingVersion");
-    private static readonly int CurrentBuild = int.Parse(AssemblyMetadata("BuildNumber"));
     private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(15);
     private static readonly TimeSpan ReadTimeout = TimeSpan.FromSeconds(30);
     private static readonly HttpClient Http = CreateHttpClient();
     private static readonly Uri StableEndpoint = new("https://api.github.com/repos/nekohasekai/open-screen-sharing/releases/latest");
     private static readonly Uri NightlyEndpoint = new("https://api.github.com/repos/nekohasekai/open-screen-sharing/releases/tags/nightly");
 
-    public static async Task<AvailableUpdate?> CheckAsync(
-        UpdateTrack track,
-        string token,
-        CancellationToken cancellationToken = default)
+    public static async Task<AvailableUpdate?> CheckAsync(UpdateTrack track, string token, CancellationToken cancellationToken = default)
     {
         var endpoint = track == UpdateTrack.Nightly ? NightlyEndpoint : StableEndpoint;
         using var request = CreateRequest(endpoint, token, "application/vnd.github+json");
@@ -78,7 +72,7 @@ public static class UpdateChecker
         using var metadataResponse = await Http.SendAsync(metadataRequest, cancellationToken).ConfigureAwait(false);
         Validate(metadataResponse);
         var metadata = (await metadataResponse.Content.ReadFromJsonAsync(UpdateJsonContext.Default.ReleaseMetadata, cancellationToken).ConfigureAwait(false))!;
-        if (metadata.Windows is not { } windows || windows.Build <= CurrentBuild)
+        if (metadata.Windows is not { } windows || windows.Build <= AppVersion.Build)
         {
             return null;
         }
@@ -101,13 +95,9 @@ public static class UpdateChecker
             Size: package.Size);
     }
 
-    public static async Task<string> DownloadAsync(
-        AvailableUpdate update,
-        string token,
-        Action<double> progress)
+    public static async Task<string> DownloadAsync(AvailableUpdate update, string token, Action<double> progress)
     {
         var directory = AppDirectory.Updates;
-        Directory.CreateDirectory(directory);
         var current = update;
         var refreshed = false;
 
@@ -162,7 +152,7 @@ public static class UpdateChecker
                     }
                     await destination.WriteAsync(buffer.AsMemory(0, read)).ConfigureAwait(false);
                     downloaded += read;
-                    progress(current.Size > 0 ? Math.Min((double)downloaded / current.Size, 1.0) : 1.0);
+                    progress((double)downloaded / current.Size);
                 }
             }
             catch
@@ -202,13 +192,7 @@ public static class UpdateChecker
             AutomaticDecompression = DecompressionMethods.All,
             ConnectTimeout = ConnectTimeout,
         });
-        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("OpenScreenSharingWindows", CurrentVersion));
+        client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("OpenScreenSharingWindows", AppVersion.Marketing));
         return client;
     }
-
-    private static string AssemblyMetadata(string key) =>
-        typeof(UpdateChecker).Assembly
-            .GetCustomAttributes<AssemblyMetadataAttribute>()
-            .First(attribute => attribute.Key == key)
-            .Value!;
 }

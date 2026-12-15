@@ -59,7 +59,7 @@ type textPaste struct {
 // sub_100036680 0x10003c218..0x10003c234).
 func encryptedKeyMessage(key [16]byte, flags uint8, keysym uint32, down bool, keyboardType KeyboardType, keyCode uint16) ([]byte, error) {
 	message := make([]byte, 18)
-	message[0] = 0x10
+	message[0] = ClientMessageEncryptedEvent
 	message[1] = flags
 	block := message[2:]
 	block[0] = 0xff
@@ -75,7 +75,7 @@ func encryptedKeyMessage(key [16]byte, flags uint8, keysym uint32, down bool, ke
 }
 
 func (c *Client) SupportsKeyCodes() bool {
-	return c.info.Accepts(0x10)
+	return c.info.Accepts(ClientMessageEncryptedEvent)
 }
 
 func (c *Client) observing() bool {
@@ -142,7 +142,7 @@ func (c *Client) drainKeyboard() {
 }
 
 func keyboardSourceMessage(id string) []byte {
-	message := []byte{0x1a, 0}
+	message := []byte{ClientMessageKeyboardSource, 0}
 	message = binary.BigEndian.AppendUint16(message, uint16(4+len(id)))
 	message = binary.BigEndian.AppendUint16(message, 1)
 	message = binary.BigEndian.AppendUint16(message, uint16(len(id)))
@@ -314,7 +314,7 @@ func (c *Client) finishPaste() {
 	}
 	message, err := pasteboardMessage(saved, 0)
 	if err == nil {
-		c.send(message)
+		c.outbox.Push(message, false)
 	}
 }
 

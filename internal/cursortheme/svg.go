@@ -476,8 +476,7 @@ func parseTransform(value string) matrix {
 		if open < 0 || end < open {
 			return result
 		}
-		name := strings.Trim(strings.TrimSpace(value[:open]), ",")
-		name = strings.TrimSpace(name)
+		name := strings.Trim(value[:open], ", \t\r\n")
 		arguments := parseNumbers(value[open+1 : end])
 		value = value[end+1:]
 		argument := func(index int, fallback float64) float64 {
@@ -765,8 +764,27 @@ func nodeLength(node *svgNode, name string, reference float64) float64 {
 	return value
 }
 
+func (r *svgRenderer) position(node *svgNode) matrix {
+	return matrix{a: 1, d: 1, e: nodeLength(node, "x", r.document.viewBox[2]), f: nodeLength(node, "y", r.document.viewBox[3])}
+}
+
 func (r *svgRenderer) diagonal() float64 {
 	return math.Hypot(r.document.viewBox[2], r.document.viewBox[3]) / math.Sqrt2
+}
+
+var svgInheritedText = []struct {
+	name  string
+	field func(style *svgStyle) *string
+}{
+	{"fill", func(style *svgStyle) *string { return &style.fill }},
+	{"stroke", func(style *svgStyle) *string { return &style.stroke }},
+	{"fill-rule", func(style *svgStyle) *string { return &style.fillRule }},
+	{"clip-rule", func(style *svgStyle) *string { return &style.clipRule }},
+	{"stroke-linecap", func(style *svgStyle) *string { return &style.lineCap }},
+	{"stroke-linejoin", func(style *svgStyle) *string { return &style.lineJoin }},
+	{"stroke-dasharray", func(style *svgStyle) *string { return &style.dashArray }},
+	{"color", func(style *svgStyle) *string { return &style.color }},
+	{"visibility", func(style *svgStyle) *string { return &style.visibility }},
 }
 
 func (r *svgRenderer) inherit(style svgStyle, node *svgNode) svgStyle {
@@ -774,13 +792,9 @@ func (r *svgRenderer) inherit(style svgStyle, node *svgNode) svgStyle {
 		value := strings.TrimSpace(node.attributes[name])
 		return value, value != "" && value != "inherit"
 	}
-	for name, field := range map[string]*string{
-		"fill": &style.fill, "stroke": &style.stroke, "fill-rule": &style.fillRule, "clip-rule": &style.clipRule,
-		"stroke-linecap": &style.lineCap, "stroke-linejoin": &style.lineJoin, "stroke-dasharray": &style.dashArray,
-		"color": &style.color, "visibility": &style.visibility,
-	} {
-		if text, ok := value(name); ok {
-			*field = text
+	for _, property := range svgInheritedText {
+		if text, ok := value(property.name); ok {
+			*property.field(&style) = text
 		}
 	}
 	if text, ok := value("fill-opacity"); ok {
@@ -833,7 +847,7 @@ func (r *svgRenderer) draw(node *svgNode, transform matrix, style svgStyle, targ
 	switch node.name {
 	case "svg", "g", "a", "switch":
 		if node.name == "svg" && node != r.document.root {
-			transform = transform.multiply(matrix{a: 1, d: 1, e: nodeLength(node, "x", r.document.viewBox[2]), f: nodeLength(node, "y", r.document.viewBox[3])})
+			transform = transform.multiply(r.position(node))
 		}
 		for _, child := range node.children {
 			if child.name != "symbol" {
@@ -842,13 +856,12 @@ func (r *svgRenderer) draw(node *svgNode, transform matrix, style svgStyle, targ
 		}
 	case "use":
 		if referenced := r.reference(node.attributes["href"]); referenced != nil && referenced != node {
-			offset := matrix{a: 1, d: 1, e: nodeLength(node, "x", r.document.viewBox[2]), f: nodeLength(node, "y", r.document.viewBox[3])}
 			if referenced.name == "symbol" {
 				symbol := *referenced
 				symbol.name = "g"
 				referenced = &symbol
 			}
-			r.draw(referenced, transform.multiply(offset), style, destination, depth+1)
+			r.draw(referenced, transform.multiply(r.position(node)), style, destination, depth+1)
 		}
 	case "path", "rect", "circle", "ellipse", "line", "polyline", "polygon":
 		r.drawShape(node, transform, style, destination)
@@ -966,11 +979,10 @@ func (r *svgRenderer) bounds(node *svgNode, transform matrix, depth int) (bounds
 	r.budget--
 	switch node.name {
 	case "path", "rect", "circle", "ellipse", "line", "polyline", "polygon":
-		return contourBounds(r.geometry(node, 0.1/max(transform.scaleFactor(), 1e-9)), transform)
+		return contourBounds(r.geometry(node, transform.tolerance()), transform)
 	case "use":
 		if referenced := r.reference(node.attributes["href"]); referenced != nil && referenced != node {
-			offset := matrix{a: 1, d: 1, e: nodeLength(node, "x", r.document.viewBox[2]), f: nodeLength(node, "y", r.document.viewBox[3])}
-			return r.bounds(referenced, transform.multiply(offset).multiply(parseTransform(referenced.attributes["transform"])), depth+1)
+			return r.bounds(referenced, transform.multiply(r.position(node)).multiply(parseTransform(referenced.attributes["transform"])), depth+1)
 		}
 	case "svg", "g", "a", "switch", "symbol":
 		result, found := bounds{}, false
@@ -1003,7 +1015,7 @@ func (r *svgRenderer) drawShape(node *svgNode, transform matrix, style svgStyle,
 	if style.visibility != "visible" {
 		return
 	}
-	tolerance := 0.1 / max(transform.scaleFactor(), 1e-9)
+	tolerance := transform.tolerance()
 	contours := r.geometry(node, tolerance)
 	if len(contours) == 0 {
 		return
@@ -1249,8 +1261,7 @@ func (r *svgRenderer) clipCoverage(clip *svgNode, node *svgNode, transform matri
 			if shape == nil {
 				continue
 			}
-			shapeTransform = shapeTransform.multiply(parseTransform(child.attributes["transform"])).
-				multiply(matrix{a: 1, d: 1, e: nodeLength(child, "x", r.document.viewBox[2]), f: nodeLength(child, "y", r.document.viewBox[3])})
+			shapeTransform = shapeTransform.multiply(parseTransform(child.attributes["transform"])).multiply(r.position(child))
 		}
 		if strings.TrimSpace(shape.attributes["display"]) == "none" || strings.TrimSpace(child.attributes["display"]) == "none" {
 			continue
@@ -1265,7 +1276,7 @@ func (r *svgRenderer) clipCoverage(clip *svgNode, node *svgNode, transform matri
 			continue
 		}
 		shapeTransform = shapeTransform.multiply(parseTransform(shape.attributes["transform"]))
-		contours := r.geometry(shape, 0.1/max(shapeTransform.scaleFactor(), 1e-9))
+		contours := r.geometry(shape, shapeTransform.tolerance())
 		for index, value := range rasterize(contours, shapeTransform, r.width, r.height, shapeStyle.clipRule == "evenodd") {
 			coverage[index] = max(coverage[index], value)
 		}

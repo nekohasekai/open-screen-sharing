@@ -1,6 +1,7 @@
 package planar
 
 import (
+	"bytes"
 	"encoding/binary"
 
 	"github.com/nekohasekai/open-screen-sharing/internal/bgra"
@@ -107,10 +108,7 @@ func (d *Decoder) Decode(src []byte, width, height int, bottomUp bool, dst *bgra
 	if !hasAlpha {
 		decoded = planeLuma
 		if len(d.opaque) < width {
-			d.opaque = make([]byte, width)
-			for i := range d.opaque {
-				d.opaque[i] = 0xFF
-			}
+			d.opaque = bytes.Repeat([]byte{0xFF}, width)
 		}
 	}
 	if rle {
@@ -150,7 +148,7 @@ func (d *Decoder) Decode(src []byte, width, height int, bottomUp bool, dst *bgra
 		if bottomUp {
 			y = height - 1 - row
 		}
-		if y >= outHeight || outWidth <= 0 {
+		if y >= outHeight {
 			continue
 		}
 		alpha := d.opaque

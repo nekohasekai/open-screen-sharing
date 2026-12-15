@@ -43,10 +43,11 @@ func parseHyprcursorThemes(files map[string][]byte) []theme {
 	var themes []theme
 	for _, root := range slices.Sorted(maps.Keys(manifests)) {
 		manifest := parseHyprcursorConfig(manifests[root])
-		if len(manifest["cursors_directory"]) == 0 || manifest["cursors_directory"][0] == "" {
+		cursorsDirectory := manifest.value("cursors_directory")
+		if cursorsDirectory == "" {
 			continue
 		}
-		directory := path.Join(root, manifest["cursors_directory"][0])
+		directory := path.Join(root, cursorsDirectory)
 		shapes := make(map[string]*hyprcursorShape)
 		overrides := make(map[string]*hyprcursorShape)
 		for _, name := range slices.Sorted(maps.Keys(files)) {
@@ -77,20 +78,30 @@ func parseHyprcursorThemes(files map[string][]byte) []theme {
 		if len(cursors) == 0 {
 			continue
 		}
-		name := path.Base(root)
-		if root == "." {
-			name = ""
-		}
-		if values := manifest["name"]; len(values) > 0 && values[0] != "" {
-			name = values[0]
+		name := manifest.value("name")
+		if name == "" {
+			name = directoryName(root)
 		}
 		themes = append(themes, theme{root: root, name: name, cursors: cursors})
 	}
 	return themes
 }
 
-func parseHyprcursorConfig(content []byte) map[string][]string {
-	values := make(map[string][]string)
+type hyprcursorConfig map[string][]string
+
+// hyprlang overwrites a value assigned twice and passes every assignment of a keyword to its handler, which for
+// define_size and define_override appends (hyprlang 0.6.8, src/config.cpp CConfig::configSetValueSafe;
+// hyprcursor v0.1.14, libhyprcursor/meta.cpp:149-150).
+func (c hyprcursorConfig) value(name string) string {
+	values := c[name]
+	if len(values) == 0 {
+		return ""
+	}
+	return values[len(values)-1]
+}
+
+func parseHyprcursorConfig(content []byte) hyprcursorConfig {
+	values := make(hyprcursorConfig)
 	for _, line := range strings.Split(string(content), "\n") {
 		key, value, found := strings.Cut(line, "=")
 		key = strings.TrimSpace(key)
@@ -139,12 +150,11 @@ func parseHyprcursorShape(content []byte) *hyprcursorShape {
 	}
 	values := parseHyprcursorConfig(meta)
 	number := func(name string, fallback float32) float32 {
-		if items := values[name]; len(items) > 0 {
-			if value, err := strconv.ParseFloat(items[len(items)-1], 32); err == nil {
-				return float32(value)
-			}
+		value, err := strconv.ParseFloat(values.value(name), 32)
+		if err != nil {
+			return fallback
 		}
-		return fallback
+		return float32(value)
 	}
 	// libhyprcursor reads these as floats, defaulting nominal_size to 1 and clamping it to [0.1, 2] (hyprcursor v0.1.13,
 	// libhyprcursor/meta.cpp:144-146, 156-158, 168-170).

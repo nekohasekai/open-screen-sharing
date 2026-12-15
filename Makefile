@@ -56,11 +56,11 @@ altstore_source:
 
 .PHONY: screenshots_ios
 screenshots_ios:
-	go run ./cmd/internal/screenshots $(SCREENSHOT_FLAGS)
+	go run ./cmd/internal/screenshots/ios $(SCREENSHOT_FLAGS)
 
 .PHONY: screenshots_android
 screenshots_android:
-	go run ./cmd/internal/screenshots_android $(SCREENSHOT_FLAGS)
+	go run ./cmd/internal/screenshots/android $(SCREENSHOT_FLAGS)
 
 build_macos:
 	xcodebuild build -skipMacroValidation -scheme OpenScreenSharing -configuration Debug -destination 'generic/platform=macOS' | xcbeautify | grep -A 10 -e "Build Succeeded" -e "BUILD FAILED" -e "❌"
@@ -147,7 +147,7 @@ $(addprefix build_windows_installer_,$(WINDOWS_ARCHES)): build_windows_installer
 	set -e; \
 	version="$${WINDOWS_VERSION:-$$(dotnet msbuild $(WINDOWS_PROJECT) -getProperty:Version | tr -d '\r')}"; \
 	rm -f build/OpenScreenSharing-$*-setup.exe; \
-	makensis -V2 -DVERSION=$$version -DBUILD_NUMBER=$(WINDOWS_BUILD_NUMBER) -DARCH=$* \
+	makensis -V2 -INPUTCHARSET UTF8 -DVERSION=$$version -DBUILD_NUMBER=$(WINDOWS_BUILD_NUMBER) -DARCH=$* \
 		-DSOURCE_DIR=../../build/OpenScreenSharing-windows-$* \
 		-DOUTPUT=../../build/OpenScreenSharing-$*-setup.exe \
 		OpenScreenSharingWindows/Installer/OpenScreenSharing.nsi

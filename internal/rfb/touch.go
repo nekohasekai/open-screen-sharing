@@ -4,28 +4,12 @@ import (
 	"encoding/binary"
 	"slices"
 
+	"github.com/nekohasekai/open-screen-sharing/internal/input"
+
 	E "github.com/sagernet/sing/common/exceptions"
 )
 
-type TouchPhase uint8
-
 const (
-	TouchBegan TouchPhase = iota + 1
-	TouchMoved
-	TouchEnded
-	TouchCancelled
-)
-
-type Touch struct {
-	ID    int64
-	Phase TouchPhase
-	X     int
-	Y     int
-}
-
-const (
-	messageHIDReport = 0x26
-
 	digitizerReportID     = 9
 	digitizerReportSize   = 58
 	digitizerContactCount = 5
@@ -106,7 +90,7 @@ func digitizerReport(contacts []*touchContact) []byte {
 // 0x10003ab34..0x10003ab5c).
 func hidReportMessage(display uint32, report []byte) []byte {
 	message := make([]byte, 20, 20+len(report))
-	message[0] = messageHIDReport
+	message[0] = ClientMessageHIDReport
 	binary.LittleEndian.PutUint16(message[2:], uint16(16+len(report)))
 	binary.LittleEndian.PutUint16(message[4:], 1)
 	binary.LittleEndian.PutUint32(message[14:], display)
@@ -144,7 +128,7 @@ func (c *Client) touchTargetLocked(x, y int) (uint32, Rectangle, bool) {
 // (screensharingd 768.2.15.1, macOS 27.3 26C5035r, UUID C204A2B3-CA54-3094-BF76-DD1A007EDF34,
 // HandleHIDReport 0x10003aa8c..0x10003aa94).
 func (c *Client) TouchAvailable() bool {
-	if !c.info.Accepts(messageHIDReport) || c.info.Flags&ServerFlagObserveOnly != 0 {
+	if !c.info.Accepts(ClientMessageHIDReport) || c.info.Flags&ServerFlagObserveOnly != 0 {
 		return false
 	}
 	c.access.Lock()
@@ -152,8 +136,8 @@ func (c *Client) TouchAvailable() bool {
 	return c.layout != nil && c.layout.onConsole()
 }
 
-func (c *Client) SendTouches(touches []Touch) error {
-	if !c.info.Accepts(messageHIDReport) {
+func (c *Client) SendTouches(touches []input.Touch) error {
+	if !c.info.Accepts(ClientMessageHIDReport) {
 		return E.New("rfb: the server does not take Apple's HID reports")
 	}
 	c.access.Lock()
@@ -167,7 +151,7 @@ func (c *Client) SendTouches(touches []Touch) error {
 	var leaving []int
 	for _, touch := range touches {
 		var index int
-		if touch.Phase == TouchBegan {
+		if touch.Phase == input.TouchBegan {
 			index = slices.Index(state.contacts[:], nil)
 			if index < 0 {
 				c.logger.Debug("ignore a touch beyond the contact limit", "limit", digitizerContactCount)
@@ -196,12 +180,12 @@ func (c *Client) SendTouches(touches []Touch) error {
 		changed = changed || x != contact.x || y != contact.y
 		contact.x, contact.y = x, y
 		switch touch.Phase {
-		case TouchBegan:
+		case input.TouchBegan:
 			changed, motion = true, false
-		case TouchMoved:
-		case TouchEnded:
+		case input.TouchMoved:
+		case input.TouchEnded:
 			leaving = append(leaving, index)
-		case TouchCancelled:
+		case input.TouchCancelled:
 			contact.cancelled = true
 			changed, motion = true, false
 			leaving = append(leaving, index)

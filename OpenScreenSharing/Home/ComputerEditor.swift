@@ -29,7 +29,7 @@ struct ComputerEditor: View {
     @State private var keepsAlive: Bool
     @State private var disablesUDP: Bool
     @State private var reversesScrolling: Bool
-    @State private var problem: Problem?
+    @State private var isNameMissing = false
     @State private var alert: AlertState?
     @FocusState private var focusedField: Field?
 
@@ -37,10 +37,6 @@ struct ComputerEditor: View {
         case name
         case username
         case password
-    }
-
-    enum Problem {
-        case emptyName
     }
 
     init(computer: Computer, setup: Setup? = nil) {
@@ -151,7 +147,7 @@ struct ComputerEditor: View {
                                 save()
                             }
                         }
-                        .onChangeCompat(of: name) { problem = nil }
+                        .onChangeCompat(of: name) { isNameMissing = false }
                 }
                 if setup == nil {
                     addressesRow
@@ -163,9 +159,8 @@ struct ComputerEditor: View {
                     .pickerStyle(.menu)
                 }
             } footer: {
-                switch problem {
-                case .emptyName: Text("Enter a name.").foregroundStyle(.red)
-                case nil: EmptyView()
+                if isNameMissing {
+                    Text("Enter a name.").foregroundStyle(.red)
                 }
             }
             if setup == nil {
@@ -280,12 +275,11 @@ struct ComputerEditor: View {
     private func save() {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty else {
-            problem = .emptyName
+            isNameMissing = true
             focusedField = .name
             return
         }
-        let activeEndpoints = setup != nil ? self.computer.endpoints : endpoints
-        guard !activeEndpoints.isEmpty, isComplete else {
+        guard isComplete else {
             focusedField = .username
             return
         }
@@ -295,14 +289,14 @@ struct ComputerEditor: View {
                 let previousEndpoints = computer.endpoints
                 computer.name = name
                 if setup == nil {
-                    let sharesEndpoint = activeEndpoints.contains { candidate in
+                    let sharesEndpoint = endpoints.contains { candidate in
                         previousEndpoints.contains { $0.address.matches(candidate.address) }
                     }
                     if computer.remoteProtocol != choice.remoteProtocol || !sharesEndpoint {
                         computer.trustedFingerprint = ""
                     }
                 }
-                computer.endpoints = activeEndpoints
+                computer.endpoints = endpoints
                 computer.authenticates = authenticates
                 computer.username = authenticates ? trimmedUsername : ""
                 computer.password = authenticates ? password : ""

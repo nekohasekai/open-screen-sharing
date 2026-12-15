@@ -87,6 +87,25 @@ struct InputStep: Identifiable {
     }
 }
 
+extension [InputStep] {
+    mutating func record(_ press: ShortcutPress, step id: UUID) -> Bool {
+        guard let index = firstIndex(where: { $0.id == id }) else { return false }
+        switch press {
+        case .cancel:
+            return true
+        case .clear:
+            self[index].clearKey()
+            return true
+        case .shortcut(let shortcut):
+            return self[index].record(shortcut)
+        #if os(macOS)
+        case .modifierChord:
+            return false
+        #endif
+        }
+    }
+}
+
 struct InputStepsEditor: View {
     @Binding var steps: [InputStep]
     let keyKinds: [(target: MappingTarget, title: LocalizedStringKey)]

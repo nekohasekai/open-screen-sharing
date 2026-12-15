@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
-	"encoding/binary"
 	"encoding/json"
 	"io"
 	"math/rand/v2"
@@ -16,29 +15,33 @@ import (
 	"strings"
 	"sync"
 	"time"
-	"unicode/utf16"
 
 	"github.com/sagernet/sing/common"
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/net/dns/dnsmessage"
+
+	"github.com/nekohasekai/open-screen-sharing/internal/utf16le"
 )
 
 const (
-	sshDefaultPort     = 22
-	sshDialTimeout     = 3 * time.Second
-	sshCommandTimeout  = 6 * time.Second
-	suggestTimeout     = 8 * time.Second
-	quad100Address     = "100.100.100.100"
-	quad100HTTPTimeout = 1500 * time.Millisecond
-	quad100DNSTimeout  = 1500 * time.Millisecond
-	magicDNSSuffixMax  = 16
+	sshDefaultPort    = 22
+	sshDialTimeout    = 3 * time.Second
+	sshCommandTimeout = 6 * time.Second
+	suggestTimeout    = 8 * time.Second
+	quad100Timeout    = 1500 * time.Millisecond
+	magicDNSSuffixMax = 16
 )
 
 var (
 	tailscaleIPv4Prefix = netip.MustParsePrefix("100.64.0.0/10")
 	tailscaleIPv6Prefix = netip.MustParsePrefix("fd7a:115c:a1e0::/48")
-	quad100Addr         = netip.MustParseAddr(quad100Address)
+	quad100             = netip.MustParseAddr("100.100.100.100")
+	quad100DNS          = netip.AddrPortFrom(quad100, 53).String()
 )
+
+func isTailscaleIPv4(addr netip.Addr) bool {
+	return tailscaleIPv4Prefix.Contains(addr) && addr != quad100
+}
 
 const unixTailscaleProbeScript = `
 if [ -L /Library/Tailscale/ipnport ]; then
@@ -100,12 +103,11 @@ func ResolveRoute(ctx context.Context, remoteProtocol int32, targets []string, t
 		}
 		pending++
 		go func() {
-			probe := probeTarget(ctx, remoteProtocol, host, int32(port), checksOwnScreen)
-			results <- RouteProbe{Index: int32(index), Probe: probe}
+			results <- RouteProbe{Index: int32(index), Probe: probe(ctx, remoteProtocol, host, int32(port), checksOwnScreen)}
 		}()
 	}
 	if pending == 0 {
-		return RouteProbe{Probe: ServerProbe{Protocol: -1, ErrorCode: ErrorHostNotFound}}, ctx.Err()
+		return RouteProbe{Probe: ServerProbe{ErrorCode: ErrorHostNotFound}}, ctx.Err()
 	}
 
 	var untrustedMatch *RouteProbe
@@ -145,13 +147,6 @@ func ResolveRoute(ctx context.Context, remoteProtocol int32, targets []string, t
 	return failures[0], ctx.Err()
 }
 
-func probeTarget(ctx context.Context, protocol int32, host string, port int32, checksOwnScreen bool) ServerProbe {
-	if protocol == ProtocolRDP {
-		return probeRDP(ctx, host, port, checksOwnScreen, false)
-	}
-	return probeServer(ctx, host, port, checksOwnScreen)
-}
-
 //ffi:async
 func SuggestTailscaleAddresses(
 	parent context.Context,
@@ -170,12 +165,12 @@ func SuggestTailscaleAddresses(
 	existing := common.FilterNotDefault(existingHosts)
 	existingNormalized := common.Map(existing, normalizeHost)
 	existingIPs := make(map[netip.Addr]bool)
-	for _, host := range existing {
-		if addr, err := netip.ParseAddr(strings.Trim(host, "[]")); err == nil {
+	for _, host := range existingNormalized {
+		if addr, err := netip.ParseAddr(host); err == nil {
 			existingIPs[addr.Unmap()] = true
 		} else if isTailscaleDomain(host) {
-			if addr, ok := lookupQuad100A(ctx, normalizeHost(host)); ok {
-				existingIPs[addr.Unmap()] = true
+			if addr, ok := lookupQuad100A(ctx, host); ok {
+				existingIPs[addr] = true
 			}
 		}
 	}
@@ -188,13 +183,8 @@ func SuggestTailscaleAddresses(
 	)
 	record := func(host string, ips []netip.Addr) {
 		normalized := normalizeHost(host)
-		if normalized == "" || slices.Contains(existingNormalized, normalized) {
+		if slices.Contains(existingNormalized, normalized) || slices.ContainsFunc(ips, func(ip netip.Addr) bool { return existingIPs[ip] }) {
 			return
-		}
-		for _, ip := range ips {
-			if existingIPs[ip.Unmap()] {
-				return
-			}
 		}
 		access.Lock()
 		defer access.Unlock()
@@ -202,48 +192,40 @@ func SuggestTailscaleAddresses(
 			return
 		}
 		for _, ip := range ips {
-			if existingIndex, found := discoveredIPIndex[ip.Unmap()]; found {
-				if _, err := netip.ParseAddr(strings.Trim(discovered[existingIndex], "[]")); err == nil {
-					if _, newErr := netip.ParseAddr(strings.Trim(host, "[]")); newErr != nil {
-						discovered[existingIndex] = host
-					}
+			if existingIndex, found := discoveredIPIndex[ip]; found {
+				if isIPAddress(discovered[existingIndex]) && !isIPAddress(host) {
+					discovered[existingIndex] = host
 				}
 				return
 			}
 		}
-		index := len(discovered)
-		discovered = append(discovered, host)
 		for _, ip := range ips {
-			discoveredIPIndex[ip.Unmap()] = index
+			discoveredIPIndex[ip] = len(discovered)
 		}
+		discovered = append(discovered, host)
 	}
 
 	if sshHost != "" && username != "" && password != "" {
-		waitGroup.Add(1)
-		go func() {
-			defer waitGroup.Done()
+		waitGroup.Go(func() {
 			host, ips := probeTailscaleOverSSH(ctx, sshHost, username, password)
 			if host != "" {
 				record(host, ips)
 			}
-		}()
+		})
 	}
-
-	waitGroup.Add(1)
-	go func() {
-		defer waitGroup.Done()
+	waitGroup.Go(func() {
 		host, ip := probeTailscaleViaMagicDNS(ctx, remoteProtocol, defaultPort, name, existing, trustedFingerprint)
 		if host != "" {
-			var ips []netip.Addr
-			if ip.IsValid() {
-				ips = []netip.Addr{ip}
-			}
-			record(host, ips)
+			record(host, []netip.Addr{ip})
 		}
-	}()
-
+	})
 	waitGroup.Wait()
 	return discovered, parent.Err()
+}
+
+func isIPAddress(host string) bool {
+	_, err := netip.ParseAddr(host)
+	return err == nil
 }
 
 type tailscaleStatusJSON struct {
@@ -265,13 +247,10 @@ func probeTailscaleOverSSH(ctx context.Context, host, username, password string)
 	if err != nil {
 		return "", nil
 	}
+	defer conn.Close()
 	sshCtx, sshCancel := context.WithTimeout(ctx, sshCommandTimeout)
 	defer sshCancel()
-	stop := context.AfterFunc(sshCtx, func() { _ = conn.Close() })
-	defer func() {
-		stop()
-		_ = conn.Close()
-	}()
+	defer context.AfterFunc(sshCtx, func() { _ = conn.Close() })()
 	config := &ssh.ClientConfig{
 		User: username,
 		Auth: []ssh.AuthMethod{
@@ -313,12 +292,7 @@ func probeTailscaleOverSSH(ctx context.Context, host, username, password string)
 }
 
 func encodePowerShellCommand(script string) string {
-	encoded := utf16.Encode([]rune(script))
-	raw := make([]byte, len(encoded)*2)
-	for index, unit := range encoded {
-		binary.LittleEndian.PutUint16(raw[index*2:], unit)
-	}
-	return base64.StdEncoding.EncodeToString(raw)
+	return base64.StdEncoding.EncodeToString(utf16le.Append(nil, script))
 }
 
 func parseTailscaleStatusOutput(output []byte) (string, []netip.Addr) {
@@ -342,7 +316,7 @@ func parseTailscaleStatusOutput(output []byte) (string, []netip.Addr) {
 			continue
 		}
 		addr = addr.Unmap()
-		if tailscaleIPv4Prefix.Contains(addr) && addr != quad100Addr {
+		if isTailscaleIPv4(addr) {
 			ips = append(ips, addr)
 			if ipv4 == "" {
 				ipv4 = addr.String()
@@ -390,14 +364,12 @@ func probeTailscaleViaMagicDNS(
 	}
 	addStem(name)
 	for _, host := range existingHosts {
-		trimmed := strings.TrimSuffix(strings.TrimSuffix(host, "."), "._rfb._tcp.local")
-		trimmed = strings.TrimSuffix(trimmed, ".local")
-		if dot := strings.IndexByte(trimmed, '.'); dot > 0 && net.ParseIP(trimmed) == nil {
-			trimmed = trimmed[:dot]
+		host = normalizeHost(host)
+		if isIPAddress(host) {
+			continue
 		}
-		if net.ParseIP(strings.Trim(trimmed, "[]")) == nil {
-			addStem(trimmed)
-		}
+		label, _, _ := strings.Cut(host, ".")
+		addStem(label)
 	}
 	if len(stems) == 0 {
 		return "", netip.Addr{}
@@ -405,8 +377,7 @@ func probeTailscaleViaMagicDNS(
 
 	fingerprint := trustedFingerprint
 	if fingerprint == "" && len(existingHosts) > 0 {
-		probe := probeTarget(ctx, protocol, existingHosts[0], defaultPort, false)
-		fingerprint = probe.Fingerprint
+		fingerprint = probe(ctx, protocol, existingHosts[0], defaultPort, false).Fingerprint
 	}
 	if fingerprint == "" {
 		return "", netip.Addr{}
@@ -424,52 +395,41 @@ func probeTailscaleViaMagicDNS(
 		fqdn string
 		addr netip.Addr
 	}
-	resolvedChannel := make(chan resolvedCandidate, len(fqdns))
+	resolved := make(chan resolvedCandidate, len(fqdns))
 	var dnsGroup sync.WaitGroup
 	for _, fqdn := range fqdns {
-		dnsGroup.Add(1)
-		go func(fqdn string) {
-			defer dnsGroup.Done()
+		dnsGroup.Go(func() {
 			if addr, ok := lookupQuad100A(ctx, fqdn); ok {
-				resolvedChannel <- resolvedCandidate{fqdn: fqdn, addr: addr}
+				resolved <- resolvedCandidate{fqdn: fqdn, addr: addr}
 			}
-		}(fqdn)
+		})
 	}
 	dnsGroup.Wait()
-	close(resolvedChannel)
-
-	var candidates []resolvedCandidate
-	for item := range resolvedChannel {
-		candidates = append(candidates, item)
-	}
-	if len(candidates) == 0 {
-		return "", netip.Addr{}
-	}
+	close(resolved)
 
 	probeCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	matched := make(chan resolvedCandidate, len(candidates))
+	matched := make(chan resolvedCandidate, 1)
 	var probeGroup sync.WaitGroup
-	for _, item := range candidates {
-		probeGroup.Add(1)
-		go func(item resolvedCandidate) {
-			defer probeGroup.Done()
-			probe := probeTarget(probeCtx, protocol, item.addr.String(), defaultPort, false)
-			if probe.ErrorCode == ErrorNone && probe.Fingerprint != "" && strings.EqualFold(probe.Fingerprint, fingerprint) {
+	for item := range resolved {
+		probeGroup.Go(func() {
+			result := probe(probeCtx, protocol, item.addr.String(), defaultPort, false)
+			if result.ErrorCode == ErrorNone && strings.EqualFold(result.Fingerprint, fingerprint) {
 				select {
 				case matched <- item:
 					cancel()
 				default:
 				}
 			}
-		}(item)
+		})
 	}
 	probeGroup.Wait()
 	close(matched)
-	if winner, ok := <-matched; ok {
-		return winner.fqdn, winner.addr
+	winner, found := <-matched
+	if !found {
+		return "", netip.Addr{}
 	}
-	return "", netip.Addr{}
+	return winner.fqdn, winner.addr
 }
 
 func discoverTailnetSuffix(ctx context.Context) string {
@@ -480,49 +440,40 @@ func discoverTailnetSuffix(ctx context.Context) string {
 	octets := selfIP.As4()
 	arpa := strconv.Itoa(int(octets[3])) + "." + strconv.Itoa(int(octets[2])) + "." +
 		strconv.Itoa(int(octets[1])) + "." + strconv.Itoa(int(octets[0])) + ".in-addr.arpa."
-	ptr := lookupQuad100PTR(ctx, arpa)
-	ptr = strings.TrimSuffix(ptr, ".")
+	ptr := strings.TrimSuffix(lookupQuad100PTR(ctx, arpa), ".")
 	_, suffix, ok := strings.Cut(ptr, ".")
-	if !ok || (!strings.HasSuffix(suffix, ".ts.net") && !strings.HasSuffix(suffix, ".tailscale.net")) {
+	if !ok || !isTailscaleDomain(suffix) {
 		return ""
 	}
 	return suffix
 }
 
 func queryQuad100SelfIP(ctx context.Context) netip.Addr {
-	if conn, err := net.Dial("udp4", net.JoinHostPort(quad100Address, "53")); err == nil {
-		localAddr, _ := conn.LocalAddr().(*net.UDPAddr)
+	if conn, err := net.Dial("udp4", quad100DNS); err == nil {
+		local := conn.LocalAddr().(*net.UDPAddr).AddrPort().Addr().Unmap()
 		_ = conn.Close()
-		if localAddr != nil {
-			if addr, ok := netip.AddrFromSlice(localAddr.IP); ok {
-				addr = addr.Unmap()
-				if addr.Is4() && tailscaleIPv4Prefix.Contains(addr) && addr != quad100Addr {
-					return addr
-				}
-			}
+		if isTailscaleIPv4(local) {
+			return local
 		}
 	}
 	if addresses, err := net.InterfaceAddrs(); err == nil {
 		for _, item := range addresses {
-			ipNet, ok := item.(*net.IPNet)
-			if !ok {
+			ipNet, isIPNet := item.(*net.IPNet)
+			if !isIPNet {
 				continue
 			}
-			if addr, ok := netip.AddrFromSlice(ipNet.IP); ok {
-				addr = addr.Unmap()
-				if addr.Is4() && tailscaleIPv4Prefix.Contains(addr) && addr != quad100Addr {
-					return addr
-				}
+			if addr, ok := netip.AddrFromSlice(ipNet.IP); ok && isTailscaleIPv4(addr.Unmap()) {
+				return addr.Unmap()
 			}
 		}
 	}
-	httpCtx, cancel := context.WithTimeout(ctx, quad100HTTPTimeout)
+	httpCtx, cancel := context.WithTimeout(ctx, quad100Timeout)
 	defer cancel()
-	req, err := http.NewRequestWithContext(httpCtx, http.MethodGet, "http://"+quad100Address+"/", nil)
+	req, err := http.NewRequestWithContext(httpCtx, http.MethodGet, "http://"+quad100.String()+"/", nil)
 	if err != nil {
 		return netip.Addr{}
 	}
-	resp, err := (&http.Client{Timeout: quad100HTTPTimeout}).Do(req)
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return netip.Addr{}
 	}
@@ -542,7 +493,7 @@ func queryQuad100SelfIP(ctx context.Context) netip.Addr {
 		if end < 0 {
 			break
 		}
-		if addr, err := netip.ParseAddr(strings.TrimSpace(text[:end])); err == nil && addr.Is4() && tailscaleIPv4Prefix.Contains(addr) {
+		if addr, err := netip.ParseAddr(strings.TrimSpace(text[:end])); err == nil && isTailscaleIPv4(addr) {
 			return addr
 		}
 		text = text[end+5:]
@@ -564,17 +515,14 @@ func lookupQuad100PTR(ctx context.Context, arpa string) string {
 }
 
 func lookupQuad100A(ctx context.Context, fqdn string) (netip.Addr, bool) {
-	if !strings.HasSuffix(fqdn, ".") {
-		fqdn += "."
-	}
-	msg, ok := exchangeQuad100DNS(ctx, fqdn, dnsmessage.TypeA)
+	msg, ok := exchangeQuad100DNS(ctx, fqdn+".", dnsmessage.TypeA)
 	if !ok {
 		return netip.Addr{}, false
 	}
 	for _, answer := range msg.Answers {
 		if a, isA := answer.Body.(*dnsmessage.AResource); isA {
 			addr := netip.AddrFrom4(a.A)
-			if tailscaleIPv4Prefix.Contains(addr) && addr != quad100Addr {
+			if isTailscaleIPv4(addr) {
 				return addr, true
 			}
 		}
@@ -601,16 +549,15 @@ func exchangeQuad100DNS(ctx context.Context, qname string, qtype dnsmessage.Type
 	if err != nil {
 		return dnsmessage.Message{}, false
 	}
-	dnsCtx, cancel := context.WithTimeout(ctx, quad100DNSTimeout)
+	dnsCtx, cancel := context.WithTimeout(ctx, quad100Timeout)
 	defer cancel()
-	conn, err := new(net.Dialer).DialContext(dnsCtx, "udp", net.JoinHostPort(quad100Address, "53"))
+	conn, err := new(net.Dialer).DialContext(dnsCtx, "udp", quad100DNS)
 	if err != nil {
 		return dnsmessage.Message{}, false
 	}
 	defer conn.Close()
-	if deadline, ok := dnsCtx.Deadline(); ok {
-		_ = conn.SetDeadline(deadline)
-	}
+	deadline, _ := dnsCtx.Deadline()
+	_ = conn.SetDeadline(deadline)
 	if _, err := conn.Write(packet); err != nil {
 		return dnsmessage.Message{}, false
 	}
@@ -664,7 +611,7 @@ func resolveDialHost(ctx context.Context, host string) string {
 	if !isTailscaleDomain(host) {
 		return host
 	}
-	lookupCtx, cancel := context.WithTimeout(ctx, quad100DNSTimeout)
+	lookupCtx, cancel := context.WithTimeout(ctx, quad100Timeout)
 	defer cancel()
 	if addrs, err := net.DefaultResolver.LookupHost(lookupCtx, host); err == nil && len(addrs) > 0 {
 		return host

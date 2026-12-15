@@ -140,7 +140,7 @@ internal static class SessionCommandMenus
     {
         foreach (var display in controller.Displays)
         {
-            var selection = new DisplaySelection.SingleDisplay(display.Id);
+            var selection = new DisplaySelection.Display(display.Id);
             var item = new ToggleMenuFlyoutItem
             {
                 Text = display.Name,
@@ -152,9 +152,9 @@ internal static class SessionCommandMenus
         var all = new ToggleMenuFlyoutItem
         {
             Text = inOwnMenu ? L.Tr("All") : L.Tr("All Displays"),
-            IsChecked = Equals(controller.DisplaySelection, DisplaySelection.All),
+            IsChecked = controller.DisplaySelection is DisplaySelection.All,
         };
-        all.Click += (_, _) => controller.SelectDisplay(DisplaySelection.All);
+        all.Click += (_, _) => controller.SelectDisplay(new DisplaySelection.All());
         items.Add(all);
     }
 

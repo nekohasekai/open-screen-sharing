@@ -129,9 +129,6 @@ func (g *graphics) readPointer(r *reader, bpp int, large bool) (uint16, *bgra.Cu
 	if r.err != nil {
 		return 0, nil, r.err
 	}
-	if r.remaining() > 1 {
-		return 0, nil, E.New("rdp: ", r.remaining(), " trailing bytes after pointer masks")
-	}
 	if hotX >= width {
 		hotX = 0
 	}

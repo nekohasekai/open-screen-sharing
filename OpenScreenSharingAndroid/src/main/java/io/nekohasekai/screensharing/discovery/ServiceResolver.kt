@@ -39,16 +39,12 @@ class ServiceResolver(
     private val type: String = VNC_SERVICE_TYPE,
     private val network: Network? = null,
     private val resolved: (host: String, port: Int) -> Unit,
-    hostName: ((String) -> Unit)? = null,
-    addresses: ((Set<InetAddress>) -> Unit)? = null,
-    model: ((String) -> Unit)? = null,
-    serviceModel: ((String?) -> Unit)? = null,
+    private val hostNameChanged: ((String) -> Unit)? = null,
+    private val addressesChanged: ((Set<InetAddress>) -> Unit)? = null,
+    private val modelChanged: ((String) -> Unit)? = null,
+    private val serviceModelChanged: ((String?) -> Unit)? = null,
     private val failed: ((Exception) -> Unit)? = null,
 ) {
-    private val hostNameChanged = hostName
-    private val addressesChanged = addresses
-    private val modelChanged = model
-    private val serviceModelChanged = serviceModel
     private var cancelled = false
     private var callback: NsdManager.ServiceInfoCallback? = null
     private var legacyRequest: LegacyResolution.Request? = null
@@ -57,7 +53,6 @@ class ServiceResolver(
     private var currentAddresses = emptySet<InetAddress>()
 
     fun start() {
-        if (cancelled || callback != null || legacyRequest != null) return
         val info = NsdServiceInfo()
         info.serviceName = name
         info.serviceType = type
@@ -196,7 +191,6 @@ class ServiceResolver(
     }
 
     private fun fail(errorCode: Int) {
-        if (cancelled) return
         Log.e(TAG, "service resolution failed: $errorCode")
         val error = if (errorCode == NsdManager.FAILURE_PERMISSION_DENIED) {
             LocalNetworkAccessDenied()

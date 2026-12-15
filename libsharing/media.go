@@ -7,9 +7,10 @@ import (
 	"strconv"
 	"time"
 
+	E "github.com/sagernet/sing/common/exceptions"
+
 	"github.com/nekohasekai/open-screen-sharing/internal/rfb"
 	"github.com/nekohasekai/open-screen-sharing/internal/rfb/media"
-	E "github.com/sagernet/sing/common/exceptions"
 )
 
 const (
@@ -86,7 +87,7 @@ type HighPerformanceOptions struct {
 }
 
 func NewHighPerformanceOptions() *HighPerformanceOptions {
-	return &HighPerformanceOptions{SupportedCodecs: DecoderCodecHEVC, Audio: true, Bands: 1}
+	return &HighPerformanceOptions{SupportedCodecs: DecoderCodecHEVC, Audio: true, Bands: 1, VideoMode: VideoModeRemoteDesktop}
 }
 
 type VideoFormat struct {
@@ -143,10 +144,7 @@ func (s *Session) StartHighPerformance(options *HighPerformanceOptions) error {
 	if s.options.Protocol != ProtocolRFB {
 		return E.New("High Performance is not supported over RDP")
 	}
-	offer, err := offerOptions(options)
-	if err != nil {
-		return err
-	}
+	offer := offerOptions(options)
 	connected, kept := s.pending(func(setup *sessionSetup) {
 		setup.highPerformance = &offer
 	})
@@ -321,7 +319,7 @@ func (s *Session) releaseHighPerformance(client *rfb.Client, takeOver uint32) {
 	go client.CloseWith(released)
 }
 
-func offerOptions(options *HighPerformanceOptions) (media.OfferOptions, error) {
+func offerOptions(options *HighPerformanceOptions) media.OfferOptions {
 	offer := media.OfferOptions{
 		Audio:            options.Audio,
 		TilesPerFrame:    int(options.Bands),
@@ -329,12 +327,6 @@ func offerOptions(options *HighPerformanceOptions) (media.OfferOptions, error) {
 		MaximumBitrate:   options.MaximumBitrate,
 		PixelFormats:     media.PixelFormats(options.PixelFormats),
 		ImmediatePlayout: options.ImmediatePlayout,
-	}
-	if options.PixelFormats < 0 || options.PixelFormats&^0xff != 0 {
-		return offer, E.New("invalid decoder pixel formats 0x", strconv.FormatUint(uint64(uint32(options.PixelFormats)), 16), "; only the low 8 bits may be set")
-	}
-	if options.SupportedCodecs == 0 || options.SupportedCodecs&^(DecoderCodecHEVC|DecoderCodecH264) != 0 {
-		return offer, E.New("High Performance needs a supported hardware decoder")
 	}
 	if options.SupportedCodecs&DecoderCodecHEVC != 0 {
 		offer.Codecs = append(offer.Codecs, media.CodecHEVC)
@@ -345,7 +337,7 @@ func offerOptions(options *HighPerformanceOptions) (media.OfferOptions, error) {
 	if len(offer.Codecs) == 1 && offer.Codecs[0] == media.CodecH264 {
 		offer.PixelFormats &= media.PixelFormatsSDR420
 	}
-	return offer, nil
+	return offer
 }
 
 func (s *Session) RestartHighPerformance(options *HighPerformanceOptions) error {
@@ -390,22 +382,14 @@ func newAudioFormat(format media.AudioFormat) AudioFormat {
 	}
 }
 
-func (s *Session) mediaStream() (*media.Stream, error) {
+func (s *Session) RequestKeyframe() error {
 	client, err := s.connected()
 	if err != nil {
-		return nil, err
+		return err
 	}
 	stream := client.MediaStream()
 	if stream == nil {
-		return nil, E.New("the High Performance stream is not running")
-	}
-	return stream, nil
-}
-
-func (s *Session) RequestKeyframe() error {
-	stream, err := s.mediaStream()
-	if err != nil {
-		return err
+		return E.New("the High Performance stream is not running")
 	}
 	stream.RequestKeyframe()
 	return nil

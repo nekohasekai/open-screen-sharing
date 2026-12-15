@@ -32,7 +32,7 @@ class MacCursorAssets(downloadFiles: (remotePaths: List<String>, localFolder: Fi
     private val images = HashMap<String, Bitmap>()
 
     fun image(fingerprint: Long): Bitmap? {
-        val name = sources[fingerprint] ?: return null
+        val name = StandardCursor.macAsset(fingerprint) ?: return null
         synchronized(images) {
             images[name]?.let { return it }
             val image = BitmapFactory.decodeFile(File(directory, "$name.png").path) ?: return null
@@ -48,7 +48,7 @@ class MacCursorAssets(downloadFiles: (remotePaths: List<String>, localFolder: Fi
         private const val CURSOR_FOLDER =
             "/System/Library/Frameworks/ApplicationServices.framework/Versions/A/Frameworks/HIServices.framework/Versions/A/Resources/cursors"
         private const val CURSOR_ASSET = "/System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/Resources/CursorAsset"
-        private const val ARROW = "arrow"
+        internal const val ARROW = "arrow"
         private val directory = File(AppDirectory.caches, "RemoteCursors")
         private val downloads: File by lazy {
             File(directory, "Downloads").also { runCatching { it.toPath().deleteRecursively() } }
@@ -60,40 +60,6 @@ class MacCursorAssets(downloadFiles: (remotePaths: List<String>, localFolder: Fi
         // pointinghand while the SwiftUI/Calistoga feature flag is on (HIServices 834, UUID
         // 185A502D-7E89-344D-9718-11FFB39205FF, _setCursorFromBundle 0x187e894d0..0x187e89534,
         // ____CalistogaEnabled_block_invoke 0x187eb0bb8..0x187eb0bd0).
-        private val sources: Map<Long, String> = mapOf(
-            0x550cf3e12f82e290uL.toLong() to ARROW,
-            0x892a7ece621ac8c5uL.toLong() to "ibeamhorizontal",
-            0x9ae3c16e5e50bde8uL.toLong() to "ibeamvertical",
-            0xa1d04e5d7b3638c1uL.toLong() to "contextualmenu",
-            0x794a89c5f925811duL.toLong() to "pointinghand",
-            0x50644df703aa9698uL.toLong() to "openhand",
-            0xbee3f9deb4290ac6uL.toLong() to "closedhand",
-            0xc45e03a98e56c597uL.toLong() to "makealias",
-            0x404d0f11c2436172uL.toLong() to "copy",
-            0x95ad88c4cc9e3d42uL.toLong() to "notallowed",
-            0xbb6e1a08616ba322uL.toLong() to "cross",
-            0x099f7efbca83ccbauL.toLong() to "zoomin",
-            0x1343377190e903aauL.toLong() to "zoomout",
-            0xd39b94f838be4e58uL.toLong() to "resizeleft",
-            0x42d8bbc7a95a09cauL.toLong() to "resizeright",
-            0x95e871169704c06duL.toLong() to "resizeleftright",
-            0xc4629ef7e72b4692uL.toLong() to "resizeup",
-            0xddefb65d0e8d7aa3uL.toLong() to "resizedown",
-            0x99faf011b1d1672auL.toLong() to "resizeupdown",
-            0xc272dbe8fb06c3b0uL.toLong() to "resizenorthsouth",
-            0x8d1cc66ab524f521uL.toLong() to "resizenorth",
-            0x21683648e46facfcuL.toLong() to "resizesouth",
-            0xbf87b07eefdd81bfuL.toLong() to "resizeeastwest",
-            0x96f9141fdf6a48f0uL.toLong() to "resizewest",
-            0x248f97736835ac0duL.toLong() to "resizeeast",
-            0x36a33a215de72d90uL.toLong() to "resizenorthwestsoutheast",
-            0xe533934d212ce831uL.toLong() to "resizenorthwest",
-            0x1427a75fc2437d9auL.toLong() to "resizesoutheast",
-            0x8c24bd91dffa9649uL.toLong() to "resizenortheastsouthwest",
-            0x576440b0b8e85e5buL.toLong() to "resizenortheast",
-            0x16531b30a60cab6buL.toLong() to "resizesouthwest",
-        )
-
         private fun prepare(downloadFiles: (List<String>, File) -> Unit): File {
             val download = File(downloads, UUID.randomUUID().toString())
             Files.createDirectories(download.toPath())
@@ -116,7 +82,7 @@ class MacCursorAssets(downloadFiles: (remotePaths: List<String>, localFolder: Fi
                 } catch (error: IOException) {
                     null
                 }
-                for (name in sources.values.toSet()) {
+                for (name in StandardCursor.macAssets) {
                     val image = (
                         if (name == ARROW) {
                             asset?.let(::arrowImage)

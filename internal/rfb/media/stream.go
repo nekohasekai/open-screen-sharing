@@ -198,12 +198,10 @@ func (s *Stream) handlePorts(ports *Ports) error {
 	s.ports = ports
 	s.video = video
 	s.audio = audio
-	s.wg.Add(2)
-	go s.receiveVideo(video)
-	go s.feedback()
+	s.wg.Go(func() { s.receiveVideo(video) })
+	s.wg.Go(s.feedback)
 	if audio != nil {
-		s.wg.Add(1)
-		go s.receiveAudio(audio)
+		s.wg.Go(func() { s.receiveAudio(audio) })
 	}
 	return nil
 }
@@ -386,7 +384,6 @@ func (s *Stream) stop(cause error) {
 }
 
 func (s *Stream) receiveVideo(video *leg) {
-	defer s.wg.Done()
 	var assembler *videoAssembler
 	var appliedAnswer *Answer
 	var unitsAtAnswer uint64
@@ -482,9 +479,7 @@ func (s *Stream) applyVideoAnswer(assembler *videoAssembler, applied **Answer, u
 	if assembler == nil {
 		return packets > 0
 	}
-	if answer.SSRC != 0 {
-		assembler.expectAnswer(answer)
-	}
+	assembler.expectAnswer(answer)
 	*unitsAtAnswer = assembler.units
 	return false
 }
@@ -533,23 +528,21 @@ func (s *Stream) handleVideoDatagram(video *leg, assembler **videoAssembler, dat
 		s.access.Lock()
 		answer := s.answer
 		s.access.Unlock()
-		if answer != nil && answer.TilesPerFrame >= 1 && answer.TilesPerFrame <= bands {
+		if answer != nil && answer.TilesPerFrame != 0 {
 			bands = answer.TilesPerFrame
 		}
-		if bands > 1 {
-			if answer == nil {
-				return
-			}
-			if answer.SSRC == 0 || answer.Height <= 0 {
-				s.stop(E.New("media: the answer gives no layout for ", bands, " bands (SSRC ", answer.SSRC, ", height ", answer.Height, ")"))
-				return
-			}
+		if bands > 1 && answer == nil {
+			return
 		}
 		*assembler = newVideoAssembler(codec, bands, s.config.Offer.options.ImmediatePlayout, s.config.Sink, &video.clock, func() {
 			s.requestKeyframe(video, false)
 		})
-		if answer != nil && answer.SSRC != 0 {
+		if answer != nil {
 			(*assembler).expectAnswer(answer)
+			if (*assembler).err != nil {
+				s.stop((*assembler).err)
+				return
+			}
 		}
 	}
 	(*assembler).push(packet, datagram[:len(datagram)-authTagLength], now.UnixNano())
@@ -592,7 +585,6 @@ func (s *Stream) handleReports(target *leg, datagram []byte, now time.Time) bool
 }
 
 func (s *Stream) receiveAudio(audio *leg) {
-	defer s.wg.Done()
 	receiver := &audioReceiver{sink: s.config.Sink}
 	for {
 		_ = audio.conn.SetReadDeadline(time.Now().Add(receiveTick))
@@ -639,7 +631,6 @@ func (s *Stream) isDone() bool {
 }
 
 func (s *Stream) feedback() {
-	defer s.wg.Done()
 	rateTicker := time.NewTicker(rateFeedbackInterval)
 	defer rateTicker.Stop()
 	s.sendReports()

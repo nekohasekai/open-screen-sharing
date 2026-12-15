@@ -31,7 +31,7 @@ public sealed partial class CrashReportsPage : SettingsPage
         }
         catch (Exception error)
         {
-            _ = Dialogs.ShowAlertAsync(AlertState.Failure(L.Tr("Load Failed"), error.Message, onClose: Frame.GoBack), XamlRoot);
+            _ = Dialogs.ShowAlertAsync(AlertState.Failure(L.Tr("Load Failed"), error.Message, onClose: Frame.GoBack));
         }
     }
 
@@ -49,7 +49,7 @@ public sealed partial class CrashReportsPage : SettingsPage
                 new AlertAction(report is null ? L.Tr("Delete All") : L.Tr("Delete"), AlertRole.Destructive, Perform: Delete),
                 new AlertAction(L.Tr("Cancel"), AlertRole.Cancel, IsDefault: true),
             ]);
-        _ = page.Dialogs.ShowAlertAsync(alert, page.XamlRoot);
+        _ = page.Dialogs.ShowAlertAsync(alert);
 
         void Delete()
         {
@@ -67,7 +67,7 @@ public sealed partial class CrashReportsPage : SettingsPage
             }
             catch (Exception error)
             {
-                _ = page.Dialogs.ShowAlertAsync(AlertState.Failure(L.Tr("Delete Failed"), error), page.XamlRoot);
+                _ = page.Dialogs.ShowAlertAsync(AlertState.Failure(L.Tr("Delete Failed"), error));
             }
         }
     }

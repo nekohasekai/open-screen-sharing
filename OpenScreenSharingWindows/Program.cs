@@ -1,7 +1,6 @@
 using System.Diagnostics;
 using Io.Nekohasekai.ScreenSharing.App;
 using Io.Nekohasekai.ScreenSharing.Interop;
-using Io.Nekohasekai.ScreenSharing.Model;
 using Io.Nekohasekai.ScreenSharing.Session;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
@@ -13,9 +12,7 @@ public static class Program
 {
     internal const string InstanceKey = "Io.Nekohasekai.ScreenSharing";
     private const uint CoWaitDefault = 0;
-    private const long CrashLogLimit = 1024 * 1024;
 
-    private static readonly Lock CrashLogGate = new();
     private static Exception? _loggedException;
 
     private static readonly Lock ActivationGate = new();
@@ -29,7 +26,7 @@ public static class Program
         {
             if (!ReferenceEquals(e.ExceptionObject, _loggedException))
             {
-                AppendCrashLog("unhandled exception", e.ExceptionObject, fatal: true);
+                CrashReports.AppendLog("unhandled exception", e.ExceptionObject, fatal: true);
             }
         };
         try
@@ -73,30 +70,9 @@ public static class Program
         }
         catch (Exception ex)
         {
-            AppendCrashLog("startup failed", ex, fatal: true);
+            CrashReports.AppendLog("startup failed", ex, fatal: true);
             _loggedException = ex;
             throw;
-        }
-    }
-
-    internal static void AppendCrashLog(string message, object? exception, bool fatal)
-    {
-        try
-        {
-            lock (CrashLogGate)
-            {
-                var path = fatal && CrashReports.ManagedLog is { } log ? log : Path.Combine(AppDirectory.Data, "crash.log");
-                var file = new FileInfo(path);
-                if (file.Exists && file.Length > CrashLogLimit)
-                {
-                    File.Move(path, path + ".old", overwrite: true);
-                }
-                File.AppendAllText(path, $"{DateTimeOffset.Now:O} {message}\n{exception}\n\n");
-            }
-        }
-        catch (Exception error)
-        {
-            Trace.TraceError($"[app] write crash log: {error.Message}");
         }
     }
 

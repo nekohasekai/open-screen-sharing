@@ -5,7 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace Io.Nekohasekai.ScreenSharing.Settings;
 
-public sealed partial class KeyMappingEditorDialog : ContentDialog, IDisposable
+public sealed partial class KeyMappingEditorDialog : ContentDialog, IQueuedDialog, IDisposable
 {
     private readonly Guid _id;
     private readonly MappingTarget _target;
@@ -67,15 +67,12 @@ public sealed partial class KeyMappingEditorDialog : ContentDialog, IDisposable
         }
     }
 
-    private void OnClosing(ContentDialog sender, ContentDialogClosingEventArgs args)
+    public void OnSuspending() => _recorder.Recording = null;
+
+    public void OnClosing(ContentDialogClosingEventArgs args)
     {
         if (_allowClose)
         {
-            return;
-        }
-        if (DialogQueue.IsSuspended(this))
-        {
-            _recorder.Recording = null;
             return;
         }
         if (_recorder.Recording is not null)
@@ -92,8 +89,7 @@ public sealed partial class KeyMappingEditorDialog : ContentDialog, IDisposable
         {
             args.Cancel = true;
             var queue = DialogQueue.For(this);
-            var xamlRoot = XamlRoot;
-            UiDispatcher.Post(() => _ = queue?.ShowAlertAsync(alert, xamlRoot));
+            UiDispatcher.Post(() => _ = queue.ShowAlertAsync(alert));
             return;
         }
         Commit(close: false);

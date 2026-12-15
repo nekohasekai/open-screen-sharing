@@ -34,15 +34,14 @@ public sealed class CursorTheme
     public CursorTheme(string directoryPath)
     {
         var manifest = JsonSerializer.Deserialize(
-                           File.ReadAllBytes(Path.Combine(directoryPath, "theme.json")),
-                           CursorThemeJsonContext.Default.Manifest)
-                       ?? throw new InvalidDataException("Invalid cursor theme manifest.");
+            File.ReadAllBytes(Path.Combine(directoryPath, "theme.json")),
+            CursorThemeJsonContext.Default.Manifest)!;
         Id = Path.GetFileName(directoryPath);
         Name = manifest.Name;
         DirectoryPath = directoryPath;
         _cursors = manifest.Cursors.ToDictionary(
             entry => entry.Key,
-            entry => entry.Value.Where(frame => frame.Scale > 0).OrderBy(frame => frame.Scale).ToArray(),
+            entry => entry.Value.OrderBy(frame => frame.Scale).ToArray(),
             StringComparer.Ordinal);
     }
 
@@ -113,7 +112,7 @@ public sealed class CursorTheme
     }
 
     private Frame? FrameFor(string role, double scale) =>
-        _cursors.TryGetValue(role, out var frames) && frames.Length > 0
+        _cursors.TryGetValue(role, out var frames)
             ? frames.FirstOrDefault(frame => frame.Scale >= scale) ?? frames[^1]
             : null;
 
@@ -179,8 +178,8 @@ public sealed class CursorThemeStore : INotifyPropertyChanged
     public CursorTheme? Theme(string id) => _themes.FirstOrDefault(theme => theme.Id == id);
 
     public Task ImportFileAsync(string filePath) =>
-        Path.GetExtension(filePath).ToLowerInvariant() is ".inf" or ".crs" && Path.GetDirectoryName(filePath) is { Length: > 0 } folder
-            ? ImportFolderAsync(folder)
+        Path.GetExtension(filePath).ToLowerInvariant() is ".inf" or ".crs"
+            ? ImportFolderAsync(Path.GetDirectoryName(filePath)!)
             : ImportAsync(() => ImportArchive(filePath));
 
     public Task ImportFolderAsync(string folderPath) =>
@@ -300,7 +299,7 @@ public sealed class CursorThemeStore : INotifyPropertyChanged
             {
                 themes.Add(new CursorTheme(directory));
             }
-            catch (Exception)
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
             {
             }
         }
@@ -311,6 +310,5 @@ public sealed class CursorThemeStore : INotifyPropertyChanged
     private void Notify(string propertyName) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
 }
 
-[JsonSourceGenerationOptions(PropertyNameCaseInsensitive = true)]
 [JsonSerializable(typeof(CursorTheme.Manifest))]
 internal sealed partial class CursorThemeJsonContext : JsonSerializerContext;

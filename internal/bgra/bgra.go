@@ -18,9 +18,9 @@ func New(width, height int) *Image {
 	return &Image{Pix: make([]byte, width*height*4), Stride: width * 4, Width: width, Height: height}
 }
 
-func (m *Image) Validate() error {
-	if m.Width <= 0 || m.Height <= 0 {
-		return E.New("bgra: image size ", m.Width, "x", m.Height, " is empty")
+func (m *Image) Validate(width, height int) error {
+	if m.Width != width || m.Height != height {
+		return E.New("bgra: image is ", m.Width, "x", m.Height, ", want ", width, "x", height)
 	}
 	if m.Stride < m.Width*4 {
 		return E.New("bgra: image stride ", m.Stride, " is below ", m.Width*4, " for width ", m.Width)

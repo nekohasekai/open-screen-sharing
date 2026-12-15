@@ -9,13 +9,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Apps
-import androidx.compose.material.icons.outlined.CloseFullscreen
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.FilterNone
-import androidx.compose.material.icons.outlined.OpenInFull
 import androidx.compose.material.icons.outlined.RadioButtonChecked
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material.icons.outlined.SwapVert
@@ -64,7 +62,6 @@ import io.nekohasekai.screensharing.model.QuickInputs
 import io.nekohasekai.screensharing.model.SessionQuality
 import io.nekohasekai.screensharing.model.ShortcutAction
 import io.nekohasekai.screensharing.session.DisplaySelection
-import io.nekohasekai.screensharing.session.ScaleMode
 import io.nekohasekai.screensharing.session.SessionCapabilities
 import io.nekohasekai.screensharing.session.SessionController
 import io.nekohasekai.screensharing.session.SystemCommand
@@ -252,27 +249,6 @@ private fun PickerItem(
 }
 
 @Composable
-fun ScaleButton(
-    controller: SessionController,
-    style: SessionCommandStyle,
-    enabled: Boolean,
-    menu: SessionMenuState?,
-) {
-    val fit = controller.scaleMode == ScaleMode.Fit
-    val label = stringResource(if (fit) R.string.chrome_zoom_to_actual_size else R.string.chrome_zoom_to_fit)
-    val icon = if (fit) Icons.Outlined.OpenInFull else Icons.Outlined.CloseFullscreen
-    val scale = if (fit) ScaleMode.ActualSize else ScaleMode.Fit
-    if (style.isBar) {
-        BarButton(label, icon, enabled) { controller.setScale(scale) }
-    } else {
-        SessionMenuItem(label, icon, enabled, ShortcutAction.ActualSize) {
-            menu?.dismiss()
-            controller.setScale(scale)
-        }
-    }
-}
-
-@Composable
 fun DisplayPicker(
     controller: SessionController,
     inOwnMenu: Boolean,
@@ -301,7 +277,7 @@ fun DisplayPicker(
 }
 
 @get:StringRes
-val SessionQuality.title: Int
+private val SessionQuality.title: Int
     get() =
         when (this) {
             SessionQuality.Adaptive -> R.string.model_adaptive_quality
@@ -309,7 +285,7 @@ val SessionQuality.title: Int
         }
 
 @get:StringRes
-val SessionQuality.shortTitle: Int
+private val SessionQuality.shortTitle: Int
     get() =
         when (this) {
             SessionQuality.Adaptive -> R.string.chrome_adaptive
@@ -338,7 +314,7 @@ fun QualityPicker(
 }
 
 @Composable
-fun resolutionScaleTitle(scale: Double): String {
+private fun resolutionScaleTitle(scale: Double): String {
     if (scale == 1.0) return stringResource(R.string.chrome_native)
     val format =
         remember {
@@ -412,11 +388,11 @@ fun ClipboardMenuItems(
         ShortcutAction.ReceiveClipboard,
     ) {
         menu.dismiss()
-        controller.getClipboardFromMac()
+        controller.getClipboardFromRemote()
     }
     SessionMenuItem(stringResource(R.string.model_send_clipboard), Icons.Outlined.Upload, enabled && !sharing, ShortcutAction.SendClipboard) {
         menu.dismiss()
-        controller.sendClipboardToMac()
+        controller.sendClipboardToRemote()
     }
 }
 
@@ -451,22 +427,19 @@ fun QuickInputItems(
 }
 
 @Composable
-fun FunctionKeyItems(
+private fun FunctionKeyItems(
     controller: SessionController,
     menu: SessionMenuState,
 ) {
     val target = controller.mappingTarget
     for (namedKey in KeyShortcut.KeyGroup.FunctionKeys.keys(target)) {
-        val output = namedKey.output
-        if (output != null) {
-            DropdownMenuItem(
-                text = { Text(namedKey.label(target)) },
-                onClick = {
-                    menu.dismiss()
-                    controller.typeKey(output)
-                },
-            )
-        }
+        DropdownMenuItem(
+            text = { Text(namedKey.label(target)) },
+            onClick = {
+                menu.dismiss()
+                controller.typeKey(namedKey.output!!)
+            },
+        )
     }
 }
 
@@ -490,7 +463,7 @@ val SystemCommand.systemImage: ImageVector
         }
 
 @Composable
-fun SessionMoreMenuContent(
+private fun SessionMoreMenuContent(
     controller: SessionController,
     menu: SessionMenuState,
 ) {
@@ -541,7 +514,7 @@ private fun CategoryMenuContent(
     sections.filter { it.isNotEmpty() }.forEachIndexed { index, section ->
         if (index > 0) HorizontalDivider(Modifier.padding(start = LocalMenuIndent.current))
         for (command in section) {
-            key(command) { SessionCommandView(command, controller, SessionCommandStyle.MenuItem, menu) }
+            key(command) { SessionCommandMenuItem(command, controller, menu) }
         }
     }
 }

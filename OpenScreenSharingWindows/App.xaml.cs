@@ -57,7 +57,7 @@ public partial class ScreenSharingApp : Application
         {
             if (ComputerStore.Shared.Computer(connect.ComputerId) is { } computer)
             {
-                SessionWindowManager.OpenSession(new SessionLaunchRequest(computer));
+                SessionWindowManager.OpenSession(new SessionRoute(computer));
             }
             return;
         }
@@ -125,7 +125,7 @@ public partial class ScreenSharingApp : Application
     private static void OnUnhandledException(object sender, Microsoft.UI.Xaml.UnhandledExceptionEventArgs e)
     {
         e.Handled = e.Exception?.HResult != LayoutCycleError;
-        Program.AppendCrashLog(e.Message, e.Exception, fatal: !e.Handled);
+        CrashReports.AppendLog(e.Message, e.Exception, fatal: !e.Handled);
         Trace.TraceError($"[app] unhandled exception: {e.Message} {e.Exception}");
     }
 

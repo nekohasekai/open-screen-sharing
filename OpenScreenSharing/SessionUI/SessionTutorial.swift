@@ -221,6 +221,13 @@ private enum TutorialPalette {
         Color(red: 0x28 / 255, green: 0xC8 / 255, blue: 0x40 / 255),
     ]
 
+    static func drawLights(_ context: inout GraphicsContext, in frame: CGRect) {
+        for (i, color) in lights.enumerated() {
+            let x = frame.minX + 11 + CGFloat(i) * 10
+            context.fill(Path(ellipseIn: CGRect(x: x - 3.3, y: frame.minY + 6.2, width: 6.6, height: 6.6)), with: .color(color))
+        }
+    }
+
     static func drawPointer(_ context: inout GraphicsContext, at center: CGPoint, radius: CGFloat) {
         let circle = Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
         context.fill(circle, with: .color(Color(white: 0.28).opacity(0.62)))
@@ -234,9 +241,37 @@ private enum TutorialPalette {
     }
 }
 
-private struct PressToDragIllustration: View {
+private struct TutorialAnimation: View {
     private static let size = CGSize(width: 310, height: 210)
-    private static let period = 5.2
+
+    let period: Double
+    let stillTime: Double
+    let draw: (inout GraphicsContext, CGSize, Double) -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var start = Date()
+
+    static func progress(at t: Double) -> (Double, Double) -> CGFloat {
+        { from, to in CGFloat(min(1, max(0, (t - from) / (to - from)))) }
+    }
+
+    static func eased(_ x: CGFloat) -> CGFloat {
+        x < 0.5 ? 4 * x * x * x : 1 - pow(-2 * x + 2, 3) / 2
+    }
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: nil, paused: reduceMotion)) { timeline in
+            let time = reduceMotion ? stillTime : timeline.date.timeIntervalSince(start).truncatingRemainder(dividingBy: period)
+            Canvas { context, size in
+                let scale = size.width / Self.size.width
+                context.scaleBy(x: scale, y: scale)
+                draw(&context, Self.size, time)
+            }
+        }
+    }
+}
+
+private struct PressToDragIllustration: View {
     private static let windowOrigin = CGPoint(x: 34, y: 44)
     private static let fingerOrigin = CGPoint(x: 196, y: 148)
     private static let travel = CGPoint(x: 84, y: 8)
@@ -249,24 +284,17 @@ private struct PressToDragIllustration: View {
             scale: pointerScale)
     }
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var colorSchemeContrast
-    @State private var start = Date()
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: nil, paused: reduceMotion)) { timeline in
-            let time = reduceMotion ? 2.2 : timeline.date.timeIntervalSince(start).truncatingRemainder(dividingBy: Self.period)
-            Canvas { context, size in
-                let scale = size.width / Self.size.width
-                context.scaleBy(x: scale, y: scale)
-                draw(in: &context, size: Self.size, at: time)
-            }
+        TutorialAnimation(period: 5.2, stillTime: 2.2) { context, size, time in
+            draw(in: &context, size: size, at: time)
         }
     }
 
     private func draw(in context: inout GraphicsContext, size: CGSize, at t: Double) {
-        func progress(_ from: Double, _ to: Double) -> CGFloat { CGFloat(min(1, max(0, (t - from) / (to - from)))) }
-        func eased(_ x: CGFloat) -> CGFloat { x < 0.5 ? 4 * x * x * x : 1 - pow(-2 * x + 2, 3) / 2 }
+        let progress = TutorialAnimation.progress(at: t)
+        let eased = TutorialAnimation.eased
 
         let move = eased(progress(1.45, 2.75))
         let lift = progress(3.1, 3.3)
@@ -294,10 +322,7 @@ private struct PressToDragIllustration: View {
             layer.fill(
                 Path(CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: 19)),
                 with: .color(Color(red: bar, green: bar, blue: (232 - 16 * press) / 255)))
-            for (i, color) in TutorialPalette.lights.enumerated() {
-                let x = frame.minX + 11 + CGFloat(i) * 10
-                layer.fill(Path(ellipseIn: CGRect(x: x - 3.3, y: frame.minY + 6.2, width: 6.6, height: 6.6)), with: .color(color))
-            }
+            TutorialPalette.drawLights(&layer, in: frame)
             for (y, width) in [(32.0, 90.0), (44, 108), (56, 70), (68, 96)] {
                 layer.fill(
                     Path(roundedRect: CGRect(x: frame.minX + 12, y: frame.minY + y, width: width, height: 5), cornerRadius: 2.5),
@@ -354,8 +379,6 @@ private struct PressToDragIllustration: View {
 }
 
 private struct NativeTouchIllustration: View {
-    private static let size = CGSize(width: 310, height: 210)
-    private static let period = 4.6
     private static let window = CGRect(x: 55, y: 36, width: 200, height: 146)
     private static let focus = CGPoint(x: 155, y: 125)
     private static let direction = CGPoint(x: 0.82, y: -0.57)
@@ -367,23 +390,15 @@ private struct NativeTouchIllustration: View {
     private static let mountain = Color(red: 0x73 / 255, green: 0x84 / 255, blue: 0xB8 / 255)
     private static let hill = Color(red: 0x5C / 255, green: 0x9E / 255, blue: 0x6B / 255)
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var start = Date()
-
     var body: some View {
-        TimelineView(.animation(minimumInterval: nil, paused: reduceMotion)) { timeline in
-            let time = reduceMotion ? 2.1 : timeline.date.timeIntervalSince(start).truncatingRemainder(dividingBy: Self.period)
-            Canvas { context, size in
-                let scale = size.width / Self.size.width
-                context.scaleBy(x: scale, y: scale)
-                draw(in: &context, size: Self.size, at: time)
-            }
+        TutorialAnimation(period: 4.6, stillTime: 2.1) { context, size, time in
+            draw(in: &context, size: size, at: time)
         }
     }
 
     private func draw(in context: inout GraphicsContext, size: CGSize, at t: Double) {
-        func progress(_ from: Double, _ to: Double) -> CGFloat { CGFloat(min(1, max(0, (t - from) / (to - from)))) }
-        func eased(_ x: CGFloat) -> CGFloat { x < 0.5 ? 4 * x * x * x : 1 - pow(-2 * x + 2, 3) / 2 }
+        let progress = TutorialAnimation.progress(at: t)
+        let eased = TutorialAnimation.eased
 
         let reset = t >= 4
         let pinch = reset ? 0 : eased(progress(0.75, 1.95))
@@ -434,10 +449,7 @@ private struct NativeTouchIllustration: View {
             photo.fill(hills, with: .color(Self.hill))
 
             layer.fill(Path(CGRect(x: frame.minX, y: frame.minY, width: frame.width, height: 19)), with: .color(Color(white: 0.89)))
-            for (i, color) in TutorialPalette.lights.enumerated() {
-                let x = frame.minX + 11 + CGFloat(i) * 10
-                layer.fill(Path(ellipseIn: CGRect(x: x - 3.3, y: frame.minY + 6.2, width: 6.6, height: 6.6)), with: .color(color))
-            }
+            TutorialPalette.drawLights(&layer, in: frame)
         }
 
         if t >= 0.4, t < 2.45 {

@@ -62,9 +62,8 @@ class Demo private constructor(
     private val computer: Computer
     private val frameCache = ConcurrentHashMap<String, ByteArray>()
     private val socketLock = Any()
-    private var socket: Socket? = null
-    private var input: DataInputStream? = null
-    private var output: OutputStream? = null
+    private lateinit var input: DataInputStream
+    private lateinit var output: OutputStream
     private var started = false
 
     init {
@@ -90,7 +89,13 @@ class Demo private constructor(
         if (started) return
         started = true
         App.scope.launch(Dispatchers.IO) {
-            ensureConnected()
+            val socket = Socket()
+            socket.connect(InetSocketAddress("127.0.0.1", controlPort), 10_000)
+            socket.tcpNoDelay = true
+            synchronized(socketLock) {
+                input = DataInputStream(BufferedInputStream(socket.getInputStream()))
+                output = socket.getOutputStream()
+            }
             when (page) {
                 Page.Connections -> runConnectionsBatch()
                 Page.Session -> withContext(Dispatchers.Main) {
@@ -116,24 +121,10 @@ class Demo private constructor(
         return DemoRemoteSession(sink, ::requestFrame)
     }
 
-    private fun ensureConnected() {
-        synchronized(socketLock) {
-            if (socket != null) return
-            val s = Socket()
-            s.connect(InetSocketAddress("127.0.0.1", controlPort), 10_000)
-            s.tcpNoDelay = true
-            socket = s
-            input = DataInputStream(BufferedInputStream(s.getInputStream()))
-            output = s.getOutputStream()
-        }
-    }
-
     private fun sendLine(text: String) {
         synchronized(socketLock) {
-            ensureConnected()
-            val out = output ?: return
-            out.write((text + "\n").toByteArray(Charsets.UTF_8))
-            out.flush()
+            output.write((text + "\n").toByteArray(Charsets.UTF_8))
+            output.flush()
         }
     }
 
@@ -147,21 +138,18 @@ class Demo private constructor(
         }
     }
 
-    fun requestFrame(mode: VirtualDisplayMode): ByteArray? {
+    private fun requestFrame(mode: VirtualDisplayMode): ByteArray? {
         val name = "${mode.width}x${mode.height}@${mode.density}"
         frameCache[name]?.let { return it }
         return synchronized(socketLock) {
             frameCache[name]?.let { return@synchronized it }
-            ensureConnected()
-            val out = output ?: return@synchronized null
-            val inp = input ?: return@synchronized null
-            out.write("frame $name\n".toByteArray(Charsets.UTF_8))
-            out.flush()
-            val header = readLine(inp) ?: return@synchronized null
+            output.write("frame $name\n".toByteArray(Charsets.UTF_8))
+            output.flush()
+            val header = readLine(input) ?: return@synchronized null
             val size = header.toIntOrNull() ?: return@synchronized null
             if (size <= 0) return@synchronized null
             val data = ByteArray(size)
-            inp.readFully(data)
+            input.readFully(data)
             frameCache[name] = data
             data
         }
@@ -178,9 +166,8 @@ class Demo private constructor(
             database.computers().save(computer.copy(thumbnail = thumbnail))
         }
         sendLine("ready")
-        val inp = synchronized(socketLock) { input } ?: return
         while (true) {
-            val line = synchronized(socketLock) { readLine(inp) } ?: break
+            val line = synchronized(socketLock) { readLine(input) } ?: break
             if (line == "quit") {
                 exitProcess(0)
             }
@@ -207,9 +194,7 @@ class Demo private constructor(
             val page = Page.of(intent.getStringExtra("demo_screenshot")) ?: return null
             val port = intent.getIntExtra("demo_control_port", 0)
             if (port <= 0) return null
-            return synchronized(this) {
-                current ?: Demo(page, port).also { current = it }
-            }
+            return Demo(page, port).also { current = it }
         }
     }
 }

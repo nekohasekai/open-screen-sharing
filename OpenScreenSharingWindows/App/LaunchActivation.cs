@@ -30,10 +30,6 @@ public abstract record LaunchActivation
     private static unsafe LaunchActivation? FromCommandLine(string commandLine)
     {
         var argv = Win32.CommandLineToArgvW(commandLine, out var count);
-        if (argv is null)
-        {
-            return null;
-        }
         try
         {
             var arguments = new string[count];

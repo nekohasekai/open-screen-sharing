@@ -2,11 +2,11 @@ package rdpeudp
 
 import (
 	"context"
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/binary"
 	"log/slog"
 	"math"
+	"math/rand/v2"
 	"net"
 	"os"
 	"slices"
@@ -30,21 +30,22 @@ const (
 	headerLength  = 8
 	synDataLength = 8
 
-	mtu    = 1232
-	window = 256
+	mtu        = 1232
+	window     = 256
+	sendBuffer = window * mtu
 
-	initialRTO       = time.Second
-	minimumRTO       = 300 * time.Millisecond
-	minimumRTO1      = 500 * time.Millisecond
-	maximumRTO       = 16 * time.Second
-	handshakeRetries = 5
-	keepAlive        = 4 * time.Second
-	idleTimeout      = 65 * time.Second
-	ackDelayMinimum  = 10 * time.Millisecond
-	ackDelayMaximum  = 100 * time.Millisecond
-	reorderThreshold = 3
-	initialWindow    = 10 * mtu
-	minimumWindow    = 2 * mtu
+	initialRTO          = time.Second
+	minimumRTO          = 300 * time.Millisecond
+	minimumRTO1         = 500 * time.Millisecond
+	maximumRTO          = 16 * time.Second
+	maxHandshakeRetries = 5
+	keepAlive           = 4 * time.Second
+	idleTimeout         = 65 * time.Second
+	ackDelayMinimum     = 10 * time.Millisecond
+	ackDelayMaximum     = 100 * time.Millisecond
+	reorderThreshold    = 3
+	initialWindow       = 10 * mtu
+	minimumWindow       = 2 * mtu
 )
 
 type outgoing struct {
@@ -69,6 +70,7 @@ type Conn struct {
 
 	access   sync.Mutex
 	readable sync.Cond
+	writable sync.Cond
 	err      error
 
 	start            time.Time
@@ -95,6 +97,7 @@ type Conn struct {
 	nextOrder         uint64
 	nextCoded         uint32
 	queue             [][]byte
+	queued            int
 	inflight          []*outgoing
 	lost              []*outgoing
 	inflightBytes     int
@@ -135,8 +138,6 @@ func Dial(ctx context.Context, address string, cookie []byte, logger *slog.Logge
 	if err != nil {
 		return nil, err
 	}
-	var isn [4]byte
-	_, _ = rand.Read(isn[:])
 	now := time.Now()
 	c := &Conn{
 		socket:           conn.(*net.UDPConn),
@@ -144,7 +145,7 @@ func Dial(ctx context.Context, address string, cookie []byte, logger *slog.Logge
 		established:      make(chan struct{}),
 		done:             make(chan struct{}),
 		start:            now,
-		localISN:         binary.BigEndian.Uint32(isn[:]),
+		localISN:         rand.Uint32(),
 		floorRTO:         minimumRTO,
 		rto:              initialRTO,
 		congestionWindow: initialWindow,
@@ -153,6 +154,7 @@ func Dial(ctx context.Context, address string, cookie []byte, logger *slog.Logge
 		reorder:          make(map[uint64][]byte),
 	}
 	c.readable.L = &c.access
+	c.writable.L = &c.access
 	c.handshake = binary.BigEndian.AppendUint32(nil, math.MaxUint32)
 	c.handshake = binary.BigEndian.AppendUint16(c.handshake, window)
 	c.handshake = binary.BigEndian.AppendUint16(c.handshake, flagSYN|flagSYNEX)
@@ -163,8 +165,8 @@ func Dial(ctx context.Context, address string, cookie []byte, logger *slog.Logge
 	c.handshake = binary.BigEndian.AppendUint16(c.handshake, version3)
 	hash := sha256.Sum256(cookie)
 	// rdpbase.dll of Windows 11 26200 compares the cookie hash with the SHA-256 digest taken as eight
-	// little-endian 32-bit words, so the bytes of each word go out reversed, and silently drops a SYN
-	// whose hash does not match instead of falling back to version 2.
+	// little-endian 32-bit words, and silently drops a SYN whose hash does not match instead of falling
+	// back to version 2.
 	for word := range slices.Chunk(hash[:], 4) {
 		slices.Reverse(word)
 	}
@@ -211,12 +213,16 @@ func (c *Conn) Read(b []byte) (int, error) {
 func (c *Conn) Write(b []byte) (int, error) {
 	c.access.Lock()
 	defer c.access.Unlock()
+	for c.err == nil && c.queued >= sendBuffer {
+		c.writable.Wait()
+	}
 	if c.err != nil {
 		return 0, c.err
 	}
 	for chunk := range slices.Chunk(b, c.maxPayload) {
 		c.queue = append(c.queue, slices.Clone(chunk))
 	}
+	c.queued += len(b)
 	now := time.Now()
 	c.flush(now)
 	c.arm(now)
@@ -271,6 +277,7 @@ func (c *Conn) fail(err error) {
 	c.timer.Stop()
 	_ = c.socket.Close()
 	c.readable.Broadcast()
+	c.writable.Broadcast()
 	c.logger.Debug("close the UDP transport", "error", err, "version", c.version, "sent", c.sentPackets, "retransmitted", c.retransmits, "received", c.receivedPackets, "rtt", c.srtt)
 }
 
@@ -512,7 +519,7 @@ func (c *Conn) expire() {
 		c.retransmitAt = time.Time{}
 		c.rto = min(2*c.rto, maximumRTO)
 		if !c.connected {
-			if c.handshakeRetries >= handshakeRetries {
+			if c.handshakeRetries >= maxHandshakeRetries {
 				c.fail(E.New("rdpeudp: the server did not answer the handshake"))
 				return
 			}
@@ -550,6 +557,7 @@ func (c *Conn) flush(now time.Time) {
 	if c.err != nil || !c.connected {
 		return
 	}
+	queued := c.queued
 	for c.inflightBytes < c.congestionWindow {
 		var p *outgoing
 		if len(c.lost) > 0 {
@@ -562,6 +570,7 @@ func (c *Conn) flush(now time.Time) {
 			p = &outgoing{seq: c.nextSeq, data: c.queue[0]}
 			c.queue[0] = nil
 			c.queue = c.queue[1:]
+			c.queued -= len(p.data)
 			c.nextSeq = c.following(c.nextSeq)
 			if c.retransmitAt.IsZero() {
 				c.retransmitAt = now.Add(c.rto)
@@ -576,6 +585,9 @@ func (c *Conn) flush(now time.Time) {
 		c.inflight = append(c.inflight, p)
 		c.inflightBytes += len(p.data)
 		c.send(p, now)
+	}
+	if c.queued < queued {
+		c.writable.Broadcast()
 	}
 	if c.ackNow || c.unacknowledged >= c.ackEvery || c.unacknowledged > 0 && !now.Before(c.ackAt) || !now.Before(c.keepAliveAt) {
 		c.send(nil, now)

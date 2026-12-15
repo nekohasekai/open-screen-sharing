@@ -21,13 +21,13 @@ func rlgrDecode(src []byte, out *[tileCoefficients]int16, rlgr3 bool) error {
 	if len(src) == 0 {
 		return E.New("empty component data")
 	}
-	acc, have, pos := bitio.Refill(src, 0, 0, 0)
+	acc, have, pos := bitio.RefillMSB(src, 0, 0, 0)
 	left := len(src) * 8
 	k, kp, kr, krp := uint(1), uint(1<<lsgr), uint(1), uint(1<<lsgr)
 	n := 0
 	for left > 0 && n < tileCoefficients {
 		if have < 32 {
-			acc, have, pos = bitio.Refill(src, pos, acc, have)
+			acc, have, pos = bitio.RefillMSB(src, pos, acc, have)
 		}
 		if k != 0 {
 			vk := uint(bits.LeadingZeros64(acc))
@@ -44,7 +44,7 @@ func rlgrDecode(src []byte, out *[tileCoefficients]int16, rlgr3 bool) error {
 			acc <<= 1
 			have--
 			if have < 32 {
-				acc, have, pos = bitio.Refill(src, pos, acc, have)
+				acc, have, pos = bitio.RefillMSB(src, pos, acc, have)
 			}
 			run := 0
 			for ; vk > 0 && kp < kpMax; vk-- {
@@ -75,7 +75,7 @@ func rlgrDecode(src []byte, out *[tileCoefficients]int16, rlgr3 bool) error {
 			acc <<= 1
 			have--
 			if have < 32 {
-				acc, have, pos = bitio.Refill(src, pos, acc, have)
+				acc, have, pos = bitio.RefillMSB(src, pos, acc, have)
 			}
 			if left < int(kr) {
 				break
@@ -113,7 +113,7 @@ func rlgrDecode(src []byte, out *[tileCoefficients]int16, rlgr3 bool) error {
 		acc <<= 1
 		have--
 		if have < 32 {
-			acc, have, pos = bitio.Refill(src, pos, acc, have)
+			acc, have, pos = bitio.RefillMSB(src, pos, acc, have)
 		}
 		if left < int(kr) {
 			break
@@ -148,7 +148,7 @@ func rlgrDecode(src []byte, out *[tileCoefficients]int16, rlgr3 bool) error {
 				break
 			}
 			if have < 16 {
-				acc, have, pos = bitio.Refill(src, pos, acc, have)
+				acc, have, pos = bitio.RefillMSB(src, pos, acc, have)
 			}
 			val1 = uint32(acc >> (64 - nIdx))
 			acc <<= nIdx

@@ -20,10 +20,6 @@ public sealed class PixelBitmap
         {
             throw new ArgumentOutOfRangeException(nameof(width), $"Bitmap size {width}x{height}");
         }
-        if (bytesPerPixel is not (1 or 4))
-        {
-            throw new ArgumentOutOfRangeException(nameof(bytesPerPixel));
-        }
         if (pixels.Length < width * height * bytesPerPixel)
         {
             throw new ArgumentException("Pixel buffer is smaller than bitmap dimensions", nameof(pixels));

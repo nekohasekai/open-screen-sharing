@@ -21,25 +21,15 @@ class MicrophoneSender(
     private val failed: (MicrophoneSender, Throwable) -> Unit,
 ) {
     private val sampleRate = format.sampleRate.toInt()
-    private val channels = max(1, format.channels)
-    private val thread: HandlerThread
-    private val queue: Handler
-    private var running = false
+    private val channels = format.channels
+    private val thread = HandlerThread("MicrophoneSender").apply { start() }
+    private val queue = Handler(thread.looper)
     private var capture: Capture? = null
-
-    init {
-        if (AudioRecord.getMinBufferSize(sampleRate, MediaAudioFormat.CHANNEL_IN_MONO, MediaAudioFormat.ENCODING_PCM_16BIT) <= 0) {
-            throw MessageError("AudioRecord rejected $sampleRate Hz mono")
-        }
-        thread = HandlerThread("MicrophoneSender").apply { start() }
-        queue = Handler(thread.looper)
-    }
 
     fun start() {
         queue.post {
             try {
                 capture = startRecording()
-                running = true
             } catch (error: Exception) {
                 failed(this@MicrophoneSender, error)
             }
@@ -48,18 +38,15 @@ class MicrophoneSender(
 
     fun stop() {
         queue.post {
-            if (running) {
-                running = false
-                capture?.stop()
-                capture = null
-            }
+            capture?.stop()
+            capture = null
             thread.quitSafely()
         }
     }
 
     @SuppressLint("MissingPermission")
     private fun startRecording(): Capture {
-        val chunk = max(1, sampleRate / CHUNKS_PER_SECOND)
+        val chunk = sampleRate / CHUNKS_PER_SECOND
         val minimum = AudioRecord.getMinBufferSize(sampleRate, MediaAudioFormat.CHANNEL_IN_MONO, MediaAudioFormat.ENCODING_PCM_16BIT)
         val record = try {
             AudioRecord.Builder()

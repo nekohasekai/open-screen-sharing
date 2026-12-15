@@ -72,6 +72,7 @@ public sealed partial class SessionWindow : Window, ISessionToolbarActions
         Controller = controller;
         controller.OnClose = CloseWindow;
         InitializeComponent();
+        Dialogs = new DialogQueue(RootGrid);
 
         Title = controller.Title;
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
@@ -125,7 +126,7 @@ public sealed partial class SessionWindow : Window, ISessionToolbarActions
 
     public SessionController Controller { get; }
 
-    private DialogQueue Dialogs { get; } = new();
+    private DialogQueue Dialogs { get; }
 
     public static ElementTheme ThemeFor(ScreenPicture picture) =>
         picture.Kind == ScreenPictureKind.None ? ElementTheme.Dark : ElementTheme.Default;
@@ -457,6 +458,7 @@ public sealed partial class SessionWindow : Window, ISessionToolbarActions
     private void ApplyFullScreen(bool fullScreen)
     {
         Controller.IsFullScreen = fullScreen;
+        WinKeyHook.SetFullScreen(_hwnd, fullScreen);
         HeaderBar.Visibility = fullScreen ? Visibility.Collapsed : Visibility.Visible;
         if (fullScreen)
         {
@@ -502,16 +504,13 @@ public sealed partial class SessionWindow : Window, ISessionToolbarActions
         {
             case "":
             case nameof(SessionController.Phase):
-            case nameof(SessionController.CurrentCredentialPrompt):
-            case nameof(SessionController.CurrentAlert):
+            case nameof(SessionController.CredentialPrompt):
+            case nameof(SessionController.Alert):
                 UpdatePointerLockPolicy();
                 UpdateKeyboardCapture();
                 DrainWindowPrompts();
                 break;
             case nameof(SessionController.Picture):
-                UpdatePointerLockPolicy();
-                UpdateKeyboardCapture();
-                break;
             case nameof(SessionController.Mode):
             case nameof(SessionController.Capabilities):
             case nameof(SessionController.IsZoomModeOn):
@@ -550,8 +549,8 @@ public sealed partial class SessionWindow : Window, ISessionToolbarActions
                      !Controller.IsControlling ||
                      Controller.Picture.Kind == ScreenPictureKind.None ||
                      Dialogs.IsOpen ||
-                     Controller.CurrentCredentialPrompt is not null ||
-                     Controller.CurrentAlert is not null ||
+                     Controller.CredentialPrompt is not null ||
+                     Controller.Alert is not null ||
                      KeyShortcuts.Shared.IsRecording;
         Screen.SetLocksPointer(Controller.IsPointerLockOn && available && !paused);
     }
@@ -581,47 +580,47 @@ public sealed partial class SessionWindow : Window, ISessionToolbarActions
 
     private void DrainWindowPrompts()
     {
-        if (_isClosed || Dialogs.IsOpen || RootGrid.XamlRoot is not { } root)
+        if (_isClosed || Dialogs.IsOpen || RootGrid.XamlRoot is null)
         {
             return;
         }
 
-        if (Controller.CurrentCredentialPrompt is { } prompt && _handledPromptId != prompt.Id)
+        if (Controller.CredentialPrompt is { } prompt && _handledPromptId != prompt.Id)
         {
             _handledPromptId = prompt.Id;
-            _ = PresentModalDialogAsync(Dialogs.ShowAsync(new CredentialsDialog(Controller, prompt), root));
+            _ = PresentModalDialogAsync(Dialogs.ShowAsync(new CredentialsDialog(Controller, prompt)));
             return;
         }
 
-        if (Controller.Phase is SessionPhase.ChoosingSessionPhase choosing && !ReferenceEquals(_handledChoicePrompt, choosing.Prompt))
+        if (Controller.Phase is SessionPhase.ChoosingSession choosing && !ReferenceEquals(_handledChoicePrompt, choosing.Prompt))
         {
             _handledChoicePrompt = choosing.Prompt;
-            _ = PresentModalDialogAsync(Dialogs.ShowAlertAsync(choosing.Prompt.Alert(Controller, CloseWindow), root));
+            _ = PresentModalDialogAsync(Dialogs.ShowAlertAsync(choosing.Prompt.Alert(Controller, CloseWindow)));
             return;
         }
 
-        if (Controller.Phase is SessionPhase.FailedPhase failed && !ReferenceEquals(_handledFailure, failed.Failure))
+        if (Controller.Phase is SessionPhase.Failed failed && !ReferenceEquals(_handledFailure, failed.Failure))
         {
-            if (failed.Failure.Kind == SessionFailureKind.AuthenticationFailed && Controller.CurrentCredentialPrompt is not null)
+            if (failed.Failure.Kind == SessionFailureKind.AuthenticationFailed && Controller.CredentialPrompt is not null)
             {
                 return;
             }
             _handledFailure = failed.Failure;
-            _ = PresentModalDialogAsync(Dialogs.ShowAlertAsync(failed.Failure.SessionAlert(Controller, CloseWindow), root));
+            _ = PresentModalDialogAsync(Dialogs.ShowAlertAsync(failed.Failure.SessionAlert(Controller, CloseWindow)));
             return;
         }
 
-        if (Controller.Phase is SessionPhase.DisconnectedPhase && !Controller.IsClosing && !_handledDisconnected)
+        if (Controller.Phase is SessionPhase.Disconnected && !Controller.IsClosing && !_handledDisconnected)
         {
             _handledDisconnected = true;
-            _ = PresentModalDialogAsync(Dialogs.ShowAlertAsync(AlertState.Failure(L.Tr("Connection Closed"), "", L.Tr("Close"), CloseWindow), root));
+            _ = PresentModalDialogAsync(Dialogs.ShowAlertAsync(AlertState.Failure(L.Tr("Connection Closed"), "", L.Tr("Close"), CloseWindow)));
             return;
         }
 
-        if (Controller.CurrentAlert is { } alert)
+        if (Controller.Alert is { } alert)
         {
-            Controller.CurrentAlert = null;
-            _ = PresentModalDialogAsync(Dialogs.ShowAlertAsync(alert, root));
+            Controller.Alert = null;
+            _ = PresentModalDialogAsync(Dialogs.ShowAlertAsync(alert));
             return;
         }
 
@@ -629,7 +628,7 @@ public sealed partial class SessionWindow : Window, ISessionToolbarActions
         {
             _wantsCustomizeToolbar = false;
             var slots = Controller.IsFullScreen ? FullScreenToolbar.Slots : CommandBar.Slots;
-            _ = PresentModalDialogAsync(Dialogs.ShowAsync(new CustomizeToolbarDialog(Controller, slots), root));
+            _ = PresentModalDialogAsync(Dialogs.ShowAsync(new CustomizeToolbarDialog(Controller, slots)));
         }
     }
 
@@ -722,9 +721,9 @@ public sealed partial class SessionWindow : Window, ISessionToolbarActions
                 var index = action - ShortcutAction.Display1;
                 return Run(
                     SessionCommand.Displays.IsAvailable(Controller) && index < Controller.Displays.Count,
-                    () => Controller.SelectDisplay(new DisplaySelection.SingleDisplay(Controller.Displays[index].Id)));
+                    () => Controller.SelectDisplay(new DisplaySelection.Display(Controller.Displays[index].Id)));
             case ShortcutAction.AllDisplays:
-                return Run(SessionCommand.Displays.IsAvailable(Controller), () => Controller.SelectDisplay(DisplaySelection.All));
+                return Run(SessionCommand.Displays.IsAvailable(Controller), () => Controller.SelectDisplay(new DisplaySelection.All()));
             case ShortcutAction.AdaptiveQuality:
             case ShortcutAction.FullQuality:
                 return Run(
@@ -752,7 +751,7 @@ public sealed partial class SessionWindow : Window, ISessionToolbarActions
     private static unsafe int? MonitorRefreshRate(nint monitor)
     {
         var info = new MonitorInfoEx { Size = (uint)sizeof(MonitorInfoEx) };
-        if (monitor == 0 || !Win32.GetMonitorInfoW(monitor, ref info))
+        if (!Win32.GetMonitorInfoW(monitor, ref info))
         {
             return null;
         }
@@ -800,7 +799,7 @@ public sealed partial class SessionWindow : Window, ISessionToolbarActions
                 UiDispatcher.Post(EnterFullScreen);
                 return true;
             case Win32.WmGetMinMaxInfo:
-                if (lParam != 0 && !Controller.IsFullScreen)
+                if (!Controller.IsFullScreen)
                 {
                     var minimum = MinimumWindowSize();
                     var info = (MinMaxInfo*)lParam;
@@ -848,7 +847,7 @@ public sealed partial class SessionWindow : Window, ISessionToolbarActions
                 Controller.LocalKeyboardLayoutDidChange();
                 return false;
             case WmClipboardUpdate:
-                if (_isWindowActive && Controller.ClipboardSharing && Controller.Phase is SessionPhase.ConnectedPhase)
+                if (_isWindowActive)
                 {
                     Controller.SendChangedClipboard();
                 }
@@ -873,6 +872,7 @@ public sealed partial class SessionWindow : Window, ISessionToolbarActions
         _isClosed = true;
         _isWindowActive = false;
         WinKeyHook.Release(_keyTarget);
+        WinKeyHook.SetFullScreen(_hwnd, false);
         FullScreenToolbar.StateChanged -= OnFullScreenToolbarStateChanged;
         AppWindow.Changed -= OnAppWindowChanged;
         Controller.PropertyChanged -= OnControllerPropertyChanged;

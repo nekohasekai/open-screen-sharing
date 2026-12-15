@@ -70,7 +70,7 @@ public sealed partial class SessionController
         {
             if (!repeating.IsModifier)
             {
-                SendKeyToRemote(repeating, down: true);
+                _session?.SendKey(repeating, _keyboardType, down: true);
             }
             return;
         }
@@ -101,7 +101,9 @@ public sealed partial class SessionController
         }
         if (_secureInput && !Keysym.TypesInSecureInput(key.Keysym))
         {
-            ShowSecureInputNotice();
+            Alert = new AlertState(
+                L.Tr("Typing Failed"),
+                L.Tr("Password fields on the Mac accept only English characters."));
             return;
         }
         if (key.IsModifier)
@@ -127,7 +129,7 @@ public sealed partial class SessionController
         }
 
         _pressedKeys[id] = key;
-        SendKeyToRemote(key, down: true);
+        _session?.SendKey(key, _keyboardType, down: true);
     }
 
     public void ReleaseAllKeys()
@@ -138,19 +140,19 @@ public sealed partial class SessionController
         {
             if (_info.Platform != RemotePlatform.Mac || !key.IsModifier)
             {
-                SendKeyToRemote(key, down: false);
+                _session?.SendKey(key, _keyboardType, down: false);
             }
         }
         foreach (var sent in _sentModifiers.Values)
         {
-            SendKeyToRemote(sent.Key, down: false);
+            _session?.SendKey(sent.Key, _keyboardType, down: false);
         }
         _sentModifiers.Clear();
 
         if (_capsLockEngaged)
         {
             _capsLockEngaged = false;
-            SendKeyToRemote(MacKey.CapsLock, down: false);
+            _session?.SendKey(MacKey.CapsLock, _keyboardType, down: false);
         }
         if (_pointerButtons != PointerButtons.None)
         {
@@ -194,7 +196,7 @@ public sealed partial class SessionController
             return;
         }
         _capsLockEngaged = engaged;
-        SendKeyToRemote(MacKey.CapsLock, down: engaged);
+        _session?.SendKey(MacKey.CapsLock, _keyboardType, down: engaged);
     }
 
     private EventModifiers HeldModifiers()
@@ -223,7 +225,7 @@ public sealed partial class SessionController
         _pressedKeys[id] = key;
         if (_info.Platform != RemotePlatform.Mac)
         {
-            SendKeyToRemote(key, down: true);
+            _session?.SendKey(key, _keyboardType, down: true);
             return;
         }
         var modifier = key.Modifier;
@@ -232,19 +234,19 @@ public sealed partial class SessionController
             return;
         }
         _sentModifiers[modifier] = new SentModifier(key, modifier);
-        SendKeyToRemote(key, down: true);
+        _session?.SendKey(key, _keyboardType, down: true);
     }
 
     private void ReleaseKey(MacKey key)
     {
         if (_info.Platform != RemotePlatform.Mac)
         {
-            SendKeyToRemote(key, down: false);
+            _session?.SendKey(key, _keyboardType, down: false);
             return;
         }
         if (!key.IsModifier)
         {
-            SendKeyToRemote(key, down: false);
+            _session?.SendKey(key, _keyboardType, down: false);
         }
 
         var held = HeldModifiers();
@@ -260,7 +262,7 @@ public sealed partial class SessionController
                 continue;
             }
             _sentModifiers.Remove(modifier);
-            SendKeyToRemote(sent.Key, down: false);
+            _session?.SendKey(sent.Key, _keyboardType, down: false);
         }
     }
 
@@ -281,14 +283,14 @@ public sealed partial class SessionController
             }
             var key = _pressedKeys.Values.FirstOrDefault(pressed => pressed.Modifier == modifier, modifierKey);
             _sentModifiers[modifier] = new SentModifier(key, source);
-            SendKeyToRemote(key, down: true);
+            _session?.SendKey(key, _keyboardType, down: true);
         }
         foreach (var (modifier, sent) in _sentModifiers.ToArray())
         {
             if (!modifiers.Contains(modifier))
             {
                 _sentModifiers.Remove(modifier);
-                SendKeyToRemote(sent.Key, down: false);
+                _session?.SendKey(sent.Key, _keyboardType, down: false);
             }
         }
     }
@@ -320,7 +322,7 @@ public sealed partial class SessionController
                 {
                     continue;
                 }
-                SendKeyToRemote(key, down: false);
+                _session?.SendKey(key, _keyboardType, down: false);
                 down.Remove(key);
                 latched -= key.Modifier;
                 released.Add(key);
@@ -342,7 +344,7 @@ public sealed partial class SessionController
 
         foreach (var key in released)
         {
-            SendKeyToRemote(key, down: true);
+            _session?.SendKey(key, _keyboardType, down: true);
         }
     }
 
@@ -355,11 +357,11 @@ public sealed partial class SessionController
         var sequence = MacKey.Modifiers.Where(key => modifiers.Contains(key.Modifier)).Concat(keys.ToArray()).ToArray();
         foreach (var key in sequence)
         {
-            SendKeyToRemote(key, down: true);
+            _session?.SendKey(key, _keyboardType, down: true);
         }
         for (var i = sequence.Length - 1; i >= 0; i--)
         {
-            SendKeyToRemote(sequence[i], down: false);
+            _session?.SendKey(sequence[i], _keyboardType, down: false);
         }
     }
 
@@ -432,24 +434,12 @@ public sealed partial class SessionController
         }
         catch (Exception error)
         {
-            CurrentAlert = AlertState.Failure(L.Tr("Typing Failed"), error);
+            Alert = AlertState.Failure(L.Tr("Typing Failed"), error);
             return;
         }
         if (skippedNotice is not null)
         {
-            CurrentAlert = new AlertState(L.Tr("Typing Failed"), skippedNotice);
+            Alert = new AlertState(L.Tr("Typing Failed"), skippedNotice);
         }
-    }
-
-    private void ShowSecureInputNotice()
-    {
-        CurrentAlert = new AlertState(
-            L.Tr("Typing Failed"),
-            L.Tr("Password fields on the Mac accept only English characters."));
-    }
-
-    private void SendKeyToRemote(MacKey key, bool down)
-    {
-        _session?.SendKey(key, _keyboardType, down);
     }
 }

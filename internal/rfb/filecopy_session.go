@@ -14,21 +14,17 @@ func (c *Client) FileCopy() *filecopy.Manager {
 	return c.fileCopy
 }
 
-func (c *Client) SetDownloading(active bool) error {
+func (c *Client) SetDownloading(active bool) {
 	c.access.Lock()
 	changed := c.downloading != active && c.pushing && !c.mediaStream
 	c.downloading = active
 	c.access.Unlock()
 	if !changed {
-		return nil
+		return
 	}
 	width, height := c.FramebufferSize()
-	arm := c.armMessage(width, height)
-	if arm != nil {
-		err := c.send(arm)
-		if err != nil {
-			return err
-		}
+	if arm := c.armMessage(width, height); arm != nil {
+		_ = c.outbox.Push(arm, false)
 	}
-	return c.send(framebufferUpdateRequestMessage(true, width, height))
+	_ = c.outbox.Push(framebufferUpdateRequestMessage(true, width, height), false)
 }

@@ -14,7 +14,7 @@
                         <local:SettingsCard Header="{x:Bind Title}">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <Button Style="{StaticResource SettingsIconButtonStyle}"
-                                        AutomationProperties.Name="{x:Bind app:L.Tr('Clear Shortcut')}"
+                                        AutomationProperties.Name="{x:Bind app:L.Tr('Clear')}"
                                         Visibility="{x:Bind ClearVisibility, Mode=OneWay}"
                                         Click="{x:Bind Clear}">
                                     <FontIcon FontFamily="{StaticResource FilledIconFont}" FontSize="12" Glyph="{x:Bind app:AppIcons.Dismiss}" />

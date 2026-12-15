@@ -2,51 +2,29 @@ package libsharing
 
 import (
 	"github.com/nekohasekai/open-screen-sharing/internal/rfb"
-	E "github.com/sagernet/sing/common/exceptions"
 )
 
 const (
-	GesturePhaseBegan     int32 = 1
-	GesturePhaseChanged   int32 = 2
-	GesturePhaseEnded     int32 = 4
-	GesturePhaseCancelled int32 = 8
-
-	GesturePhaseMayBegin int32 = 0x80
+	GesturePhaseBegan     = int32(rfb.PhaseBegan)
+	GesturePhaseChanged   = int32(rfb.PhaseChanged)
+	GesturePhaseEnded     = int32(rfb.PhaseEnded)
+	GesturePhaseCancelled = int32(rfb.PhaseCancelled)
+	GesturePhaseMayBegin  = int32(rfb.PhaseMayBegin)
 )
 
 const (
-	SystemCommandMissionControl int32 = 1
-	SystemCommandAppWindows     int32 = 2
-	SystemCommandShowDesktop    int32 = 3
-	SystemCommandLaunchpad      int32 = 4
+	SystemCommandMissionControl = int32(rfb.SystemCommandMissionControl)
+	SystemCommandAppWindows     = int32(rfb.SystemCommandAppWindows)
+	SystemCommandShowDesktop    = int32(rfb.SystemCommandShowDesktop)
+	SystemCommandLaunchpad      = int32(rfb.SystemCommandLaunchpad)
 )
-
-var systemCommands = map[int32]rfb.SystemCommand{
-	SystemCommandMissionControl: rfb.SystemCommandMissionControl,
-	SystemCommandAppWindows:     rfb.SystemCommandAppWindows,
-	SystemCommandShowDesktop:    rfb.SystemCommandShowDesktop,
-	SystemCommandLaunchpad:      rfb.SystemCommandLaunchpad,
-}
-
-func gesturePhase(phase int32) (rfb.GesturePhase, error) {
-	switch phase {
-	case GesturePhaseBegan, GesturePhaseChanged, GesturePhaseEnded, GesturePhaseCancelled, GesturePhaseMayBegin:
-		return rfb.GesturePhase(phase), nil
-	default:
-		return 0, E.New("unknown gesture phase ", phase)
-	}
-}
 
 func (s *Session) SendMagnify(x int32, y int32, magnification float64, phase int32) error {
 	client, err := s.connected()
 	if err != nil {
 		return err
 	}
-	gesture, err := gesturePhase(phase)
-	if err != nil {
-		return err
-	}
-	return client.SendMagnify(int(x), int(y), magnification, gesture)
+	return client.SendMagnify(int(x), int(y), magnification, rfb.GesturePhase(phase))
 }
 
 func (s *Session) SendRotate(x int32, y int32, degrees float64, phase int32) error {
@@ -54,11 +32,7 @@ func (s *Session) SendRotate(x int32, y int32, degrees float64, phase int32) err
 	if err != nil {
 		return err
 	}
-	gesture, err := gesturePhase(phase)
-	if err != nil {
-		return err
-	}
-	return client.SendRotate(int(x), int(y), degrees, gesture)
+	return client.SendRotate(int(x), int(y), degrees, rfb.GesturePhase(phase))
 }
 
 func (s *Session) SendScrollPhase(x int32, y int32, deltaX float64, deltaY float64, phase int32) error {
@@ -66,11 +40,7 @@ func (s *Session) SendScrollPhase(x int32, y int32, deltaX float64, deltaY float
 	if err != nil {
 		return err
 	}
-	gesture, err := gesturePhase(phase)
-	if err != nil {
-		return err
-	}
-	return client.SendScrollPhase(int(x), int(y), deltaX, deltaY, gesture)
+	return client.SendScrollPhase(int(x), int(y), deltaX, deltaY, rfb.GesturePhase(phase))
 }
 
 func (s *Session) StartScrollMomentum(x int32, y int32, velocityX float64, velocityY float64) error {
@@ -93,11 +63,7 @@ func (s *Session) SendSystemCommand(command int32) error {
 	if err != nil {
 		return err
 	}
-	systemCommand, found := systemCommands[command]
-	if !found {
-		return E.New("unknown system command ", command)
-	}
-	return client.SendSystemCommand(systemCommand)
+	return client.SendSystemCommand(rfb.SystemCommand(command))
 }
 
 func (s *Session) SetAssistCursor(x int32, y int32, pressed bool) error {

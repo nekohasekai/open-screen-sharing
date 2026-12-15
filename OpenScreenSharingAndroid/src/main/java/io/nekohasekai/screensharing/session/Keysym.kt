@@ -46,9 +46,9 @@ object Keysym {
     const val commandLeft = 0xffeb
     const val commandRight = 0xffec
 
-    fun function(number: Int): Int = 0xffbe + number.coerceIn(1, 35) - 1
+    fun function(number: Int): Int = 0xffbe + number - 1
 
-    fun keypad(digit: Int): Int = 0xffb0 + digit.coerceIn(0, 9)
+    fun keypad(digit: Int): Int = 0xffb0 + digit
 
     fun character(codePoint: Int): Int = when (codePoint) {
         0x0a, 0x0d -> returnKey
@@ -67,10 +67,8 @@ object Keysym {
 
     fun isModifier(keysym: Int): Boolean = keysym in shiftLeft..0xffee
 
-    fun special(event: KeyEvent): Int? = specialKeyCodes[event.namedKeyCode]
-
     fun of(event: KeyEvent, metaState: Int, capsLockEngaged: Boolean): Int? {
-        special(event)?.let { return it }
+        specialKeyCodes[event.namedKeyCode]?.let { return it }
         val base = event.typedText(0)
         val shift = metaState and KeyEvent.META_SHIFT_ON != 0
         var text: String

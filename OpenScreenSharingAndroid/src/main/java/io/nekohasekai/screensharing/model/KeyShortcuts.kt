@@ -20,6 +20,7 @@ import io.nekohasekai.screensharing.session.namedKeyCode
 import io.nekohasekai.screensharing.session.typedText
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.serializer
 import java.util.UUID
 
 enum class ShortcutGroup {
@@ -94,7 +95,7 @@ enum class ShortcutAction(val rawValue: String) {
         get() {
             val resources = App.instance.resources
             return when (this) {
-                NewConnection -> resources.getString(R.string.model_new_connection)
+                NewConnection -> resources.getString(R.string.new_connection)
                 Disconnect -> resources.getString(R.string.disconnect)
                 SyncClipboard -> resources.getString(R.string.model_sync_clipboard)
                 ReceiveClipboard -> resources.getString(R.string.model_receive_clipboard)
@@ -102,7 +103,7 @@ enum class ShortcutAction(val rawValue: String) {
                 ZoomMode -> resources.getString(R.string.model_zoom_mode)
                 ActualSize -> resources.getString(R.string.model_zoom_to_fit_actual_size)
                 Display1, Display2, Display3, Display4, Display5, Display6, Display7, Display8 ->
-                    resources.getString(R.string.model_display_number, displays.indexOf(this) + 1)
+                    resources.getString(R.string.display_number, displays.indexOf(this) + 1)
                 AllDisplays -> resources.getString(R.string.model_all_displays)
                 AdaptiveQuality -> resources.getString(R.string.model_adaptive_quality)
                 FullQuality -> resources.getString(R.string.model_full_quality)
@@ -199,8 +200,6 @@ data class KeyShortcut(val key: String, @SerialName("modifiers") val eventModifi
         val standalone: Boolean,
         val command: SystemCommand?,
     ) {
-        val id: String get() = name
-
         val symbol: String
             get() {
                 val symbol = symbolText()
@@ -345,7 +344,7 @@ private val namedKeys: Map<String, KeyShortcut.NamedKey> = run {
     key("return", { "↩" }, MacKey.returnKey, string(R.string.model_return), "Enter")
     key("tab", { "⇥" }, MacKey.tab, string(R.string.model_tab), "Tab")
     key("space", string(R.string.model_space), MacKey.space, pcLabel = "Space")
-    key("delete", { "⌫" }, MacKey.backspace, string(R.string.delete), "Backspace")
+    key("delete", { "⌫" }, MacKey.backspace, string(R.string.delete_key), "Backspace")
     key("deleteForward", { "⌦" }, MacKey.forwardDelete, string(R.string.model_forward_delete), "Delete")
     key("escape", { "⎋" }, MacKey.escape, string(R.string.model_escape), "Esc")
     key("insert", { "Insert" }, MacKey.insert, targets = pc, standalone = true)
@@ -361,17 +360,17 @@ private val namedKeys: Map<String, KeyShortcut.NamedKey> = run {
     for (number in 1..24) {
         key("f$number", { "F$number" }, MacKey.function(number), targets = if (number <= 20) both else pc, standalone = true)
     }
-    key("numLock", { "⌧" }, MacKey(71, Keysym.numLock), string(R.string.model_clear), "Num Lock")
-    listOf(82, 83, 84, 85, 86, 87, 88, 89, 91, 92).forEachIndexed { digit, keyCode ->
-        key("keypad$digit", { App.instance.getString(R.string.model_keypad_key, "$digit") }, MacKey(keyCode, Keysym.keypad(digit)), pcLabel = "Numpad $digit")
+    key("numLock", { "⌧" }, MacKey.numLock, string(R.string.clear_key), "Num Lock")
+    for (digit in 0..9) {
+        key("keypad$digit", { App.instance.getString(R.string.model_keypad_key, "$digit") }, MacKey.keypad(digit), pcLabel = "Numpad $digit")
     }
     val operators = listOf(
-        Triple("keypadDecimal", ".", MacKey(65, Keysym.keypadDecimal)),
-        Triple("keypadPlus", "+", MacKey(69, Keysym.keypadPlus)),
-        Triple("keypadMinus", "-", MacKey(78, Keysym.keypadMinus)),
-        Triple("keypadMultiply", "*", MacKey(67, Keysym.keypadMultiply)),
-        Triple("keypadDivide", "/", MacKey(75, Keysym.keypadDivide)),
-        Triple("keypadEqual", "=", MacKey(81, Keysym.keypadEqual)),
+        Triple("keypadDecimal", ".", MacKey.keypadDecimal),
+        Triple("keypadPlus", "+", MacKey.keypadPlus),
+        Triple("keypadMinus", "-", MacKey.keypadMinus),
+        Triple("keypadMultiply", "*", MacKey.keypadMultiply),
+        Triple("keypadDivide", "/", MacKey.keypadDivide),
+        Triple("keypadEqual", "=", MacKey.keypadEqual),
     )
     for ((name, legend, output) in operators) {
         key(
@@ -382,7 +381,7 @@ private val namedKeys: Map<String, KeyShortcut.NamedKey> = run {
             targets = if (name == "keypadEqual") apple else both,
         )
     }
-    key("keypadEnter", { "⌤" }, MacKey(76, Keysym.keypadEnter), string(R.string.model_keypad_enter), "Numpad Enter")
+    key("keypadEnter", { "⌤" }, MacKey.keypadEnter, string(R.string.model_keypad_enter), "Numpad Enter")
     key("printScreen", { "Print Screen" }, MacKey.printScreen, targets = pc, standalone = true)
     key("scrollLock", { "Scroll Lock" }, MacKey(null, Keysym.scrollLock), targets = pc, standalone = true)
     key("pause", { "Pause" }, MacKey(null, Keysym.pause), targets = pc, standalone = true)
@@ -489,31 +488,15 @@ data class KeyMapping(
 }
 
 object KeyShortcuts {
-    private const val KEY = "keyboardShortcuts"
-    private const val AUTOMATIC_MAPPING_KEY = "pcAutomaticMapping"
-    private const val MODIFIER_MAPPINGS_KEY = "pcModifierMappings"
-
-    private fun mappingsKey(target: MappingTarget): String = when (target) {
-        MappingTarget.Apple -> "keyboardMappings"
-        MappingTarget.Pc -> "pcKeyboardMappings"
-    }
-
-    private var assigned: Map<String, KeyShortcut> by mutableStateOf(PreferenceStore.value<Map<String, KeyShortcut>>(KEY) ?: emptyMap())
-    private var mappings: Map<MappingTarget, List<KeyMapping>> by mutableStateOf(
-        MappingTarget.entries.associateWith { PreferenceStore.value<List<KeyMapping>>(mappingsKey(it)) ?: emptyList() },
-    )
-    private var modifierMappings by mutableStateOf(PreferenceStore.value<Map<ModifierKey, ModifierKey>>(MODIFIER_MAPPINGS_KEY) ?: emptyMap())
-    var automaticMapping by mutableStateOf(PreferenceStore.value<Boolean>(AUTOMATIC_MAPPING_KEY) ?: true)
-        private set
+    private var assigned: Map<String, KeyShortcut> by Persisted("keyboardShortcuts", serializer<Map<String, KeyShortcut>>(), emptyMap())
+    private var appleMappings: List<KeyMapping> by Persisted("keyboardMappings", serializer<List<KeyMapping>>(), emptyList())
+    private var pcMappings: List<KeyMapping> by Persisted("pcKeyboardMappings", serializer<List<KeyMapping>>(), emptyList())
+    private var modifierMappings: Map<ModifierKey, ModifierKey> by Persisted("pcModifierMappings", serializer<Map<ModifierKey, ModifierKey>>(), emptyMap())
+    var automaticMapping: Boolean by Persisted("pcAutomaticMapping", serializer<Boolean>(), true)
     var isRecording by mutableStateOf(false)
 
     val isCustomized: Boolean
-        get() = !automaticMapping || modifierMappings.isNotEmpty() || assigned.isNotEmpty() || mappings.values.any { it.isNotEmpty() }
-
-    fun useAutomaticMapping(enabled: Boolean) {
-        automaticMapping = enabled
-        PreferenceStore.set(AUTOMATIC_MAPPING_KEY, enabled)
-    }
+        get() = !automaticMapping || modifierMappings.isNotEmpty() || assigned.isNotEmpty() || appleMappings.isNotEmpty() || pcMappings.isNotEmpty()
 
     fun mappedModifier(source: ModifierKey): ModifierKey = modifierMappings[source] ?: source
 
@@ -534,7 +517,6 @@ object KeyShortcuts {
         if (previous == output) return
         val other = ModifierKey.entries.first { mappedModifier(it) == output }
         modifierMappings = (modifierMappings + (source to output) + (other to previous)).filter { it.key != it.value }
-        PreferenceStore.set(MODIFIER_MAPPINGS_KEY, modifierMappings)
     }
 
     fun shortcut(action: ShortcutAction): KeyShortcut? = assigned[action.rawValue]
@@ -551,10 +533,12 @@ object KeyShortcuts {
 
     fun set(shortcut: KeyShortcut?, action: ShortcutAction) {
         assigned = if (shortcut == null) assigned - action.rawValue else assigned + (action.rawValue to shortcut)
-        PreferenceStore.set(KEY, assigned)
     }
 
-    fun mappings(target: MappingTarget): List<KeyMapping> = mappings[target].orEmpty()
+    fun mappings(target: MappingTarget): List<KeyMapping> = when (target) {
+        MappingTarget.Apple -> appleMappings
+        MappingTarget.Pc -> pcMappings
+    }
 
     fun mapping(triggeredBy: KeyShortcut, target: MappingTarget): KeyMapping? = mappings(target).firstOrNull { it.trigger == triggeredBy }
 
@@ -574,24 +558,21 @@ object KeyShortcuts {
     }
 
     private fun setMappings(list: List<KeyMapping>, target: MappingTarget) {
-        mappings = mappings + (target to list)
-        PreferenceStore.set(mappingsKey(target), list)
+        when (target) {
+            MappingTarget.Apple -> appleMappings = list
+            MappingTarget.Pc -> pcMappings = list
+        }
     }
 
     fun restoreDefaults() {
         automaticMapping = true
-        PreferenceStore.remove(AUTOMATIC_MAPPING_KEY)
         modifierMappings = emptyMap()
-        PreferenceStore.remove(MODIFIER_MAPPINGS_KEY)
         assigned = emptyMap()
-        PreferenceStore.remove(KEY)
-        for (target in MappingTarget.entries) {
-            mappings = mappings + (target to emptyList())
-            PreferenceStore.remove(mappingsKey(target))
-        }
+        appleMappings = emptyList()
+        pcMappings = emptyList()
     }
 
-    fun keyboardShortcutGroups(isAvailable: (ShortcutAction) -> Boolean = { true }, target: MappingTarget? = null): List<KeyboardShortcutGroup> {
+    fun keyboardShortcutGroups(isAvailable: (ShortcutAction) -> Boolean, target: MappingTarget? = null): List<KeyboardShortcutGroup> {
         val groups = ShortcutGroup.entries.mapNotNull { group ->
             val items = group.actions.filter(isAvailable).mapNotNull { action -> shortcut(action)?.shortcutInfo(action.title) }
             if (items.isEmpty()) null else KeyboardShortcutGroup(group.title, items)

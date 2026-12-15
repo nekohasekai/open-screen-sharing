@@ -31,13 +31,7 @@ data class ShownPicture(
 
 class DisplayPipeline {
     class Snapshot internal constructor(
-        val pixelBuffer: VideoImage?,
-        val framebuffer: Framebuffer?,
-        val strips: List<VideoImage?>,
-        val stripHeight: Int,
-        val canvasHeight: Int,
-        val width: Int,
-        val height: Int,
+        val picture: Picture,
         val cursor: CursorShape?,
         val cursorPosition: Offset,
         val cursorVisible: Boolean,
@@ -45,34 +39,40 @@ class DisplayPipeline {
         val presentationEpoch: Int,
     ) {
         fun retain(): Snapshot {
-            pixelBuffer?.retain()
-            framebuffer?.retain()
-            for (strip in strips) strip?.retain()
+            picture.retain()
             return this
         }
 
         fun release() {
-            pixelBuffer?.release()
-            framebuffer?.release()
-            for (strip in strips) strip?.release()
+            picture.release()
         }
     }
 
-    private class Held(
+    class Picture internal constructor(
         val pixelBuffer: VideoImage?,
         val framebuffer: Framebuffer?,
-        val strips: List<VideoImage?>,
+        val strips: List<VideoImage>,
         val canvasHeight: Int,
         val width: Int,
         val height: Int,
-        val change: PictureChange,
     ) {
-        fun release() {
+        val stripHeight: Int get() = strips.firstOrNull()?.height ?: 0
+
+        internal fun retain(): Picture {
+            pixelBuffer?.retain()
+            framebuffer?.retain()
+            for (strip in strips) strip.retain()
+            return this
+        }
+
+        internal fun release() {
             pixelBuffer?.release()
             framebuffer?.release()
-            for (strip in strips) strip?.release()
+            for (strip in strips) strip.release()
         }
     }
+
+    private class Held(val picture: Picture, val change: PictureChange)
 
     private class Scheduled(val frame: DecodedVideoFrame, val due: Long, val ready: (picture: Int) -> Unit)
 
@@ -96,7 +96,7 @@ class DisplayPipeline {
     private var waitsForDisplay = false
     private var held: Held? = null
     private var videoFrame: VideoImage? = null
-    private var strips: List<VideoImage?> = emptyList()
+    private var strips: List<VideoImage> = emptyList()
     private var canvasHeight = 0
     private var isVideo = false
     private var width = 0
@@ -255,7 +255,7 @@ class DisplayPipeline {
     private fun clearVideoFrame() {
         videoFrame?.release()
         videoFrame = null
-        for (strip in strips) strip?.release()
+        for (strip in strips) strip.release()
         strips = emptyList()
     }
 
@@ -295,7 +295,7 @@ class DisplayPipeline {
                 copy.stale = union(copy.stale, dirty)
             }
             textureStale = union(textureStale, dirty)
-            val (source, current, kept) = lock.withLock { Triple(if (isVideo) null else framebuffer, presented, held?.framebuffer) }
+            val (source, current, kept) = lock.withLock { Triple(if (isVideo) null else framebuffer, presented, held?.picture?.framebuffer) }
             source ?: return null
             var target = copies.firstOrNull { it.framebuffer !== current && it.framebuffer !== kept }
             if (target == null) {
@@ -315,7 +315,7 @@ class DisplayPipeline {
                 taken = pictureGeneration
                 framebufferHasPicture = true
             }
-            val (newPresented, newKept) = lock.withLock { presented to held?.framebuffer }
+            val (newPresented, newKept) = lock.withLock { presented to held?.picture?.framebuffer }
             var spares = 0
             for (index in copies.indices.reversed()) {
                 val candidate = copies[index].framebuffer
@@ -396,12 +396,13 @@ class DisplayPipeline {
     suspend fun makeThumbnail(): ByteArray? {
         val snapshot = lock.withLock { if (shownLocked().picture == ScreenPicture.None) null else snapshotLocked() } ?: return null
         try {
-            val framebuffer = snapshot.framebuffer
+            val picture = snapshot.picture
+            val framebuffer = picture.framebuffer
             if (framebuffer != null) {
                 val image = copyLock.withLock { framebuffer.bitmap() }
                 return withContext(Dispatchers.Default) { PixelBufferImage.makeThumbnail(image, bgra = true) }
             }
-            val image = videoContext.compose(snapshot.pixelBuffer, snapshot.strips, snapshot.stripHeight, snapshot.canvasHeight) ?: return null
+            val image = videoContext.compose(picture) ?: return null
             return withContext(Dispatchers.Default) { PixelBufferImage.makeThumbnail(image) }
         } finally {
             snapshot.release()
@@ -412,7 +413,7 @@ class DisplayPipeline {
         copyLock.withLock {
             lock.withLock {
                 resetPresentation()
-                held?.release()
+                held?.picture?.release()
                 held = null
                 clearVideoFrame()
                 framebuffer?.release()
@@ -431,7 +432,7 @@ class DisplayPipeline {
         get() {
             if (waitsForDisplay) return false
             return if (isVideo) {
-                !holdsVideo && (videoFrame != null || (strips.isNotEmpty() && strips.all { it != null }))
+                !holdsVideo && (videoFrame != null || strips.isNotEmpty())
             } else {
                 framebufferHasPicture
             }
@@ -439,74 +440,37 @@ class DisplayPipeline {
 
     private fun hold(change: PictureChange) {
         if (!hasPicture) return
-        val picture = Held(
-            pixelBuffer = if (isVideo) videoFrame?.retain() else null,
-            framebuffer = if (isVideo) null else presented?.retain(),
-            strips = if (isVideo) strips.map { it?.retain() } else emptyList(),
-            canvasHeight = canvasHeight,
-            width = width,
-            height = height,
-            change = change,
-        )
-        held?.release()
-        held = picture
+        val picture = livePicture().retain()
+        held?.picture?.release()
+        held = Held(picture, change)
     }
+
+    private fun livePicture() = Picture(
+        pixelBuffer = if (isVideo) videoFrame else null,
+        framebuffer = if (isVideo) null else presented,
+        strips = if (isVideo) strips else emptyList(),
+        canvasHeight = canvasHeight,
+        width = width,
+        height = height,
+    )
 
     private fun shownLocked(): ShownPicture {
         val held = held
         return when {
             hasPicture -> ShownPicture(ScreenPicture.Current, width, height)
-            held != null -> ShownPicture(ScreenPicture.Previous(held.change), held.width, held.height)
+            held != null -> ShownPicture(ScreenPicture.Previous(held.change), held.picture.width, held.picture.height)
             else -> ShownPicture(ScreenPicture.None, width, height)
         }
     }
 
     private fun snapshotLocked(): Snapshot {
-        val held = held
-        if (!hasPicture && held != null) {
-            return Snapshot(
-                pixelBuffer = held.pixelBuffer?.retain(),
-                framebuffer = held.framebuffer?.retain(),
-                strips = held.strips.map { it?.retain() },
-                stripHeight = stripHeight(held.strips),
-                canvasHeight = held.canvasHeight,
-                width = held.width,
-                height = held.height,
-                cursor = cursor,
-                cursorPosition = cursorPosition,
-                cursorVisible = cursorVisible,
-                pictureGeneration = null,
-                presentationEpoch = presentationEpoch,
-            )
-        }
-        if (!hasPicture) {
-            return Snapshot(
-                pixelBuffer = null,
-                framebuffer = null,
-                strips = emptyList(),
-                stripHeight = 0,
-                canvasHeight = 0,
-                width = width,
-                height = height,
-                cursor = cursor,
-                cursorPosition = cursorPosition,
-                cursorVisible = cursorVisible,
-                pictureGeneration = null,
-                presentationEpoch = presentationEpoch,
-            )
-        }
+        val picture = if (hasPicture) livePicture() else held?.picture ?: Picture(null, null, emptyList(), 0, width, height)
         return Snapshot(
-            pixelBuffer = if (isVideo) videoFrame?.retain() else null,
-            framebuffer = if (isVideo) null else presented?.retain(),
-            strips = if (isVideo) strips.map { it?.retain() } else emptyList(),
-            stripHeight = stripHeight(strips),
-            canvasHeight = canvasHeight,
-            width = width,
-            height = height,
+            picture = picture.retain(),
             cursor = cursor,
             cursorPosition = cursorPosition,
             cursorVisible = cursorVisible,
-            pictureGeneration = pictureGeneration,
+            pictureGeneration = if (hasPicture) pictureGeneration else null,
             presentationEpoch = presentationEpoch,
         )
     }
@@ -519,7 +483,7 @@ class DisplayPipeline {
         lock.withLock {
             body()
             if (hasPicture) {
-                held?.release()
+                held?.picture?.release()
                 held = null
             }
             wasDirty = dirty
@@ -544,8 +508,6 @@ class DisplayPipeline {
         const val PRESENTATION_ALLOWANCE = 1_000_000L
         const val MAX_PRESENTATION_SKEW = 500_000_000L
         const val MAX_SCHEDULED = 4
-
-        fun stripHeight(strips: List<VideoImage?>): Int = strips.firstNotNullOfOrNull { it }?.height ?: 0
 
         fun union(first: Rect?, second: Rect?): Rect? = when {
             first == null || first.isEmpty -> second?.takeUnless { it.isEmpty }

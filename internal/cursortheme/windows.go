@@ -12,10 +12,11 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"unicode/utf16"
 	"unicode/utf8"
 
 	"github.com/sagernet/sing/common"
+
+	"github.com/nekohasekai/open-screen-sharing/internal/utf16le"
 )
 
 const windowsNominalSize = 32
@@ -116,10 +117,6 @@ func parseWindowsThemes(files map[string][]byte) []theme {
 			continue
 		}
 		directory := path.Dir(name)
-		directoryName := ""
-		if directory != "." {
-			directoryName = path.Base(directory)
-		}
 		for _, scheme := range schemes {
 			cursors := make(map[string][]frame)
 			var assignments []string
@@ -139,7 +136,7 @@ func parseWindowsThemes(files map[string][]byte) []theme {
 				continue
 			}
 			seen[key] = true
-			themeName := common.Find([]string{strings.TrimSpace(scheme.name), directoryName}, func(name string) bool {
+			themeName := common.Find([]string{strings.TrimSpace(scheme.name), directoryName(directory)}, func(name string) bool {
 				return name != "" && utf8.ValidString(name)
 			})
 			themes = append(themes, theme{root: directory, name: themeName, cursors: cursors})
@@ -305,8 +302,7 @@ func parseWindowsRegistryValue(text string) (string, string, bool) {
 		}
 		content = append(content, byte(value))
 	}
-	value, _, _ := strings.Cut(decodeUTF16(content), "\x00")
-	return name, value, true
+	return name, utf16le.Decode(content), true
 }
 
 func readWindowsRegistryString(text string) (string, string, bool) {
@@ -422,19 +418,11 @@ func unquoteWindowsField(text string) string {
 func decodeWindowsText(content []byte) string {
 	switch {
 	case bytes.HasPrefix(content, []byte{0xff, 0xfe}):
-		return decodeUTF16(content[2:])
+		return utf16le.Decode(content[2:])
 	case bytes.HasPrefix(content, []byte{0xef, 0xbb, 0xbf}):
 		return string(content[3:])
 	}
 	return string(content)
-}
-
-func decodeUTF16(content []byte) string {
-	units := make([]uint16, len(content)/2)
-	for index := range units {
-		units[index] = binary.LittleEndian.Uint16(content[index*2:])
-	}
-	return string(utf16.Decode(units))
 }
 
 func decodeWindowsCursor(data []byte) []frame {

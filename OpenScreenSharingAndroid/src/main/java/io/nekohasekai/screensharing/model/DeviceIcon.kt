@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.min
+import io.nekohasekai.screensharing.R
 
 @Composable
 fun DeviceIcon(device: DeviceAppearance, size: DpSize, modifier: Modifier = Modifier, dimmed: Boolean = false, isPC: Boolean = false) {
@@ -30,7 +31,7 @@ fun DeviceIcon(device: DeviceAppearance, size: DpSize, modifier: Modifier = Modi
     }
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         Icon(
-            device.imageVector(isPC),
+            device.glyph(isPC).vector,
             contentDescription = null,
             modifier = Modifier.requiredSize(min(size.width * 1.1f, size.height * 1.2f)),
             tint = tint,
@@ -38,8 +39,15 @@ fun DeviceIcon(device: DeviceAppearance, size: DpSize, modifier: Modifier = Modi
     }
 }
 
-fun DeviceAppearance.imageVector(isPC: Boolean): ImageVector = when (kind) {
-    DeviceAppearance.Kind.Generic -> if (isPC) Icons.Outlined.DesktopWindows else Icons.Outlined.Computer
-    DeviceAppearance.Kind.Laptop -> Icons.Outlined.LaptopMac
-    DeviceAppearance.Kind.IMac, DeviceAppearance.Kind.MacMini, DeviceAppearance.Kind.MacStudio, is DeviceAppearance.Kind.MacPro -> Icons.Outlined.DesktopMac
+enum class DeviceGlyph(val vector: ImageVector, val shortcutIcon: Int) {
+    Computer(Icons.Outlined.Computer, R.drawable.ic_shortcut_computer),
+    DesktopWindows(Icons.Outlined.DesktopWindows, R.drawable.ic_shortcut_desktop_windows),
+    LaptopMac(Icons.Outlined.LaptopMac, R.drawable.ic_shortcut_laptop_mac),
+    DesktopMac(Icons.Outlined.DesktopMac, R.drawable.ic_shortcut_desktop_mac),
+}
+
+fun DeviceAppearance.glyph(isPC: Boolean): DeviceGlyph = when (kind) {
+    DeviceAppearance.Kind.Generic -> if (isPC) DeviceGlyph.DesktopWindows else DeviceGlyph.Computer
+    DeviceAppearance.Kind.Laptop -> DeviceGlyph.LaptopMac
+    DeviceAppearance.Kind.IMac, DeviceAppearance.Kind.MacMini, DeviceAppearance.Kind.MacStudio, is DeviceAppearance.Kind.MacPro -> DeviceGlyph.DesktopMac
 }

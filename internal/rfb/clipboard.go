@@ -178,6 +178,13 @@ func inflatePasteboard(compressed []byte, size uint32) ([]byte, error) {
 	return archive, err
 }
 
+// Apple's senders deflate a pasteboard at level 9 with one Z_SYNC_FLUSH and never finish the
+// stream, and its receivers inflate once with Z_SYNC_FLUSH, taking Z_OK and Z_STREAM_END alike
+// and checking only that the output matches the declared size (ScreenSharing 788.2,
+// macOS 27.3 26C60, UUID 61A18384-4A65-3200-AEDB-38F71B5A7480, _CopyPackedScrapData
+// 0x22fd7c420..0x22fd7c508, _CreateUncompressedData 0x22fd7dac0..0x22fd7db84;
+// ScreensharingAgent 768.6, UUID DB02400D-4E83-369B-854F-D0B2C98773FB, 0x10002d690..0x10002d760,
+// 0x10002ed18..0x10002ed88).
 func compressPasteboard(archive []byte) ([]byte, error) {
 	var compressed bytes.Buffer
 	writer, err := zlib.NewWriterLevel(&compressed, zlib.BestCompression)
@@ -204,7 +211,7 @@ func pasteboardMessage(clipboard *Clipboard, echo uint32) ([]byte, error) {
 	if len(compressed) > maximumPasteboard {
 		return nil, E.New("rfb: pasteboard of ", len(compressed), " compressed bytes is over the 100 MiB limit")
 	}
-	message := []byte{0x1f, 0, boolByte(clipboard.Promise), 0}
+	message := []byte{ClientMessagePasteboard, 0, boolByte(clipboard.Promise), 0}
 	message = binary.BigEndian.AppendUint32(message, echo)
 	message = binary.BigEndian.AppendUint32(message, uint32(len(archive)))
 	message = binary.BigEndian.AppendUint32(message, uint32(len(compressed)))
@@ -251,8 +258,8 @@ func (c *Client) RequestClipboard() error {
 	c.clipboardEcho++
 	echo := c.clipboardEcho
 	c.access.Unlock()
-	message := []byte{0x0b, 0, 0, 0}
-	return c.send(binary.BigEndian.AppendUint32(message, echo))
+	message := []byte{ClientMessageFetchPasteboard, 0, 0, 0}
+	return c.outbox.Push(binary.BigEndian.AppendUint32(message, echo), false)
 }
 
 func (c *Client) SetSharedClipboard(enabled bool) error {
@@ -263,7 +270,7 @@ func (c *Client) SetSharedClipboard(enabled bool) error {
 		c.access.Lock()
 		c.sharedClipboard = enabled
 		c.access.Unlock()
-		err := c.send(autoPasteboardMessage(enabled))
+		err := c.outbox.Push(autoPasteboardMessage(enabled), false)
 		if err == nil && enabled {
 			err = c.RequestClipboard()
 		}
@@ -284,7 +291,7 @@ func (c *Client) SetClipboard(clipboard *Clipboard) error {
 		if err != nil {
 			return err
 		}
-		return c.send(clientCutTextMessage(encoded))
+		return c.outbox.Push(clientCutTextMessage(encoded), false)
 	}
 	message, err := pasteboardMessage(clipboard, 0)
 	if err != nil {
@@ -299,7 +306,7 @@ func (c *Client) SetClipboard(clipboard *Clipboard) error {
 		c.keyboard.pasteboard = restorable
 		c.access.Unlock()
 		c.expectOwnPasteboardEcho()
-		sendErr := c.send(message)
+		sendErr := c.outbox.Push(message, false)
 		if sendErr != nil {
 			c.logger.Warn("set pasteboard", "error", sendErr)
 		}

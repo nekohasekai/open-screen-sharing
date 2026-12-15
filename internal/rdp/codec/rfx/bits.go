@@ -16,7 +16,7 @@ func countRun(src []byte, pos int, acc uint64, have uint, invert uint64) (uint, 
 		if pos >= len(src) {
 			return n, 0, 0, pos
 		}
-		acc, have, pos = bitio.Refill(src, pos, 0, 0)
+		acc, have, pos = bitio.RefillMSB(src, pos, 0, 0)
 	}
 }
 
@@ -31,12 +31,12 @@ type bitReader struct {
 func (r *bitReader) reset(src []byte) {
 	r.src = src
 	r.left = len(src) * 8
-	r.acc, r.have, r.pos = bitio.Refill(src, 0, 0, 0)
+	r.acc, r.have, r.pos = bitio.RefillMSB(src, 0, 0, 0)
 }
 
 func (r *bitReader) refill() {
 	if r.have < 56 {
-		r.acc, r.have, r.pos = bitio.Refill(r.src, r.pos, r.acc, r.have)
+		r.acc, r.have, r.pos = bitio.RefillMSB(r.src, r.pos, r.acc, r.have)
 	}
 }
 

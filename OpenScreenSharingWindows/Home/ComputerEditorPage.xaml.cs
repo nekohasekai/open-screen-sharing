@@ -57,12 +57,9 @@ public sealed partial class ComputerEditorPage : SheetPage
         private set => SetProperty(ref _isNameMissing, value);
     }
 
-    public string EndpointsSummary => _endpoints.Count switch
-    {
-        0 => "",
-        1 => _endpoints[0].Address.Description(SelectedProtocol.DefaultPort()),
-        var count => count.ToString(CultureInfo.InvariantCulture),
-    };
+    public string EndpointsSummary => _endpoints is [var endpoint]
+        ? endpoint.Address.Description(SelectedProtocol.DefaultPort())
+        : _endpoints.Count.ToString(CultureInfo.InvariantCulture);
 
     public int ChoiceIndex
     {
@@ -153,8 +150,6 @@ public sealed partial class ComputerEditorPage : SheetPage
 
     private string TrimmedUsername => _username.Trim();
 
-    private bool IsComplete => _endpoints.Count > 0 && (!_authenticates || TrimmedUsername.Length > 0);
-
     protected override void Open(object? parameter)
     {
         _context = (ComputerEditorContext)parameter!;
@@ -168,7 +163,7 @@ public sealed partial class ComputerEditorPage : SheetPage
             ? ServerChoice.Rdp
             : computer.UsesHighPerformance ? ServerChoice.AppleVnc : ServerChoice.Vnc;
         _keepsAlive = computer.KeepsAlive;
-        _disablesUdp = computer.DisablesUDP;
+        _disablesUdp = computer.DisablesUdp;
         _reversesScrolling = computer.ReversesScrolling;
         _isNameMissing = false;
         SheetTitle = IsEditing ? L.Tr("Edit Connection") : L.Tr("New Connection");
@@ -194,11 +189,6 @@ public sealed partial class ComputerEditorPage : SheetPage
             NameBox.Focus(FocusState.Programmatic);
             return;
         }
-        if (!IsComplete)
-        {
-            UsernameBox.Focus(FocusState.Programmatic);
-            return;
-        }
 
         Computer saved;
         try
@@ -222,7 +212,7 @@ public sealed partial class ComputerEditorPage : SheetPage
                     RemoteProtocol = SelectedProtocol,
                     UsesHighPerformance = _choice == ServerChoice.AppleVnc,
                     KeepsAlive = _keepsAlive,
-                    DisablesUDP = _disablesUdp,
+                    DisablesUdp = _disablesUdp,
                     ReversesScrolling = _choice != ServerChoice.AppleVnc && _reversesScrolling,
                 };
             });
@@ -237,16 +227,13 @@ public sealed partial class ComputerEditorPage : SheetPage
         Sheet.Dismiss();
     }
 
-    private void UpdateState()
-    {
-        IsPrimaryButtonEnabled = !IsEditing || IsComplete;
-    }
+    private void UpdateState() => IsPrimaryButtonEnabled = !_authenticates || TrimmedUsername.Length > 0;
 
     private void OnAddressesClick(object sender, RoutedEventArgs e)
     {
         var trimmedName = _name.Trim();
         var credentials = _authenticates && TrimmedUsername.Length > 0 && _password.Length > 0
-            ? SessionCredentials.Account(TrimmedUsername, _password)
+            ? new SessionCredentials.Account(TrimmedUsername, _password)
             : null;
         Sheet.Push(typeof(AddressesPage), new AddressesContext(
             _endpoints,

@@ -4,7 +4,6 @@ import (
 	"encoding/binary"
 	"log/slog"
 	"maps"
-	"math"
 	"slices"
 	"strings"
 	"sync"
@@ -12,6 +11,8 @@ import (
 	"unicode/utf16"
 
 	E "github.com/sagernet/sing/common/exceptions"
+
+	"github.com/nekohasekai/open-screen-sharing/internal/input"
 )
 
 const (
@@ -96,9 +97,9 @@ var pointerButtons = [...]struct {
 	mask uint8
 	flag uint16
 }{
-	{ButtonLeft, pointerLeft},
-	{ButtonMiddle, pointerMiddle},
-	{ButtonRight, pointerRight},
+	{input.ButtonLeft, pointerLeft},
+	{input.ButtonMiddle, pointerMiddle},
+	{input.ButtonRight, pointerRight},
 }
 
 type inputEvent struct {
@@ -478,13 +479,10 @@ func (c *Client) SendPointer(x, y int, buttons uint8) error {
 	wireX, wireY := c.position(x, y)
 	c.input.access.Lock()
 	defer c.input.access.Unlock()
-	return c.input.movePointer(wireX, wireY, buttons&(ButtonLeft|ButtonMiddle|ButtonRight))
+	return c.input.movePointer(wireX, wireY, buttons&(input.ButtonLeft|input.ButtonMiddle|input.ButtonRight))
 }
 
 func (c *Client) SendScroll(x, y int, deltaX, deltaY float64) error {
-	if math.IsNaN(deltaX) || math.IsNaN(deltaY) || math.IsInf(deltaX, 0) || math.IsInf(deltaY, 0) {
-		return E.New("rdp: scroll delta (", deltaX, ", ", deltaY, ") is not finite")
-	}
 	if !c.session.active.Load() {
 		return nil
 	}

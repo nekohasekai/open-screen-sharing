@@ -117,11 +117,6 @@ public sealed partial class SignInForm : UserControl
         }
     }
 
-    private void OnSavedAccountClick(object sender, ItemClickEventArgs e)
-    {
-        if (e.ClickedItem is SavedAccountItem item)
-        {
-            SavedAccountClick?.Invoke(item);
-        }
-    }
+    private void OnSavedAccountClick(object sender, ItemClickEventArgs e) =>
+        SavedAccountClick?.Invoke((SavedAccountItem)e.ClickedItem);
 }

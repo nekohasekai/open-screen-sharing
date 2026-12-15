@@ -89,7 +89,6 @@ type Options struct {
 	Mode                Mode
 	Clipboard           bool
 	DecoderMaxPixelRate int64
-	MaximumFrameRate    int
 
 	AutomaticUpdates bool
 	UpdateInterval   time.Duration

@@ -95,7 +95,7 @@ type scrollMomentum struct {
 }
 
 func eventMessage(version, subtype uint16, body []byte) []byte {
-	message := []byte{0x17, 0}
+	message := []byte{ClientMessageGesture, 0}
 	message = binary.BigEndian.AppendUint16(message, uint16(4+len(body)))
 	message = binary.BigEndian.AppendUint16(message, version)
 	message = binary.BigEndian.AppendUint16(message, subtype)
@@ -131,7 +131,7 @@ func gestureScrollMessage(deltaX, deltaY float64, phase GesturePhase, x, y int) 
 }
 
 func assistCursorMessage(visible bool, x, y int, flags uint32) []byte {
-	message := []byte{0x16, 0}
+	message := []byte{ClientMessageAssistCursor, 0}
 	message = binary.BigEndian.AppendUint16(message, 12)
 	message = binary.BigEndian.AppendUint16(message, 1)
 	message = append(message, boolByte(visible), 0)
@@ -143,7 +143,7 @@ func (c *Client) gestureTargetLocked(x, y int) (int, int, error) {
 	if c.mode == ModeObserve {
 		return 0, 0, E.New("rfb: gestures are not sent while observing")
 	}
-	if !c.info.Accepts(0x17) {
+	if !c.info.Accepts(ClientMessageGesture) {
 		return 0, 0, E.New("rfb: the server does not take Apple's gesture messages")
 	}
 	wireX, wireY := c.wirePositionLocked(x, y)
@@ -185,7 +185,7 @@ func (c *Client) keepAwake() {
 	c.access.Lock()
 	send := c.keepsAwake && c.inputReady && c.mode != ModeObserve
 	c.access.Unlock()
-	if !send || !c.info.Accepts(0x17) || time.Since(time.Unix(0, c.lastInput.Load())) < keepAwakeInterval {
+	if !send || !c.info.Accepts(ClientMessageGesture) || time.Since(time.Unix(0, c.lastInput.Load())) < keepAwakeInterval {
 		return
 	}
 	_ = c.sendInput(eventMessage(1, eventKeepAwake, nil), false)
@@ -315,7 +315,7 @@ func (c *Client) receiveVendorKeysyms() error {
 			}
 		}
 	}
-	if !c.info.Accepts(0x10) {
+	if !c.info.Accepts(ClientMessageEncryptedEvent) {
 		commands = nil
 	}
 	c.access.Lock()
@@ -359,22 +359,21 @@ const (
 )
 
 func (c *Client) SetAssistCursor(x, y int, pointer uint32, pressed bool) error {
+	if !c.info.Accepts(ClientMessageAssistCursor) {
+		return E.New("rfb: the server does not take the assist cursor")
+	}
 	flags := pointer & 7
 	if pressed {
 		flags |= assistPressed
 	}
 	c.access.Lock()
-	if !c.info.Accepts(0x16) {
-		c.access.Unlock()
-		return E.New("rfb: the server does not take the assist cursor")
-	}
 	wireX, wireY := c.wirePositionLocked(x, y)
 	c.access.Unlock()
 	return c.sendInput(assistCursorMessage(true, wireX, wireY, flags), false)
 }
 
 func (c *Client) HideAssistCursor() error {
-	if !c.info.Accepts(0x16) {
+	if !c.info.Accepts(ClientMessageAssistCursor) {
 		return E.New("rfb: the server does not take the assist cursor")
 	}
 	return c.sendInput(assistCursorMessage(false, 0, 0, 0), false)

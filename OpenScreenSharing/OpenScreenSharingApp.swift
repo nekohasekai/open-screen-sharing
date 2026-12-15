@@ -5,6 +5,7 @@ import SwiftUI
 enum OpenScreenSharingMain {
     static func main() {
         CrashReporting.install()
+        LibsharingLog.install()
         #if os(iOS)
         if #available(iOS 17, *) {
             MultiWindowApp.main()
@@ -87,6 +88,17 @@ struct MultiWindowApp: App {
         }
     }
 }
+
+final class AppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        // On iOS 27.1–27.3, -[UIApplication _supportedInterfaceOrientationsForWindow:] strips upside-down
+        // from .all on iPhone. With no app mask, -[UIViewController __supportedInterfaceOrientations] uses
+        // the hosting controller's own four orientations on the Duo inner display.
+        if #unavailable(iOS 27.4), window?.windowScene?.isDuoInnerDisplay == true { return [] }
+        return .all
+    }
+}
+
 #else
 struct MacApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate

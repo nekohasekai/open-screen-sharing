@@ -30,8 +30,7 @@ type gfxCacheEntry struct {
 	image  *bgra.Image
 	format byte
 	// rdpserverbase.dll of Windows 11 26200 derives the key from the pixels, size and format of the
-	// bitmap and the codec settings of the session, with no per-session secret, so it stays valid
-	// across sessions to the same server.
+	// bitmap and the codec settings of the session, with no per-session secret.
 	key  uint64
 	used uint64
 }

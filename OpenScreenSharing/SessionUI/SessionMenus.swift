@@ -199,23 +199,14 @@ struct FunctionKeyItems: View {
 
     var body: some View {
         WithPerceptionTracking {
-            KeyItems(controller: controller, keys: KeyShortcut.KeyGroup.functionKeys.keys(for: controller.mappingTarget))
-        }
-    }
-}
-
-private struct KeyItems: View {
-    let controller: SessionController
-    let keys: [KeyShortcut.NamedKey]
-
-    var body: some View {
-        ForEach(keys) { key in
-            WithPerceptionTracking {
-                if let output = key.output {
-                    Button {
-                        controller.typeKey(output)
-                    } label: {
-                        Text(verbatim: key.label(for: controller.mappingTarget))
+            ForEach(KeyShortcut.KeyGroup.functionKeys.keys(for: controller.mappingTarget)) { key in
+                WithPerceptionTracking {
+                    if let output = key.output {
+                        Button {
+                            controller.typeKey(output)
+                        } label: {
+                            Text(verbatim: key.label(for: controller.mappingTarget))
+                        }
                     }
                 }
             }
@@ -274,7 +265,7 @@ struct SessionMoreMenuContent: View {
             }
         }
         Section {
-            Button { controller.isCustomizingToolbar = true } label: { Label("Customize Toolbar…", systemImage: "slider.horizontal.3") }
+            CustomizeToolbarButton(controller: controller)
         }
     }
 

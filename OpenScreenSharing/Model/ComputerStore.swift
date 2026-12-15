@@ -2,18 +2,6 @@ import Foundation
 import GRDB
 import Perception
 
-struct StoredComputer {
-    var username: String
-    var password: String?
-    var memory: SessionMemory
-    var networkConfiguration: NetworkConfiguration
-    var endpoints: [ComputerEndpoint]
-    var device: DeviceInfo?
-    var usesHighPerformance: Bool
-    var keyboardSources: [String]
-    var trustedFingerprint: String
-}
-
 enum PasswordUpdate {
     case keep
     case save(String)
@@ -69,21 +57,6 @@ final class ComputerStore {
             StorageNotice.shared.report(String(localized: "Load Failed"), error: error)
             return nil
         }
-    }
-
-    func stored(_ id: UUID) -> StoredComputer? {
-        guard let computer = computer(id) else { return nil }
-        return StoredComputer(
-            username: computer.username,
-            password: computer.authenticates ? computer.password : nil,
-            memory: computer.memory,
-            networkConfiguration: computer.networkConfiguration,
-            endpoints: computer.endpoints,
-            device: computer.model.isEmpty ? nil : DeviceInfo(model: computer.model, enclosureColor: computer.enclosureColor),
-            usesHighPerformance: computer.usesHighPerformance,
-            keyboardSources: computer.keyboardSources,
-            trustedFingerprint: computer.trustedFingerprint
-        )
     }
 
     func computer(at address: ComputerAddress, remoteProtocol: RemoteProtocol, username: String?) -> Computer? {
@@ -179,7 +152,7 @@ final class ComputerStore {
     }
 
     private func update(_ id: UUID, _ modify: (inout Computer) -> Void) throws {
-        return try database.write { db in
+        try database.write { db in
             guard var computer = try Computer.fetchOne(db, key: id) else { return }
             try computer.updateChanges(db, modify: modify)
         }

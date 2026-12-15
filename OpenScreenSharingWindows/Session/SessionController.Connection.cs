@@ -26,7 +26,7 @@ public sealed partial class SessionController
         {
             return;
         }
-        if (_phase is SessionPhase.FailedPhase { Failure.Kind: SessionFailureKind.DrawingFailed })
+        if (_phase is SessionPhase.Failed { Failure.Kind: SessionFailureKind.DrawingFailed })
         {
             return;
         }
@@ -55,8 +55,8 @@ public sealed partial class SessionController
         else if (savedPassword is not null)
         {
             ConnectWith(string.IsNullOrEmpty(_username) && Route.RemoteProtocol == RemoteProtocol.Vnc
-                ? SessionCredentials.VncPassword(savedPassword)
-                : SessionCredentials.Account(_username, savedPassword));
+                ? new SessionCredentials.VncPassword(savedPassword)
+                : new SessionCredentials.Account(_username, savedPassword));
         }
         else
         {
@@ -73,7 +73,7 @@ public sealed partial class SessionController
         if (_store.Computer(_computerId) is { } computer)
         {
             keepsAlive = computer.KeepsAlive;
-            disablesUdp = computer.DisablesUDP;
+            disablesUdp = computer.DisablesUdp;
             _reversesScrolling = computer.ReversesScrolling;
         }
 
@@ -91,24 +91,28 @@ public sealed partial class SessionController
         _hasPicture = false;
         Notify(nameof(HasPicture));
         Pipeline.HoldPicture();
-        if (_phase is not SessionPhase.ReconnectingPhase)
+        if (_phase is not SessionPhase.Reconnecting)
         {
-            Phase = SessionPhase.Connecting;
+            Phase = new SessionPhase.Connecting();
         }
 
-        var trusted = _allowsUnverifiedLogin ? "" : _trustedFingerprint;
+        ResolveRoute(endpoints, route => OpenSession(route.Endpoint, credentials, keepsAlive, disablesUdp));
+    }
+
+    private void ResolveRoute(IReadOnlyList<ComputerEndpoint> endpoints, Action<ResolvedRoute> resolved)
+    {
         _ = ResolveAsync();
 
         async Task ResolveAsync()
         {
-            switch (await ProbeAsync(token => ServerProber.ResolveRouteAsync(endpoints, Route.RemoteProtocol, trusted, cancellationToken: token)))
+            switch (await ProbeAsync(token => ServerProber.ResolveRouteAsync(endpoints, Route.RemoteProtocol, _trustedFingerprint, cancellationToken: token)))
             {
                 case ProbeResult<ResolvedRoute>.Success ok:
                     _server = ok.Value.Authentication;
-                    OpenSession(ok.Value.Endpoint, credentials, keepsAlive, disablesUdp);
+                    resolved(ok.Value);
                     break;
                 case ProbeResult<ResolvedRoute>.Failure err:
-                    HandlePhaseChanged(SessionPhase.Failed(err.Error));
+                    HandlePhaseChanged(new SessionPhase.Failed(err.Error));
                     break;
             }
         }
@@ -156,10 +160,10 @@ public sealed partial class SessionController
             DisplaySupportsHdr: _displaySupportsHdr,
             NetworkConfiguration: _networkConfiguration,
             KeepsAlive: keepsAlive,
-            DisablesUDP: disablesUdp,
+            DisablesUdp: disablesUdp,
             CacheName: _computerId.ToString("D").ToUpperInvariant());
 
-        var sink = new SessionEventSink(this, _screen?.Renderer?.Device);
+        var sink = new SessionEventSink(this, _d3d11Device);
         var session = new LibsharingSession(configuration, sink);
         sink.Session = session;
 
@@ -184,9 +188,9 @@ public sealed partial class SessionController
         _restoresDisplay = _chosenDisplay is not null;
         SetAwaitsResolutionChange(false);
         Pipeline.HoldPicture();
-        if (_phase is not SessionPhase.ReconnectingPhase)
+        if (_phase is not SessionPhase.Reconnecting)
         {
-            Phase = SessionPhase.Connecting;
+            Phase = new SessionPhase.Connecting();
         }
 
         // ScreenSharing configures virtual displays before SetEncodings (ScreenSharing 776.27, macOS 27.0.1 26A434,
@@ -200,7 +204,7 @@ public sealed partial class SessionController
         RequestVirtualDisplay();
         if (_usesHighPerformance)
         {
-            session.StartHighPerformanceWithConnection();
+            session.StartHighPerformance();
         }
         session.Connect();
     }
@@ -215,7 +219,7 @@ public sealed partial class SessionController
         _isClosing = true;
         Teardown();
         Pipeline.Dispose();
-        Phase = SessionPhase.Disconnected;
+        Phase = new SessionPhase.Disconnected();
     }
 
     public void Close()
@@ -234,7 +238,7 @@ public sealed partial class SessionController
     {
         Teardown();
         _reconnectAttempts = 0;
-        if (_phase is SessionPhase.FailedPhase { Failure: { Kind: SessionFailureKind.AuthenticationFailed } authFailure })
+        if (_phase is SessionPhase.Failed { Failure: { Kind: SessionFailureKind.AuthenticationFailed } authFailure })
         {
             AskForCredentials(LoginName ?? _username, authFailure);
             return;
@@ -278,7 +282,7 @@ public sealed partial class SessionController
         _remotePointerVisible = true;
         Pipeline.SetCursorPosition(_pointerPosition, visible: true);
         _dragId = null;
-        CurrentDropTarget = null;
+        DropTarget = null;
         _remoteDragOffer = null;
         DiscardPendingDrops();
         AbandonTransfers();
@@ -341,19 +345,19 @@ public sealed partial class SessionController
         ReleaseAllKeys();
         Teardown();
         _reconnectAttempts = 0;
-        Phase = SessionPhase.Reconnecting(1);
+        Phase = new SessionPhase.Reconnecting(1);
         ConnectWith(creds);
     }
 
     internal void HandlePhaseChanged(SessionPhase newPhase)
     {
-        var reconnecting = _phase is SessionPhase.ReconnectingPhase;
-        if (reconnecting && newPhase is SessionPhase.ConnectingPhase or SessionPhase.AuthenticatingPhase)
+        var reconnecting = _phase is SessionPhase.Reconnecting;
+        if (reconnecting && newPhase is SessionPhase.Connecting or SessionPhase.Authenticating)
         {
             return;
         }
 
-        if (newPhase is SessionPhase.FailedPhase { Failure: var failure })
+        if (newPhase is SessionPhase.Failed { Failure: var failure })
         {
             var unreachable = failure.Kind is SessionFailureKind.Unreachable or SessionFailureKind.HostNotFound;
             var retryable = failure.Kind == SessionFailureKind.ConnectionLost || (reconnecting && unreachable);
@@ -363,7 +367,7 @@ public sealed partial class SessionController
                 var attempt = _reconnectAttempts;
                 ReleaseAllKeys();
                 Teardown();
-                Phase = SessionPhase.Reconnecting(attempt);
+                Phase = new SessionPhase.Reconnecting(attempt);
 
                 var cts = new CancellationTokenSource();
                 _reconnectCts = cts;
@@ -381,17 +385,17 @@ public sealed partial class SessionController
                     {
                         return;
                     }
-                    if (_reconnectCts != cts || _phase is not SessionPhase.ReconnectingPhase)
+                    if (_reconnectCts != cts || _phase is not SessionPhase.Reconnecting)
                     {
                         return;
                     }
                     ConnectWith(creds);
-                    Phase = SessionPhase.Reconnecting(attempt);
+                    Phase = new SessionPhase.Reconnecting(attempt);
                 }
                 return;
             }
             if (failure.Kind == SessionFailureKind.AuthenticationFailed &&
-                _credentials is SessionCredentials.AccountCredentials or SessionCredentials.VncPasswordCredentials)
+                _credentials is SessionCredentials.Account or SessionCredentials.VncPassword)
             {
                 ReleaseAllKeys();
                 Teardown();
@@ -401,11 +405,11 @@ public sealed partial class SessionController
             }
             if (reconnecting && unreachable)
             {
-                newPhase = SessionPhase.Failed(new SessionFailure(SessionFailureKind.ConnectionLost, failure.Message));
+                newPhase = new SessionPhase.Failed(new SessionFailure(SessionFailureKind.ConnectionLost, failure.Message));
             }
         }
 
-        if (newPhase is SessionPhase.ConnectedPhase && PrepareCursorAssets(blocksConnection: true))
+        if (newPhase is SessionPhase.Connected && PrepareCursorAssets(blocksConnection: true))
         {
             return;
         }
@@ -413,7 +417,7 @@ public sealed partial class SessionController
         Phase = newPhase;
         switch (newPhase)
         {
-            case SessionPhase.ConnectedPhase:
+            case SessionPhase.Connected:
                 _reconnectAttempts = 0;
                 if (!_hasConnected || _passwordUpdate.IsPending)
                 {
@@ -452,8 +456,8 @@ public sealed partial class SessionController
                 SyncCapsLockFromSystem();
                 break;
 
-            case SessionPhase.FailedPhase:
-            case SessionPhase.DisconnectedPhase:
+            case SessionPhase.Failed:
+            case SessionPhase.Disconnected:
                 ReleaseAllKeys();
                 break;
         }
@@ -472,14 +476,14 @@ public sealed partial class SessionController
             session.SetCursorAssets(_cursorAssets);
             return false;
         }
-        if (_cursorAssetsAttempted || !_capabilities.HasFlag(SessionCapabilities.FileTransfer) || !_mode.Controls())
+        if (_cursorAssetsAttempted || !_capabilities.HasFlag(SessionCapabilities.FileTransfer) || _mode != SessionMode.Control)
         {
             return false;
         }
         _cursorAssetsAttempted = true;
         if (blocksConnection)
         {
-            Phase = SessionPhase.PreparingCursors;
+            Phase = new SessionPhase.PreparingCursors();
         }
 
         _ = PrepareCursorAssetsAsync();
@@ -509,11 +513,11 @@ public sealed partial class SessionController
             _cursorAssetsAttempted = false;
         }
         _cursorAssets = assets;
-        if (_phase is SessionPhase.PreparingCursorsPhase)
+        if (_phase is SessionPhase.PreparingCursors)
         {
-            HandlePhaseChanged(SessionPhase.Connected);
+            HandlePhaseChanged(new SessionPhase.Connected());
         }
-        else if (_phase is SessionPhase.ConnectedPhase)
+        else if (_phase is SessionPhase.Connected)
         {
             _ = PrepareCursorAssets(blocksConnection: false);
         }
@@ -521,16 +525,13 @@ public sealed partial class SessionController
 
     public void RefreshCursorStyle()
     {
-        if (AppSettings.Shared.CursorStyle is CursorStyle.RemoteCursor)
-        {
-            if (_phase is SessionPhase.ConnectedPhase)
-            {
-                _ = PrepareCursorAssets(blocksConnection: false);
-            }
-        }
-        else
+        if (AppSettings.Shared.CursorStyle is not CursorStyle.RemoteCursor)
         {
             _session?.SetCursorAssets(null);
+        }
+        else if (_phase is SessionPhase.Connected)
+        {
+            _ = PrepareCursorAssets(blocksConnection: false);
         }
     }
 }

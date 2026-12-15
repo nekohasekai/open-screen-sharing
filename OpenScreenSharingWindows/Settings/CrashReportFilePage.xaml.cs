@@ -56,7 +56,7 @@ public sealed partial class CrashReportFilePage : SettingsPage
         {
             if (IsLoaded)
             {
-                _ = Dialogs.ShowAlertAsync(AlertState.Failure(L.Tr("Load Failed"), error.Message, onClose: Frame.GoBack), XamlRoot);
+                _ = Dialogs.ShowAlertAsync(AlertState.Failure(L.Tr("Load Failed"), error.Message, onClose: Frame.GoBack));
             }
         }
         finally

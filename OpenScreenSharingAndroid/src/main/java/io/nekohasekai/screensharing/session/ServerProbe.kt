@@ -7,6 +7,8 @@ import io.nekohasekai.libsharing.ErrorHostNotFound
 import io.nekohasekai.libsharing.ErrorNetwork
 import io.nekohasekai.libsharing.ErrorNone
 import io.nekohasekai.libsharing.ErrorPermissionDenied
+import io.nekohasekai.libsharing.ErrorSessionEnded
+import io.nekohasekai.libsharing.ErrorTakenOver
 import io.nekohasekai.libsharing.ErrorUnsupportedServer
 import io.nekohasekai.libsharing.ErrorUnverifiedServer
 import io.nekohasekai.libsharing.LoginAccount
@@ -14,13 +16,12 @@ import io.nekohasekai.libsharing.LoginNone
 import io.nekohasekai.libsharing.LoginRequestControl
 import io.nekohasekai.libsharing.LoginRequestObserve
 import io.nekohasekai.libsharing.LoginVNCPassword
+import io.nekohasekai.libsharing.ProtocolAutomatic
 import io.nekohasekai.libsharing.ProtocolRDP
 import io.nekohasekai.libsharing.ProtocolRFB
 import io.nekohasekai.libsharing.ServerProbe
 import io.nekohasekai.libsharing.SessionOptions
 import io.nekohasekai.libsharing.newSessionOptions
-import io.nekohasekai.libsharing.probeProtocol
-import io.nekohasekai.libsharing.probeRDPServer
 import io.nekohasekai.libsharing.probeServer
 import io.nekohasekai.screensharing.discovery.AvailabilityProbe
 import io.nekohasekai.screensharing.model.ComputerAddress
@@ -69,6 +70,22 @@ internal val RemoteProtocol.libsharingProtocol: Int
         RemoteProtocol.Rdp -> ProtocolRDP
     }
 
+internal fun libsharingFailure(code: Int, message: String, fingerprint: String, started: Boolean): SessionFailure = SessionFailure(
+    when (code) {
+        ErrorAuthentication -> SessionFailure.Kind.AuthenticationFailed
+        ErrorPermissionDenied -> SessionFailure.Kind.PermissionDenied
+        ErrorHostNotFound -> SessionFailure.Kind.HostNotFound
+        ErrorNetwork -> if (started) SessionFailure.Kind.ConnectionLost else SessionFailure.Kind.Unreachable
+        ErrorSessionEnded -> SessionFailure.Kind.ClosedByServer
+        ErrorUnsupportedServer -> SessionFailure.Kind.Unsupported
+        ErrorCertificateChanged -> SessionFailure.Kind.CertificateChanged(fingerprint)
+        ErrorUnverifiedServer -> SessionFailure.Kind.UnverifiedServer
+        ErrorTakenOver -> SessionFailure.Kind.TakenOver
+        else -> if (started) SessionFailure.Kind.Ended else SessionFailure.Kind.Other
+    },
+    message,
+)
+
 private val ServerProbe.authentication: ServerAuthentication
     get() = ServerAuthentication(
         account = supportsAccount,
@@ -78,18 +95,15 @@ private val ServerProbe.authentication: ServerAuthentication
     )
 
 object ServerProber {
-    init {
-        LibsharingLog.installed
-    }
-
     suspend fun probe(host: String, port: Int?, remoteProtocol: RemoteProtocol?): ProbeResult<ProbedServer> {
-        val probe = when (remoteProtocol) {
-            RemoteProtocol.Vnc -> probeServer(host, port ?: RemoteProtocol.Vnc.defaultPort, checksOwnScreen = false)
-            RemoteProtocol.Rdp -> probeRDPServer(host, port ?: RemoteProtocol.Rdp.defaultPort, checksOwnScreen = false)
-            null -> probeProtocol(host, port ?: 0, checksOwnScreen = false)
-        }
+        val probe = probeServer(
+            remoteProtocol?.libsharingProtocol ?: ProtocolAutomatic,
+            host,
+            port ?: remoteProtocol?.defaultPort ?: 0,
+            checksOwnScreen = false,
+        )
         if (probe.errorCode != ErrorNone) {
-            return ProbeResult.Failure(failure(probe.errorCode, probe.errorMessage, probe.fingerprint))
+            return ProbeResult.Failure(libsharingFailure(probe.errorCode, probe.errorMessage, probe.fingerprint, started = false))
         }
         return ProbeResult.Success(
             ProbedServer(
@@ -119,7 +133,7 @@ object ServerProber {
             AvailabilityProbe.noteVncSessionClosed()
         }
         if (check.errorCode != ErrorNone) {
-            return ProbeResult.Failure(failure(check.errorCode, check.errorMessage, check.fingerprint))
+            return ProbeResult.Failure(libsharingFailure(check.errorCode, check.errorMessage, check.fingerprint, started = false))
         }
         return ProbeResult.Success(LoginCheck(check.supportsHighPerformance, check.fingerprint))
     }
@@ -129,9 +143,6 @@ object ServerProber {
         remoteProtocol: RemoteProtocol,
         trustedFingerprint: String,
     ): ProbeResult<ResolvedRoute> {
-        if (endpoints.isEmpty()) {
-            return ProbeResult.Failure(SessionFailure(SessionFailure.Kind.HostNotFound))
-        }
         val targets = endpoints.map { endpoint ->
             val host = if (endpoint.address.host.contains(':')) "[${endpoint.address.host}]" else endpoint.address.host
             "$host:${endpoint.address.port}"
@@ -139,7 +150,7 @@ object ServerProber {
         val resolved = resolveServerRoute(remoteProtocol.libsharingProtocol, targets, trustedFingerprint, checksOwnScreen = false)
         val probe = resolved.probe
         if (probe.errorCode != ErrorNone) {
-            return ProbeResult.Failure(failure(probe.errorCode, probe.errorMessage, probe.fingerprint))
+            return ProbeResult.Failure(libsharingFailure(probe.errorCode, probe.errorMessage, probe.fingerprint, started = false))
         }
         return ProbeResult.Success(
             ResolvedRoute(
@@ -170,20 +181,9 @@ object ServerProber {
             account?.password.orEmpty(),
         ).map { ComputerAddress(it, remoteProtocol.defaultPort) }
     }
-
-    private fun failure(code: Int, message: String, fingerprint: String): SessionFailure = when (code) {
-        ErrorAuthentication -> SessionFailure(SessionFailure.Kind.AuthenticationFailed, message)
-        ErrorPermissionDenied -> SessionFailure(SessionFailure.Kind.PermissionDenied, message)
-        ErrorHostNotFound -> SessionFailure(SessionFailure.Kind.HostNotFound, message)
-        ErrorNetwork -> SessionFailure(SessionFailure.Kind.Unreachable, message)
-        ErrorUnsupportedServer -> SessionFailure(SessionFailure.Kind.Unsupported, message)
-        ErrorCertificateChanged -> SessionFailure(SessionFailure.Kind.CertificateChanged(fingerprint), message)
-        ErrorUnverifiedServer -> SessionFailure(SessionFailure.Kind.UnverifiedServer, message)
-        else -> SessionFailure(SessionFailure.Kind.Other, message)
-    }
 }
 
-fun SessionCredentials.applyTo(options: SessionOptions, observes: Boolean) {
+internal fun SessionCredentials.applyTo(options: SessionOptions, observes: Boolean) {
     options.username = username
     when (this) {
         is SessionCredentials.Account -> {

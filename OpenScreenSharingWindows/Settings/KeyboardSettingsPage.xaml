@@ -86,7 +86,7 @@
                                                 </Grid>
                                                 <local:SettingsCard.TrailingContent>
                                                     <Button Style="{StaticResource SettingsIconButtonStyle}"
-                                                            AutomationProperties.Name="{x:Bind app:L.Tr('Delete Mapping')}"
+                                                            AutomationProperties.Name="{x:Bind app:L.Tr('Delete')}"
                                                             Click="{x:Bind Delete}">
                                                         <FontIcon FontFamily="{StaticResource FilledIconFont}" FontSize="12" Glyph="{x:Bind app:AppIcons.Dismiss}" />
                                                     </Button>

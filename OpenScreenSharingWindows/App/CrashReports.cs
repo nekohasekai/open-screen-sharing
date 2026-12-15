@@ -1,6 +1,5 @@
 using System.Diagnostics;
 using System.Diagnostics.Eventing.Reader;
-using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Xml.Linq;
 using Io.Nekohasekai.ScreenSharing.Interop;
@@ -15,26 +14,48 @@ namespace Io.Nekohasekai.ScreenSharing.App;
 
 internal static class CrashReports
 {
+    private const long LogLimit = 1024 * 1024;
     private const string WerModules = @"Software\Microsoft\Windows\Windows Error Reporting\RuntimeExceptionHelperModules";
     private static readonly string ModulePath = Path.Combine(AppContext.BaseDirectory, "OpenScreenSharing_wer.dll");
     private static readonly nint[] CrashFiles = GC.AllocateArray<nint>(2, pinned: true);
+    private static readonly Lock LogGate = new();
     private static SafeFileHandle? _log;
     private static SafeFileHandle? _dump;
     private static string? _processFile;
 
     internal static string? ManagedLog { get; private set; }
 
+    internal static void AppendLog(string message, object? exception, bool fatal)
+    {
+        try
+        {
+            lock (LogGate)
+            {
+                var path = fatal && ManagedLog is { } log ? log : Path.Combine(AppDirectory.Data, "crash.log");
+                var file = new FileInfo(path);
+                if (file.Exists && file.Length > LogLimit)
+                {
+                    File.Move(path, path + ".old", overwrite: true);
+                }
+                File.AppendAllText(path, $"{DateTimeOffset.Now:O} {message}\n{exception}\n\n");
+            }
+        }
+        catch (Exception error)
+        {
+            Trace.TraceError($"[app] write crash log: {error.Message}");
+        }
+    }
+
     internal static unsafe void Install()
     {
         try
         {
             var root = Path.Combine(AppDirectory.Data, "crash_reports");
-            var version = typeof(CrashReports).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()!.InformationalVersion;
             var pending = Path.Combine(root, "pending");
             var processFile = Path.Combine(pending, "windows.pid");
             var nativeLog = Path.Combine(pending, "native.log");
             long crashTime = ImportApplicationError(processFile, nativeLog);
-            GoLibsharing.StartCrashReports(root, version, RuntimeInformation.OSDescription, crashTime);
+            GoLibsharing.StartCrashReports(root, $"{AppVersion.Marketing} ({AppVersion.Build})", RuntimeInformation.OSDescription, crashTime);
             ManagedLog = Path.Combine(pending, "managed.log");
             _processFile = processFile;
             try
@@ -44,7 +65,7 @@ internal static class CrashReports
             }
             catch (Exception error)
             {
-                Program.AppendCrashLog("record crash reporter process", error, fatal: false);
+                AppendLog("record crash reporter process", error, fatal: false);
             }
             const FileShare share = FileShare.ReadWrite | FileShare.Delete;
             _log = File.OpenHandle(nativeLog, FileMode.OpenOrCreate, FileAccess.Write, share);
@@ -60,7 +81,7 @@ internal static class CrashReports
         }
         catch (Exception error)
         {
-            Program.AppendCrashLog("install crash reporter", error, fatal: false);
+            AppendLog("install crash reporter", error, fatal: false);
         }
     }
 
@@ -104,7 +125,7 @@ internal static class CrashReports
         }
         catch (Exception error)
         {
-            Program.AppendCrashLog("read application error", error, fatal: false);
+            AppendLog("read application error", error, fatal: false);
             return 0;
         }
     }
@@ -132,7 +153,7 @@ internal static class CrashReports
         }
         catch (Exception error)
         {
-            Program.AppendCrashLog("remove crash reporter", error, fatal: false);
+            AppendLog("remove crash reporter", error, fatal: false);
         }
         _dump?.Dispose();
         _log?.Dispose();

@@ -72,7 +72,8 @@ func main() {
 	releaseURL := websiteURL + "/releases/download/" + *tag + "/"
 	info := readInfoPlist()
 	name := "Open Screen Sharing Nightly"
-	identifier := info["CFBundleIdentifier"].(string)
+	bundleIdentifier := info["CFBundleIdentifier"].(string)
+	identifier := bundleIdentifier
 	sourceURL := releaseURL + "altstore.json"
 	if *tag != "nightly" {
 		name = "Open Screen Sharing"
@@ -103,7 +104,7 @@ func main() {
 		Website:    websiteURL,
 		Apps: []app{{
 			Name:                 info["CFBundleDisplayName"].(string),
-			BundleIdentifier:     info["CFBundleIdentifier"].(string),
+			BundleIdentifier:     bundleIdentifier,
 			DeveloperName:        "nekohasekai",
 			LocalizedDescription: "A remote desktop client that doesn't suck.",
 			IconURL:              releaseURL + "icon.png",

@@ -345,7 +345,6 @@ public static unsafe class LocalKeyboard
     private static string TranslateKeyText(uint virtualKey, uint scanCode, bool shift, bool altGr, nint hkl)
     {
         var state = stackalloc byte[256];
-        new Span<byte>(state, 256).Clear();
         if (shift)
         {
             state[0x10] = 0x80;
@@ -361,7 +360,7 @@ public static unsafe class LocalKeyboard
 
         var chars = stackalloc char[8];
         var count = Win32.ToUnicodeEx(virtualKey, scanCode, state, chars, 8, DontChangeKeyboardState, hkl);
-        return count == 0 ? "" : new string(chars, 0, Math.Min(Math.Abs(count), 8));
+        return count == 0 ? "" : new string(chars, 0, Math.Abs(count));
     }
 
     private static bool IsPrintable(string text) =>

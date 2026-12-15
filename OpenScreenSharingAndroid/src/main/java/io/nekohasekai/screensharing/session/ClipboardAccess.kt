@@ -15,6 +15,7 @@ import io.nekohasekai.screensharing.App
 import io.nekohasekai.screensharing.R
 import io.nekohasekai.screensharing.app.AlertState
 import io.nekohasekai.screensharing.app.MessageError
+import io.nekohasekai.screensharing.model.AppDirectory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -37,7 +38,7 @@ object ClipboardAccess {
     private val images = listOf(PNG to "image/png", JPEG to "image/jpeg", TIFF to "image/tiff")
 
     private val manager: ClipboardManager get() = App.instance.getSystemService(ClipboardManager::class.java)
-    private val folder: File get() = File(App.instance.cacheDir, "Clipboard")
+    private val folder: File get() = File(AppDirectory.caches, "Clipboard")
 
     private var known = 0L
 
@@ -108,7 +109,7 @@ object ClipboardAccess {
 
     private fun imageUri(type: String, data: ByteArray): Uri {
         val directory = folder
-        if (!directory.isDirectory && !directory.mkdirs()) throw MessageError("create $directory")
+        directory.mkdirs()
         val extension = when (type) {
             PNG -> "png"
             JPEG -> "jpg"

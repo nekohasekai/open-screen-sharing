@@ -93,7 +93,7 @@ class MainActivity : ComponentActivity() {
         if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
         when (intent.action) {
             Intent.ACTION_VIEW -> pendingLink = intent.dataString
-            LauncherShortcuts.ACTION_NEW_CONNECTION -> HomeRequest.pending = HomeRequest.Pending.NewConnection
+            LauncherShortcuts.ACTION_NEW_CONNECTION -> HomeRequest.pendingNewConnection = true
             LauncherShortcuts.ACTION_CONNECT -> {
                 val computer = LauncherShortcuts.computerID(intent)?.let { ComputerStore.computer(it) } ?: return
                 SessionActivity.start(this, SessionRoute(computer))
@@ -109,7 +109,7 @@ class MainActivity : ComponentActivity() {
         }
         val handled = when (KeyShortcuts.action(event)) {
             ShortcutAction.NewConnection -> {
-                HomeRequest.pending = HomeRequest.Pending.NewConnection
+                HomeRequest.pendingNewConnection = true
                 true
             }
             ShortcutAction.DebugPanel -> {

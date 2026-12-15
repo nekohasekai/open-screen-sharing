@@ -148,22 +148,13 @@ fun SessionStatusOverlay(
     }
 }
 
-private fun sharesOwnDisplay(
-    controller: SessionController,
-    prompt: SessionChoicePrompt,
-): Boolean {
-    val name = controller.loginName ?: return false
-    if (prompt.consoleUser.isEmpty()) return false
-    return prompt.consoleUser.equals(name, ignoreCase = true)
-}
-
 @Composable
 private fun SessionChoiceDialog(
     controller: SessionController,
     prompt: SessionChoicePrompt,
     onClose: () -> Unit,
 ) {
-    val sharesOwnDisplay = sharesOwnDisplay(controller, prompt)
+    val sharesOwnDisplay = prompt.consoleUser.isNotEmpty() && prompt.consoleUser.equals(controller.loginName, ignoreCase = true)
     val cancel = {
         controller.answerSessionChoice(SessionChoice.Cancel)
         onClose()

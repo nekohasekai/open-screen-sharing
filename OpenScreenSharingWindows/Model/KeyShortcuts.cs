@@ -5,7 +5,7 @@ namespace Io.Nekohasekai.ScreenSharing.Model;
 
 public sealed class KeyShortcuts : INotifyPropertyChanged
 {
-    public static KeyShortcuts Shared { get; } = new(PreferenceStore.Shared);
+    public static KeyShortcuts Shared { get; } = new();
 
     private const string ShortcutsKey = "keyboardShortcuts";
     private const string AppleMappingsKey = "keyboardMappings";
@@ -16,7 +16,7 @@ public sealed class KeyShortcuts : INotifyPropertyChanged
 
     public static EventModifiers DefaultPointerRelease { get; } = EventModifiers.Control | EventModifiers.Option;
 
-    private readonly PreferenceStore _store;
+    private readonly PreferenceStore _store = PreferenceStore.Shared;
     private Dictionary<ShortcutAction, KeyShortcut> _assigned;
     private readonly Dictionary<MappingTarget, List<KeyMapping>> _mappings;
     private bool _automaticMapping;
@@ -26,9 +26,8 @@ public sealed class KeyShortcuts : INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    private KeyShortcuts(PreferenceStore store)
+    private KeyShortcuts()
     {
-        _store = store;
         _assigned = _store.Value(ShortcutsKey, ModelJsonContext.Default.DictionaryShortcutActionKeyShortcut) ?? [];
         _automaticMapping = _store.Value(AutomaticMappingKey, ModelJsonContext.Default.NullableBoolean) ?? true;
         _modifierMappings = _store.Value(ModifierMappingsKey, ModelJsonContext.Default.ListEventModifiers) ?? [.. EventModifiers.All];
@@ -128,8 +127,7 @@ public sealed class KeyShortcuts : INotifyPropertyChanged
         NotifyChanged(nameof(IsCustomized));
     }
 
-    public IReadOnlyList<KeyMapping> Mappings(MappingTarget target) =>
-        _mappings.TryGetValue(target, out var list) ? list : [];
+    public IReadOnlyList<KeyMapping> Mappings(MappingTarget target) => _mappings[target];
 
     public KeyMapping? Mapping(KeyShortcut triggeredBy, MappingTarget target) =>
         Mappings(target).FirstOrDefault(m => m.Trigger == triggeredBy);

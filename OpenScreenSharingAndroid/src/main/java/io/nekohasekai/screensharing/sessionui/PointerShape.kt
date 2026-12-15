@@ -22,7 +22,7 @@ object PointerShape {
 
     private var cached: Cached? = null
 
-    fun type(cursor: StandardCursor): Int = when (cursor) {
+    private fun type(cursor: StandardCursor): Int = when (cursor) {
         StandardCursor.Arrow -> PointerIcon.TYPE_ARROW
         StandardCursor.ContextualMenu -> PointerIcon.TYPE_CONTEXT_MENU
         StandardCursor.PointingHand -> PointerIcon.TYPE_HAND
@@ -43,7 +43,7 @@ object PointerShape {
     fun icon(context: Context, shape: CursorShape, scale: Float, standard: Boolean): PointerIcon? {
         val kind = shape.kind
         if (standard && kind != null) return PointerIcon.getSystemIcon(context, type(kind))
-        if (shape.inversion != null || scale <= 0f || shape.scale <= 0f) return null
+        if (shape.inversion != null) return null
         cached?.let { if (it.image === shape.image && it.scale == scale) return it.icon }
         val image = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && shape.image.config == Bitmap.Config.HARDWARE) shape.image.copy(Bitmap.Config.ARGB_8888, false) ?: return null else shape.image
         val pixels = scale / shape.scale

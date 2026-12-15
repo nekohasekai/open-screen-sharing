@@ -21,7 +21,6 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
     private const double DefaultHeightDips = 560;
     private const double MinWidthDips = 680;
     private const double MinHeightDips = 440;
-    private const string PlacementPreferenceKey = "mainWindowPlacement";
 
     private SettingsView? _settingsView;
     private DependencyObject? _headerSource;
@@ -49,14 +48,14 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         AppTitleBar.Title = title;
         AppWindow.SetIcon(Path.Combine(AppContext.BaseDirectory, "Assets", "AppIcon.ico"));
         this.SetMinimumSize(MinWidthDips, MinHeightDips);
-        _placement = new WindowPlacementTracker(
-            this, PlacementPreferenceKey, DefaultWidthDips, DefaultHeightDips, MinWidthDips, MinHeightDips);
+        _placement = new WindowPlacementTracker(this, DefaultWidthDips, DefaultHeightDips, MinWidthDips, MinHeightDips);
         _placement.Restore();
         UpdateCaptionButtonColors();
 
+        Dialogs = new DialogQueue(RootGrid);
         ComputersPage.Dialogs = Dialogs;
 
-        _notifications = new NotificationQueue(Dialogs, RootGrid);
+        _notifications = new NotificationQueue(Dialogs);
         AppWindow.Changed += OnAppWindowChanged;
         VisibilityChanged += OnVisibilityChanged;
         Activated += OnActivated;
@@ -67,7 +66,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    public DialogQueue Dialogs { get; } = new();
+    public DialogQueue Dialogs { get; }
 
     public bool IsConnectionsSelected => !IsSettingsSelected;
 
@@ -106,7 +105,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         {
             return;
         }
-        if (_isLoaded && RootGrid.XamlRoot is not null)
+        if (_isLoaded)
         {
             action();
             return;
@@ -202,7 +201,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
     private void OnNewConnectionRequested(object? sender, EventArgs e) => ShowConnectionSetup(null);
 
     private void OnEditRequested(object? sender, Computer computer) =>
-        _ = Dialogs.ShowAsync(new SheetDialog(typeof(ComputerEditorPage), new ComputerEditorContext(computer)), RootGrid.XamlRoot);
+        _ = Dialogs.ShowAsync(new SheetDialog(typeof(ComputerEditorPage), new ComputerEditorContext(computer)));
 
     private void ShowConnectionSetup(RemoteLink? link)
     {
@@ -214,7 +213,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
     private async Task ShowConnectionSetupAsync(RemoteLink? link)
     {
         var setup = new ConnectionSetup(link);
-        await Dialogs.ShowAsync(new SheetDialog(typeof(ConnectToPage), setup), RootGrid.XamlRoot);
+        await Dialogs.ShowAsync(new SheetDialog(typeof(ConnectToPage), setup));
         if (setup.Launch is { } launch)
         {
             SessionWindowManager.OpenSession(launch);
@@ -281,17 +280,15 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
                 DialogQueue.Close(sender);
             }
         };
-        dialog.Closing += (sender, _) =>
+        _linkLookup = lookup;
+        _linkLookupDialog = dialog;
+        var showTask = Dialogs.ShowAsync(dialog, _ =>
         {
-            if (!finished && !DialogQueue.IsSuspended(sender))
+            if (!finished)
             {
                 lookup.Cancel();
             }
-        };
-
-        _linkLookup = lookup;
-        _linkLookupDialog = dialog;
-        var showTask = Dialogs.ShowAsync(dialog, RootGrid.XamlRoot);
+        });
 
         var isCurrent = false;
         ComputerAddress? address = null;
@@ -328,7 +325,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         }
         if (failure is not null)
         {
-            _ = Dialogs.ShowAlertAsync(AlertState.Failure(L.Tr("Couldn’t Open Link"), failure), RootGrid.XamlRoot);
+            _ = Dialogs.ShowAlertAsync(AlertState.Failure(L.Tr("Couldn’t Open Link"), failure));
         }
         else if (address is not null)
         {
@@ -350,10 +347,11 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         {
             var username = link.Username ?? saved.Username;
             credentials = string.IsNullOrEmpty(username)
-                ? SessionCredentials.VncPassword(password)
-                : SessionCredentials.Account(username, password);
+                ? new SessionCredentials.VncPassword(password)
+                : new SessionCredentials.Account(username, password);
         }
-        SessionWindowManager.OpenSession(new SessionLaunchRequest(saved, link.Username, credentials));
+        var route = new SessionRoute(saved);
+        SessionWindowManager.OpenSession(route with { Username = link.Username ?? route.Username, Credentials = credentials });
     }
 
     private void CancelLinkLookup()
@@ -375,8 +373,7 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         {
             return;
         }
-        if (IsTextInputFocused(e.OriginalSource as DependencyObject) ||
-            IsTextInputFocused(RootGrid.XamlRoot is { } root ? FocusManager.GetFocusedElement(root) as DependencyObject : null))
+        if (((DependencyObject)e.OriginalSource).AncestorsAndSelf().Any(current => current is TextBox or PasswordBox or RichEditBox or AutoSuggestBox or NumberBox))
         {
             return;
         }
@@ -404,9 +401,6 @@ public sealed partial class MainWindow : Window, INotifyPropertyChanged
         }
         e.Handled = true;
     }
-
-    private static bool IsTextInputFocused(DependencyObject? source) =>
-        source.AncestorsAndSelf().Any(current => current is TextBox or PasswordBox or RichEditBox or AutoSuggestBox or NumberBox);
 
     private void OnWindowClosed(object sender, WindowEventArgs args)
     {

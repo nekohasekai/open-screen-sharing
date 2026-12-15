@@ -91,8 +91,8 @@ public sealed partial class SetupSignInPage : SheetPage
             return;
         }
         var credentials = AsksForUsername
-            ? SessionCredentials.Account(TrimmedUsername, _password)
-            : SessionCredentials.VncPassword(_password);
+            ? new SessionCredentials.Account(TrimmedUsername, _password)
+            : new SessionCredentials.VncPassword(_password);
         Attempt(credentials, failure =>
         {
             Problem = SetupProblem.From(failure, _context.Draft.Name, _context.Draft.Server.RemoteProtocol, AsksForUsername);
@@ -129,34 +129,30 @@ public sealed partial class SetupSignInPage : SheetPage
 
     private void Attempt(SessionCredentials attempted, Action<SessionFailure> onFailure)
     {
-        if (IsRunning)
-        {
-            return;
-        }
         Problem = null;
         var context = _context;
         RunTask(async token =>
         {
             var result = await ServerProber.CheckLoginAsync(context.Draft.Server, attempted, cancellationToken: token);
-            if (result is ProbeResult<LoginCheckResult>.Failure { Error: var failure } &&
+            if (result is ProbeResult<LoginCheck>.Failure { Error: var failure } &&
                 failure.Kind != SessionFailureKind.UnverifiedServer)
             {
                 return () => onFailure(failure);
             }
-            var check = (result as ProbeResult<LoginCheckResult>.Success)?.Value ??
-                        new LoginCheckResult(SupportsHighPerformance: false, Fingerprint: "");
+            var check = (result as ProbeResult<LoginCheck>.Success)?.Value ??
+                        new LoginCheck(SupportsHighPerformance: false, Fingerprint: "");
             return () =>
             {
-                if (attempted.AccountInfo is { } account)
+                if (attempted is SessionCredentials.Account account)
                 {
                     Username = account.Username;
                     Password = account.Password;
                 }
-                else if (attempted is SessionCredentials.VncPasswordCredentials vnc)
+                else if (attempted is SessionCredentials.VncPassword vnc)
                 {
                     Password = vnc.Password;
                 }
-                context.Setup.ShowAddresses(Sheet, context.Draft.SignedIn(attempted, check));
+                context.Setup.ShowAddresses(Sheet, context.Draft, attempted, check);
             };
         });
     }

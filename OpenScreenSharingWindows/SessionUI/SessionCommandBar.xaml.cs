@@ -137,8 +137,7 @@ public sealed partial class SessionCommandBar : UserControl
     public void SetAvailableWidth(double width)
     {
         var pitch = ItemSize.Width + ItemSpacing;
-        var slots = width > pitch ? Math.Min(MaximumSlots, (int)Math.Floor((width - pitch) / pitch)) : 0;
-        SetSlots(slots);
+        SetSlots(width > pitch ? (int)Math.Floor((width - pitch) / pitch) : 0);
     }
 
     public void SetSlots(int slots)

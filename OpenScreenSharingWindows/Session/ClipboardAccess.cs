@@ -296,17 +296,7 @@ public static class ClipboardAccess
     private static unsafe void SetClipboardBytes(uint format, ReadOnlySpan<byte> bytes)
     {
         var global = Win32.GlobalAlloc(Win32.GmemMoveable, (nuint)bytes.Length);
-        if (global == 0)
-        {
-            return;
-        }
-        var locked = Win32.GlobalLock(global);
-        if (locked == 0)
-        {
-            _ = Win32.GlobalFree(global);
-            return;
-        }
-        bytes.CopyTo(new Span<byte>((void*)locked, bytes.Length));
+        bytes.CopyTo(new Span<byte>((void*)Win32.GlobalLock(global), bytes.Length));
         _ = Win32.GlobalUnlock(global);
         if (Win32.SetClipboardData(format, global) == 0)
         {

@@ -14,9 +14,9 @@ struct ComputersView: View {
     @State private var alert: AlertState?
     @State private var visibleSize: CGSize = .zero
     @State private var cardLabelHeight: CGFloat = 0
+    @Environment(\.locale) private var locale
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var sizeClass
-    @Environment(\.locale) private var locale
     @State private var margin: CGFloat = 16
     private static let cardWidth: CGFloat = 340
     #else
@@ -254,7 +254,7 @@ struct ComputersView: View {
     #else
     private func card(_ computer: Computer) -> some View {
         ComputerCard(
-            name: computer.displayName, detail: computer.detailText, device: computer.device,
+            name: computer.displayName, detail: computer.detailText(in: locale), device: computer.device,
             thumbnail: computer.thumbnail, availability: availabilityMonitor.availability(of: computer),
             isSelected: selection.contains(computer.id))
         .onGeometryChangeCompat(for: CGFloat.self, of: { $0.size.height - $0.size.width / ComputerCard.aspectRatio }) { cardLabelHeight = $0 }
@@ -270,7 +270,7 @@ struct ComputersView: View {
 
     private func row(_ computer: Computer) -> some View {
         ComputerRow(
-            name: computer.displayName, detail: computer.detailText, device: computer.device,
+            name: computer.displayName, detail: computer.detailText(in: locale), device: computer.device,
             availability: availabilityMonitor.availability(of: computer))
     }
 
@@ -339,9 +339,8 @@ struct ComputersView: View {
     }
 
     private func delete(_ computer: Computer) {
-        let name = computer.displayName
         do {
-            try ComputerStore.shared.delete(computer.id)
+            try store.delete(computer.id)
         } catch {
             alert = AlertState(String(localized: "Delete Failed"), error: error)
         }

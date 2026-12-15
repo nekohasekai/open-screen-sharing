@@ -23,9 +23,9 @@ public sealed partial class CredentialsDialog : ContentDialog, INotifyPropertyCh
         ComputerName = controller.Title;
         _username = prompt.Username;
         Remember = prompt.Remembers;
-        AsksForUsername = prompt.Form is CredentialPromptForm.AccountForm;
-        AllowsRequest = prompt.Form is CredentialPromptForm.AccountForm { AllowsRequest: true };
-        OtherAccounts = prompt.Server.Authentication.Account ? SavedAccountItem.FromStore(prompt.ComputerID) : [];
+        AsksForUsername = prompt.Form is CredentialPromptForm.Account;
+        AllowsRequest = prompt.Form is CredentialPromptForm.Account { AllowsRequest: true };
+        OtherAccounts = prompt.Server.Authentication.Account ? SavedAccountItem.FromStore(prompt.ComputerId) : [];
         InitializeComponent();
         Form.Submitted += OnFormSubmitted;
         Form.SavedAccountClick += OnOtherAccountClick;
@@ -94,7 +94,7 @@ public sealed partial class CredentialsDialog : ContentDialog, INotifyPropertyCh
     }
 
     private SessionCredentials EnteredCredentials() =>
-        AsksForUsername ? SessionCredentials.Account(TrimmedUsername, _password) : SessionCredentials.VncPassword(_password);
+        AsksForUsername ? new SessionCredentials.Account(TrimmedUsername, _password) : new SessionCredentials.VncPassword(_password);
 
     private void Finish(SessionCredentials credentials)
     {
@@ -124,7 +124,7 @@ public sealed partial class CredentialsDialog : ContentDialog, INotifyPropertyCh
     }
 
     private void OnAskForPermissionClick(object sender, RoutedEventArgs e) =>
-        Finish(SessionCredentials.AskForPermission(TrimmedUsername));
+        Finish(new SessionCredentials.AskForPermission(TrimmedUsername));
 
     private async void OnOtherAccountClick(SavedAccountItem item)
     {
@@ -135,14 +135,10 @@ public sealed partial class CredentialsDialog : ContentDialog, INotifyPropertyCh
         var account = item.Credentials;
         using var check = new CancellationTokenSource();
         SetChecking(check);
-        ProbeResult<LoginCheckResult> result;
+        ProbeResult<LoginCheck> result;
         try
         {
             result = await ServerProber.CheckLoginAsync(Prompt.Server, account, Prompt.AllowsUnverifiedLogin, check.Token);
-        }
-        catch (OperationCanceledException)
-        {
-            return;
         }
         finally
         {
@@ -155,13 +151,10 @@ public sealed partial class CredentialsDialog : ContentDialog, INotifyPropertyCh
         {
             return;
         }
-        if (result is ProbeResult<LoginCheckResult>.Failure { Error: var failure } &&
+        if (result is ProbeResult<LoginCheck>.Failure { Error: var failure } &&
             failure.Kind is not SessionFailureKind.UnverifiedServer and not SessionFailureKind.CertificateChanged)
         {
-            if (DialogQueue.For(this) is { } queue)
-            {
-                await queue.ShowAlertAsync(failure.Alert(ComputerName, Prompt.Server.RemoteProtocol), XamlRoot);
-            }
+            await DialogQueue.For(this).ShowAlertAsync(failure.Alert(ComputerName, Prompt.Server.RemoteProtocol));
             return;
         }
         Finish(account);

@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.nekohasekai.screensharing.App
+import io.nekohasekai.screensharing.demo.Demo
 import io.nekohasekai.screensharing.model.AddressKind
 import io.nekohasekai.screensharing.model.Computer
 import io.nekohasekai.screensharing.model.ComputerAddress
@@ -73,7 +74,7 @@ class AvailabilityMonitor(private val nearby: NearbyBrowser) {
     }
 
     fun availability(address: ComputerAddress): ComputerAvailability? {
-        if (io.nekohasekai.screensharing.demo.Demo.current?.isAvailable(address) == true) {
+        if (Demo.current?.isAvailable(address) == true) {
             return ComputerAvailability.Available
         }
         if (servers[address] == RemoteProtocol.Vnc && nearby.hasCurrentService(address, RemoteProtocol.Vnc)) {
@@ -121,7 +122,7 @@ class AvailabilityMonitor(private val nearby: NearbyBrowser) {
     }
 
     fun stop() {
-        activeClients = maxOf(0, activeClients - 1)
+        activeClients -= 1
         if (activeClients != 0) return
         networkCallback?.let { connectivity.unregisterNetworkCallback(it) }
         networkCallback = null
@@ -219,14 +220,10 @@ class AvailabilityMonitor(private val nearby: NearbyBrowser) {
 }
 
 private val ComputerAddress.isLocal: Boolean
-    get() {
-        if (bonjourServiceName != null) return true
-        val lowered = host.lowercase()
-        return lowered.endsWith(".local") || lowered.endsWith(".local.")
-    }
+    get() = bonjourServiceName != null || ComputerAddress.isMulticastDNSName(host)
 
 private val ComputerAddress.serverKey: String
-    get() = "${host.lowercase()}:$port"
+    get() = "${ComputerAddress.normalizedHost(host)}:$port"
 
 object AvailabilityProbe {
     enum class Answer {

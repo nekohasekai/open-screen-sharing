@@ -10,4 +10,6 @@ nonisolated enum DeviceModel {
         return withUnsafeBytes(of: &system.machine) { String(decoding: $0.prefix { $0 != 0 }, as: UTF8.self) }
         #endif
     }()
+
+    static let isDuo = identifier == "iPhone19,4"
 }

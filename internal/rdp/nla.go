@@ -12,8 +12,10 @@ import (
 	"io"
 	"strconv"
 
-	"github.com/nekohasekai/open-screen-sharing/internal/rdp/ntlm"
 	E "github.com/sagernet/sing/common/exceptions"
+
+	"github.com/nekohasekai/open-screen-sharing/internal/rdp/ntlm"
+	"github.com/nekohasekai/open-screen-sharing/internal/utf16le"
 )
 
 const (
@@ -106,7 +108,7 @@ func (t *transport) authenticate(opts Options, host string, cert *x509.Certifica
 		return E.New("rdp: CredSSP public-key binding does not match the TLS certificate")
 	}
 	password, err := asn1.Marshal(passwordCredentials{
-		Domain: utf16le(opts.Domain), Username: utf16le(opts.Username), Password: utf16le(opts.Password),
+		Domain: utf16le.Append(nil, opts.Domain), Username: utf16le.Append(nil, opts.Username), Password: utf16le.Append(nil, opts.Password),
 	})
 	if err != nil {
 		return err
@@ -201,19 +203,10 @@ func readDER(r io.Reader) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		if header[2] == 0 {
-			return nil, E.New("rdp: non-minimal ASN.1 length")
-		}
 		used += count
 		length = 0
 		for _, v := range header[2:used] {
 			length = length<<8 | int(v)
-			if length > maximumAuthMessage {
-				return nil, E.New("rdp: CredSSP message exceeds the 1 MiB limit")
-			}
-		}
-		if length < 128 {
-			return nil, E.New("rdp: non-minimal ASN.1 length ", length)
 		}
 	}
 	if length > maximumAuthMessage-used {

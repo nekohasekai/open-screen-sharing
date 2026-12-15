@@ -6,16 +6,15 @@ import (
 	"time"
 
 	E "github.com/sagernet/sing/common/exceptions"
+
+	"github.com/nekohasekai/open-screen-sharing/internal/input"
 )
 
 const (
-	ButtonLeft   uint8 = 0x01
-	ButtonMiddle uint8 = 0x02
-	ButtonRight  uint8 = 0x04
-	wheelUp      uint8 = 0x08
-	wheelDown    uint8 = 0x10
-	wheelLeft    uint8 = 0x20
-	wheelRight   uint8 = 0x40
+	wheelUp    uint8 = 0x08
+	wheelDown  uint8 = 0x10
+	wheelLeft  uint8 = 0x20
+	wheelRight uint8 = 0x40
 )
 
 const (
@@ -56,7 +55,7 @@ func (c *Client) releaseInput() error {
 	c.heldInput = nil
 	c.inputReady = true
 	for _, message := range held {
-		err := c.send(message)
+		err := c.outbox.Push(message, false)
 		if err != nil {
 			return err
 		}
@@ -74,7 +73,7 @@ func (c *Client) SendPointer(x, y int, buttons uint8, clickCount int) error {
 	c.buttons = buttons
 	wireX, wireY := c.wirePositionLocked(x, y)
 	c.access.Unlock()
-	if !motion && c.info.Accepts(0x10) {
+	if !motion && c.info.Accepts(ClientMessageEncryptedEvent) {
 		message, err := encryptedPointerMessage(c.wrapKey, c.wireButtons(buttons), clickCount, wireX, wireY)
 		if err != nil {
 			return err
@@ -100,7 +99,7 @@ func (c *Client) SendPointer(x, y int, buttons uint8, clickCount int) error {
 // sub_100024c78 0x100025050..0x1000250fc).
 func encryptedPointerMessage(key [16]byte, buttons uint8, clickCount, x, y int) ([]byte, error) {
 	message := make([]byte, 18)
-	message[0] = 0x10
+	message[0] = ClientMessageEncryptedEvent
 	if clickCount > 0 {
 		message[1] = 1 | byte(min(clickCount, 7))<<1
 	}
@@ -130,12 +129,12 @@ func (c *Client) wireButtons(buttons uint8) uint8 {
 	if c.info.Dialect != DialectApple {
 		return buttons
 	}
-	swapped := buttons &^ (ButtonMiddle | ButtonRight)
-	if buttons&ButtonMiddle != 0 {
-		swapped |= ButtonRight
+	swapped := buttons &^ (input.ButtonMiddle | input.ButtonRight)
+	if buttons&input.ButtonMiddle != 0 {
+		swapped |= input.ButtonRight
 	}
-	if buttons&ButtonRight != 0 {
-		swapped |= ButtonMiddle
+	if buttons&input.ButtonRight != 0 {
+		swapped |= input.ButtonMiddle
 	}
 	return swapped
 }
@@ -155,7 +154,7 @@ func (c *Client) SendScroll(x, y int, deltaX, deltaY float64) error {
 	buttons := c.wireButtons(c.buttons)
 	wireX, wireY := c.wirePositionLocked(x, y)
 	apple := c.info.Dialect == DialectApple
-	if c.info.Accepts(0x17) {
+	if c.info.Accepts(ClientMessageGesture) {
 		c.access.Unlock()
 		c.StopScrollMomentum()
 		return c.sendInput(scrollWheelMessage(wireX, wireY, deltaX, deltaY, scrollEvent{}), false)
@@ -177,7 +176,7 @@ func (c *Client) SendScroll(x, y int, deltaX, deltaY float64) error {
 		if count < 0 {
 			bit, count = negative, -count
 		}
-		for i := 0; i < min(count, maximumPulses); i++ {
+		for range min(count, maximumPulses) {
 			if apple {
 				// screensharingd scrolls only for masks exactly 8 or 16 (screensharingd 756.36.5.2,
 				// macOS 27.0.1 26A434, UUID 44908B06-F788-3822-ABC4-2285001F6A8D,
@@ -280,6 +279,9 @@ func appleKeysym(keysym uint32) uint32 {
 }
 
 func (c *Client) SendText(text string) error {
+	if c.observing() {
+		return E.New("rfb: text is not typed while observing")
+	}
 	var messages []byte
 	for _, character := range text {
 		keysym := uint32(character)
@@ -295,9 +297,6 @@ func (c *Client) SendText(text string) error {
 		}
 		messages = append(messages, keyEventMessage(true, keysym)...)
 		messages = append(messages, keyEventMessage(false, keysym)...)
-	}
-	if c.observing() {
-		return E.New("rfb: text is not typed while observing")
 	}
 	return c.sendKeyboard(messages)
 }

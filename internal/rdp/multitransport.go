@@ -39,11 +39,10 @@ const (
 )
 
 type tunnel struct {
-	conn    *tls.Conn
-	udp     *rdpeudp.Conn
-	access  sync.Mutex
-	read    atomic.Uint64
-	written atomic.Uint64
+	conn   *tls.Conn
+	udp    *rdpeudp.Conn
+	access sync.Mutex
+	read   atomic.Uint64
 }
 
 func (t *tunnel) write(action byte, subheaders []byte, payload []byte) error {
@@ -53,8 +52,7 @@ func (t *tunnel) write(action byte, subheaders []byte, payload []byte) error {
 	b = append(b, payload...)
 	t.access.Lock()
 	defer t.access.Unlock()
-	n, err := t.conn.Write(b)
-	t.written.Add(uint64(n))
+	_, err := t.conn.Write(b)
 	return err
 }
 
@@ -131,7 +129,7 @@ func (c *Client) runTunnel(requestID uint32, cookie []byte) {
 		}
 		return
 	}
-	context.AfterFunc(c.ctx, func() { _ = t.conn.Close() })
+	context.AfterFunc(c.ctx, func() { _ = t.udp.Close() })
 	c.dynamic.access.Lock()
 	c.dynamic.tunnel = func(data []byte) error { return t.write(tunnelData, nil, data) }
 	c.dynamic.access.Unlock()
@@ -191,8 +189,7 @@ func (c *Client) dialTunnel(requestID uint32, cookie []byte) (*tunnel, error) {
 	t := &tunnel{udp: conn, conn: tls.Client(conn, &tls.Config{
 		MinVersion: tls.VersionTLS12,
 		// Windows 11 26200 drops a packet that arrives right behind the first data packet of a UDP
-		// connection, and a TLS 1.3 ClientHello of crypto/tls takes two packets, so the tunnel would
-		// wait a retransmission timeout before the handshake continues.
+		// connection.
 		MaxVersion:         tls.VersionTLS12,
 		ServerName:         host,
 		InsecureSkipVerify: true,
@@ -222,8 +219,7 @@ func (c *Client) dialTunnel(requestID uint32, cookie []byte) (*tunnel, error) {
 }
 
 func (c *Client) readTunnel(t *tunnel, payloads chan<- []byte) error {
-	// rdpbase.dll of Windows 11 26200 sends and reads a whole auto-detect PDU as the subheader, so
-	// subHeaderLength and subHeaderType are its headerLength and headerTypeId.
+	// rdpbase.dll of Windows 11 26200 sends and reads a whole auto-detect PDU as the subheader.
 	detector := &autodetect{logger: c.logger, roundTrip: &c.roundTrip, respond: func(response []byte) error {
 		return t.write(tunnelData, response, nil)
 	}}

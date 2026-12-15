@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="home_connections">Connections</string>
-    <string name="home_new_connection">New connection</string>
     <string name="home_looking_for">Looking for “%1$s”…</string>
-    <string name="home_open_link_failed">Couldn’t open link</string>
     <string name="home_invalid_address">“%1$s” isn’t a valid address.</string>
 
     <string name="home_icons">Icons</string>
@@ -11,24 +9,18 @@
     <string name="home_no_connections">No connections</string>
     <string name="home_tap_to_add">Tap %1$s to add a connection.</string>
     <string name="home_open_in_new_window">Open in new window</string>
-    <string name="home_delete_failed">Delete failed</string>
-    <string name="home_delete_named">Delete “%1$s”?</string>
-    <string name="home_move_up">Move up</string>
-    <string name="home_move_down">Move down</string>
 
     <string name="home_available">Available</string>
     <string name="home_not_available">Not available</string>
     <string name="home_last_connected">Last connected %1$s</string>
 
     <string name="home_edit_connection">Edit connection</string>
-    <string name="home_name">Name</string>
     <string name="home_server_address">Server address</string>
     <string name="home_connection_type">Connection type</string>
     <string name="home_addresses_and_networks">Addresses &amp; networks</string>
     <string name="home_addresses">Addresses</string>
     <string name="home_new_address">New address</string>
     <string name="home_edit_address">Edit address</string>
-    <string name="home_delete_address">Delete address</string>
     <string name="home_suggested">Suggested</string>
     <string name="home_looking_for_addresses">Looking for addresses…</string>
     <string name="home_no_addresses_found">No addresses found</string>
@@ -54,13 +46,11 @@
     <string name="home_keep_alive">Keep alive</string>
     <string name="home_control">Control</string>
     <string name="home_reverse_scroll_direction">Reverse scroll direction</string>
-    <string name="home_save_failed">Save failed</string>
 
     <string name="home_port">Port</string>
     <string name="home_looking_up">Looking up…</string>
 
     <string name="home_next">Next</string>
-    <string name="home_back">Back</string>
     <string name="home_signing_in">Signing in…</string>
     <string name="home_sign_in_account">Enter the user name and password to sign in to “%1$s”.</string>
     <string name="home_sign_in_password">Enter the password to sign in to “%1$s”.</string>

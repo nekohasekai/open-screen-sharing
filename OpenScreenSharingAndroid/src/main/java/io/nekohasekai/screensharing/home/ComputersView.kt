@@ -83,6 +83,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
@@ -97,13 +98,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
-import io.nekohasekai.screensharing.App
 import io.nekohasekai.screensharing.R
 import io.nekohasekai.screensharing.app.AlertHost
 import io.nekohasekai.screensharing.app.AlertState
 import io.nekohasekai.screensharing.app.LocalScaffoldPadding
 import io.nekohasekai.screensharing.app.OverrideTopBar
+import io.nekohasekai.screensharing.app.menuOffset
 import io.nekohasekai.screensharing.app.pageColors
+import io.nekohasekai.screensharing.app.secondaryClick
 import io.nekohasekai.screensharing.discovery.AvailabilityMonitor
 import io.nekohasekai.screensharing.model.AppSettings
 import io.nekohasekai.screensharing.model.Computer
@@ -150,6 +152,7 @@ fun ComputersView(
     newConnection: () -> Unit,
     reselections: Int,
 ) {
+    val resources = LocalResources.current
     val computers = ComputerStore.computers
     var alert by remember { mutableStateOf<AlertState?>(null) }
     var menu by remember { mutableStateOf<ItemMenu?>(null) }
@@ -177,28 +180,26 @@ fun ComputersView(
         edit = edit,
         delete = { computer ->
             alert = AlertState(
-                App.instance.getString(R.string.home_delete_named, computer.displayName),
+                resources.getString(R.string.delete_named, computer.displayName),
                 actions = listOf(
-                    AlertState.Action(App.instance.getString(R.string.delete), AlertState.Role.Destructive) {
+                    AlertState.Action(resources.getString(R.string.delete), AlertState.Role.Destructive) {
                         try {
                             ComputerStore.delete(computer.id)
                         } catch (error: Exception) {
-                            alert = AlertState.failure(App.instance.getString(R.string.home_delete_failed), error)
+                            alert = AlertState.failure(resources.getString(R.string.delete_failed), error)
                         }
                     },
-                    AlertState.Action(App.instance.getString(R.string.cancel), AlertState.Role.Cancel) {},
+                    AlertState.Action(resources.getString(R.string.cancel), AlertState.Role.Cancel) {},
                 ),
             )
         },
         move = { computer, offset ->
             val ids = shown.map { it.id }.toMutableList()
             val index = ids.indexOf(computer.id)
-            if (index >= 0 && index + offset in ids.indices) {
-                ids.add(index + offset, ids.removeAt(index))
-                AppSettings.computerOrder = ids
-            }
+            ids.add(index + offset, ids.removeAt(index))
+            AppSettings.computerOrder = ids
         },
-        canMove = { computer, offset -> shown.indexOfFirst { it.id == computer.id }.let { it >= 0 && it + offset in shown.indices } },
+        canMove = { computer, offset -> shown.indexOfFirst { it.id == computer.id } + offset in shown.indices },
     )
     val onMove: (Any, Any) -> Unit = { from, to ->
         val ids = (dragOrder ?: shown.map { it.id }).toMutableList()
@@ -348,13 +349,12 @@ fun ComputersView(
             containerColor = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         ) {
-            Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.home_new_connection))
+            Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.new_connection))
         }
     }
     AlertHost(alert) { alert = null }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ReorderableCollectionItemScope.ComputerListRow(
     computer: Computer,
@@ -422,8 +422,8 @@ private fun ReorderableCollectionItemScope.ComputerItem(
     val openInNewWindowLabel = stringResource(R.string.home_open_in_new_window)
     val editLabel = stringResource(R.string.edit)
     val deleteLabel = stringResource(R.string.delete)
-    val moveUpLabel = stringResource(R.string.home_move_up)
-    val moveDownLabel = stringResource(R.string.home_move_down)
+    val moveUpLabel = stringResource(R.string.move_up)
+    val moveDownLabel = stringResource(R.string.move_down)
     Box {
         content(
             Modifier

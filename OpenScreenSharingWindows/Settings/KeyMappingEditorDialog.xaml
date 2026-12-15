@@ -7,8 +7,7 @@
     xmlns:local="using:Io.Nekohasekai.ScreenSharing.Settings"
     PrimaryButtonText="{x:Bind app:L.Tr('Done')}"
     CloseButtonText="{x:Bind app:L.Tr('Cancel')}"
-    DefaultButton="Primary"
-    Closing="OnClosing">
+    DefaultButton="Primary">
 
     <ContentDialog.Resources>
         <x:Double x:Key="ContentDialogMaxWidth">640</x:Double>

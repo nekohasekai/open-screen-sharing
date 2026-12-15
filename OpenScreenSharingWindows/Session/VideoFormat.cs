@@ -6,4 +6,4 @@ public enum VideoCodec
     Hevc,
 }
 
-public sealed record VideoFormat(VideoCodec Codec, IReadOnlyList<byte[]> ParameterSets, int Bands, int CanvasHeight, bool IsHDR);
+public sealed record VideoFormat(VideoCodec Codec, IReadOnlyList<byte[]> ParameterSets, int Bands, int CanvasHeight, bool IsHdr);

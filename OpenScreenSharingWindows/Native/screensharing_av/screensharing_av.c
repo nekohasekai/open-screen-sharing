@@ -255,17 +255,7 @@ SSAV_API int32_t ssav_video_decoder_create(
     int32_t parameter_sets_size,
     SSAVVideoDecoder **out_decoder
 ) {
-    if (out_decoder == NULL) {
-        return SSAV_ERR_INVALID_ARGUMENT;
-    }
     *out_decoder = NULL;
-    if ((codec != SSAV_CODEC_HEVC && codec != SSAV_CODEC_H264) ||
-        parameter_sets_size < 0 ||
-        parameter_sets_size > INT32_MAX - AV_INPUT_BUFFER_PADDING_SIZE ||
-        (parameter_sets_size > 0 && length_prefixed_parameter_sets == NULL)) {
-        return SSAV_ERR_INVALID_ARGUMENT;
-    }
-
     av_log_set_level(AV_LOG_QUIET);
 
     SSAVVideoDecoder *dec = (SSAVVideoDecoder *)calloc(1, sizeof(SSAVVideoDecoder));
@@ -355,9 +345,6 @@ static int32_t send_and_receive_video(SSAVVideoDecoder *dec, int32_t pkt_size) {
 }
 
 static int32_t decode_packet(SSAVVideoDecoder *dec, const uint8_t *data, int32_t size) {
-    if (dec == NULL || data == NULL) {
-        return SSAV_ERR_INVALID_ARGUMENT;
-    }
     int32_t status = ensure_packet_buffer(&dec->pkt_buf, &dec->pkt_buf_cap, size);
     if (status != SSAV_OK) {
         return status;
@@ -391,9 +378,6 @@ SSAV_API int32_t ssav_video_decoder_decode(
     int32_t size,
     SSAVVideoFrame *out_frame
 ) {
-    if (out_frame == NULL) {
-        return SSAV_ERR_INVALID_ARGUMENT;
-    }
     int32_t status = decode_packet(decoder, length_prefixed_nal_units, size);
     if (status != SSAV_OK) {
         return status;
@@ -410,9 +394,6 @@ SSAV_API int32_t ssav_video_decoder_decode_nv12(
     int32_t size,
     SSAVNV12Picture *out_picture
 ) {
-    if (out_picture == NULL) {
-        return SSAV_ERR_INVALID_ARGUMENT;
-    }
     int32_t status = decode_packet(decoder, length_prefixed_nal_units, size);
     if (status != SSAV_OK) {
         return status;
@@ -458,9 +439,6 @@ SSAV_API int32_t ssav_video_decoder_decode_nv12(
 }
 
 SSAV_API void ssav_video_decoder_destroy(SSAVVideoDecoder *decoder) {
-    if (decoder == NULL) {
-        return;
-    }
     av_frame_free(&decoder->frame);
     av_packet_free(&decoder->pkt);
     av_buffer_unref(&decoder->pkt_buf);
@@ -479,9 +457,6 @@ static void extract_audio_specific_config(
 ) {
     *out_asc = cookie;
     *out_asc_size = cookie_size;
-    if (cookie == NULL || cookie_size <= 0) {
-        return;
-    }
     int32_t offset = 0;
     int32_t end = cookie_size;
     if (cookie_size >= 12 &&
@@ -556,15 +531,7 @@ SSAV_API int32_t ssav_audio_decoder_create(
     int32_t magic_cookie_size,
     SSAVAudioDecoder **out_decoder
 ) {
-    if (out_decoder == NULL) {
-        return SSAV_ERR_INVALID_ARGUMENT;
-    }
     *out_decoder = NULL;
-    if (sample_rate < 0 || channels <= 0 || magic_cookie_size < 0 ||
-        (magic_cookie_size > 0 && magic_cookie == NULL)) {
-        return SSAV_ERR_INVALID_ARGUMENT;
-    }
-
     av_log_set_level(AV_LOG_QUIET);
 
     const AVCodec *codec = avcodec_find_decoder(AV_CODEC_ID_AAC);
@@ -591,14 +558,10 @@ SSAV_API int32_t ssav_audio_decoder_create(
     av_channel_layout_default(&dec->codec_ctx->ch_layout, channels);
     dec->codec_ctx->request_sample_fmt = AV_SAMPLE_FMT_FLTP;
 
-    const uint8_t *asc = NULL;
-    int32_t asc_size = 0;
+    const uint8_t *asc;
+    int32_t asc_size;
     extract_audio_specific_config(magic_cookie, magic_cookie_size, &asc, &asc_size);
-    if (asc != NULL && asc_size > 0) {
-        if (asc_size > INT32_MAX - AV_INPUT_BUFFER_PADDING_SIZE) {
-            ssav_audio_decoder_destroy(dec);
-            return SSAV_ERR_INVALID_ARGUMENT;
-        }
+    if (asc_size > 0) {
         dec->codec_ctx->extradata = (uint8_t *)av_mallocz((size_t)asc_size + AV_INPUT_BUFFER_PADDING_SIZE);
         if (dec->codec_ctx->extradata == NULL) {
             ssav_audio_decoder_destroy(dec);
@@ -660,9 +623,6 @@ SSAV_API int32_t ssav_audio_decoder_decode(
     int32_t max_frames,
     int32_t *out_frames
 ) {
-    if (decoder == NULL || data == NULL || out_interleaved_samples == NULL || max_frames <= 0 || out_frames == NULL) {
-        return SSAV_ERR_INVALID_ARGUMENT;
-    }
     *out_frames = 0;
 
     int32_t status = ensure_packet_buffer(&decoder->pkt_buf, &decoder->pkt_buf_cap, size);
@@ -695,9 +655,6 @@ SSAV_API int32_t ssav_audio_decoder_decode(
 }
 
 SSAV_API void ssav_audio_decoder_destroy(SSAVAudioDecoder *decoder) {
-    if (decoder == NULL) {
-        return;
-    }
     av_frame_free(&decoder->frame);
     av_packet_free(&decoder->pkt);
     av_buffer_unref(&decoder->pkt_buf);

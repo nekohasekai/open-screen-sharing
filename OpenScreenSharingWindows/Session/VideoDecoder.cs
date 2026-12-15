@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
+using Io.Nekohasekai.ScreenSharing.Interop;
 using SharpGen.Runtime;
 using Vortice.Direct3D11;
 using Vortice.DXGI;
@@ -82,7 +83,7 @@ public sealed unsafe class VideoDecoder : IDisposable
     private bool _reportedUnsupported;
 
     private int Bands => _format?.Bands ?? 1;
-    private bool IsHDR => _format?.IsHDR ?? false;
+    private bool IsHdr => _format?.IsHdr ?? false;
 
     public VideoDecoder(
         Action<DecodedVideoFrame> output,
@@ -126,7 +127,7 @@ public sealed unsafe class VideoDecoder : IDisposable
             {
                 return;
             }
-            bool newFrame = unit.FrameID != _lastQueuedFrameId;
+            bool newFrame = unit.FrameId != _lastQueuedFrameId;
             DateTime deadline = DateTime.UtcNow + CapacityWait;
             while (Thread.CurrentThread != _worker
                 && !_stopped
@@ -148,7 +149,7 @@ public sealed unsafe class VideoDecoder : IDisposable
             {
                 _queuedFrames++;
             }
-            _lastQueuedFrameId = unit.FrameID;
+            _lastQueuedFrameId = unit.FrameId;
             _commands.Enqueue(new Command(CommandKind.Decode, Unit: unit, IsNewFrame: newFrame));
             Monitor.PulseAll(_queueLock);
         }
@@ -270,7 +271,7 @@ public sealed unsafe class VideoDecoder : IDisposable
     {
         bool changed = _format is not { } current
             || format.Codec != current.Codec
-            || format.IsHDR != current.IsHDR
+            || format.IsHdr != current.IsHdr
             || format.Bands != current.Bands
             || format.CanvasHeight != current.CanvasHeight
             || format.ParameterSets.Count != current.ParameterSets.Count
@@ -287,7 +288,7 @@ public sealed unsafe class VideoDecoder : IDisposable
         InvalidateSession();
         _format = format;
         _parameterSets = null;
-        if ((format.Bands != 1 && format.Bands != 4) || (format.Bands != 1 && format.CanvasHeight <= 0))
+        if (format.Bands != 1 && format.Bands != 4)
         {
             ReportUnsupported(new InvalidOperationException("the video stream has an invalid band layout"));
             return;
@@ -330,15 +331,7 @@ public sealed unsafe class VideoDecoder : IDisposable
         }
 
         int bands = Bands;
-        int fullMask = (1 << bands) - 1;
-        if (unit.Bands != bands
-            || unit.Band < 0
-            || unit.Band >= bands
-            || unit.FrameID <= 0
-            || unit.ChangedBands <= 0
-            || (unit.ChangedBands & ~fullMask) != 0
-            || (unit.ChangedBands & (1 << unit.Band)) == 0
-            || unit.Data.Length == 0)
+        if (unit.Bands != bands)
         {
             Recover();
             return;
@@ -363,10 +356,10 @@ public sealed unsafe class VideoDecoder : IDisposable
             return;
         }
 
-        if (_lastSubmittedFrameId != unit.FrameID)
+        if (_lastSubmittedFrameId != unit.FrameId)
         {
             if (_lastSubmittedFrameId is long previous
-                && (!_lastSubmissionEnded || previous == long.MaxValue || unit.FrameID != previous + 1))
+                && (!_lastSubmissionEnded || previous == long.MaxValue || unit.FrameId != previous + 1))
             {
                 Recover();
                 return;
@@ -376,18 +369,18 @@ public sealed unsafe class VideoDecoder : IDisposable
                 Recover();
                 return;
             }
-            _pending.Add(new PendingFrame(unit.FrameID, unit.Arrival, unit.PresentationTime, unit.Composed, bands));
-            _lastSubmittedFrameId = unit.FrameID;
+            _pending.Add(new PendingFrame(unit.FrameId, unit.Arrival, unit.PresentationTime, unit.Composed, bands));
+            _lastSubmittedFrameId = unit.FrameId;
             _lastSubmissionEnded = false;
         }
 
-        PendingFrame? frame = _pending.Count > 0 ? _pending[^1] : null;
-        if (_lastSubmissionEnded || frame == null || frame.Id != unit.FrameID)
+        if (_lastSubmissionEnded)
         {
             Recover();
             return;
         }
 
+        PendingFrame frame = _pending[^1];
         frame.SubmittedMask |= 1 << unit.Band;
         frame.Arrival = Math.Max(frame.Arrival, unit.Arrival);
         if (unit.ChangedBands != frame.SubmittedMask)
@@ -401,7 +394,7 @@ public sealed unsafe class VideoDecoder : IDisposable
         frame.LatestTickets[unit.Band] = ticket;
         frame.Ended = unit.FrameEnd;
         _lastSubmissionEnded = unit.FrameEnd;
-        _inFlight.Enqueue(new Submission(ticket, unit.FrameID, unit.Band));
+        _inFlight.Enqueue(new Submission(ticket, unit.FrameId, unit.Band));
 
         if (_waitingForSync)
         {
@@ -490,10 +483,6 @@ public sealed unsafe class VideoDecoder : IDisposable
     private bool PublishFrame(PendingFrame frame)
     {
         int bands = Bands;
-        if (_base.Length != bands)
-        {
-            return false;
-        }
         for (int band = 0; band < bands; band++)
         {
             if ((frame.SubmittedMask & (1 << band)) == 0)
@@ -514,13 +503,14 @@ public sealed unsafe class VideoDecoder : IDisposable
             return true;
         }
         VideoImage first = _base[0]!;
-        if (first.Width <= 0 || first.Height <= 0 || Array.Exists(_base, strip => strip!.Width != first.Width || strip.Height != first.Height))
+        int canvasHeight = bands == 1 ? first.Height : _format!.CanvasHeight;
+        if (canvasHeight > first.Height * bands
+            || Array.Exists(_base, strip => strip!.Width != first.Width || strip.Height != first.Height))
         {
             return false;
         }
 
         VideoImage[] strips = Array.ConvertAll(_base, strip => strip!.Retain());
-        int canvasHeight = bands == 1 ? first.Height : _format!.CanvasHeight;
         _output(new DecodedVideoFrame(strips, canvasHeight, new FrameTiming(frame.Arrival, frame.Capture, frame.Composed)));
         return true;
     }
@@ -540,30 +530,10 @@ public sealed unsafe class VideoDecoder : IDisposable
 
     private VideoImage? MaterializeImage(in SsavVideoFrame raw)
     {
-        VideoTransfer transfer = raw.AvColorTrc switch
-        {
-            NativeAv.ColorTrcSmpte2084 => VideoTransfer.Pq,
-            NativeAv.ColorTrcAribStdB67 => VideoTransfer.Hlg,
-            NativeAv.ColorTrcReserved0 or NativeAv.ColorTrcUnspecified => IsHDR ? VideoTransfer.Pq : VideoTransfer.Srgb,
-            _ => VideoTransfer.Srgb,
-        };
-        VideoPrimaries primaries = raw.AvColorPrimaries switch
-        {
-            NativeAv.ColorPrimariesBt2020 => VideoPrimaries.Bt2020,
-            NativeAv.ColorPrimariesSmpte431 or NativeAv.ColorPrimariesSmpte432 => VideoPrimaries.DisplayP3,
-            NativeAv.ColorPrimariesBt709
-                or NativeAv.ColorPrimariesBt470M
-                or NativeAv.ColorPrimariesBt470Bg
-                or NativeAv.ColorPrimariesSmpte170M
-                or NativeAv.ColorPrimariesSmpte240M => VideoPrimaries.Srgb,
-            NativeAv.ColorPrimariesReserved0 or NativeAv.ColorPrimariesUnspecified => IsHDR ? VideoPrimaries.DisplayP3 : VideoPrimaries.Srgb,
-            _ => VideoPrimaries.DisplayP3,
-        };
-
         if (raw.D3D11Texture != 0)
         {
             return ScreenRenderer.CanDrawHardwareFormat((Format)raw.DxgiFormat)
-                ? _texturePool?.CopyHardwareFrame(in raw, transfer, primaries)
+                ? _texturePool?.CopyHardwareFrame(in raw, IsHdr)
                 : null;
         }
 
@@ -591,7 +561,7 @@ public sealed unsafe class VideoDecoder : IDisposable
                 Buffer.MemoryCopy(source + (long)row * sourceStride, buffer + plane.Offset + (long)row * plane.Stride, rowBytes, rowBytes);
             }
         }
-        return new VideoImage(in raw, transfer, primaries, null, null, (nint)buffer, planes);
+        return new VideoImage(in raw, IsHdr, null, null, (nint)buffer, planes);
     }
 
     private void Recover()
@@ -618,7 +588,7 @@ public sealed unsafe class VideoDecoder : IDisposable
             return;
         }
         _reportedUnsupported = true;
-        _unsupported(IsHDR, error);
+        _unsupported(IsHdr, error);
     }
 
     private void ReleaseBase()

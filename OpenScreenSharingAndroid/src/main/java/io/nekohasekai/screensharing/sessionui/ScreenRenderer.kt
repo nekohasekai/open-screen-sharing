@@ -16,7 +16,6 @@ import android.os.SystemClock
 import android.util.Log
 import android.view.Choreographer
 import android.view.Surface
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import io.nekohasekai.screensharing.app.MessageError
@@ -26,8 +25,6 @@ import io.nekohasekai.screensharing.session.Framebuffer
 import io.nekohasekai.screensharing.session.Gl
 import io.nekohasekai.screensharing.session.PictureProgram
 import io.nekohasekai.screensharing.session.QuadProgram
-import io.nekohasekai.screensharing.session.ScaleMode
-import io.nekohasekai.screensharing.session.SessionInfo
 import io.nekohasekai.screensharing.session.SessionPhase
 import io.nekohasekai.screensharing.session.Shaders
 import io.nekohasekai.screensharing.session.VideoImage
@@ -43,40 +40,6 @@ import kotlin.math.roundToInt
 data class LoupeSpot(val source: Rect, val frame: Rect)
 
 class DrawnCursor(val shape: CursorShape, val shownBySystem: Boolean)
-
-interface RemoteScreen {
-    val viewSize: Size
-    val imageRect: Rect
-    val displayScale: Float
-    val isOccluded: Boolean
-
-    fun drawnCursor(shape: CursorShape?, visible: Boolean, scale: Float): DrawnCursor?
-
-    fun cursorDidRender(rect: Rect?)
-
-    fun loupe(icon: Rect?): LoupeSpot?
-}
-
-interface RemoteScreenController {
-    val pipeline: DisplayPipeline
-    val imageSize: Size
-    val pictureMatchesWindow: Boolean
-    val resolutionScale: Double
-    val info: SessionInfo
-    val phase: SessionPhase
-    val sceneInBackground: Boolean
-    var scaleMode: ScaleMode
-    val pointerPosition: Offset
-    var displaySupportsHDR: Boolean
-    var screen: RemoteScreenSurface?
-    val presentationRun: Int?
-
-    fun picturePresented(picture: Int, time: Long, run: Int)
-
-    fun screenRefreshRateDidChange(rate: Int)
-
-    fun drawingFailed(error: Throwable)
-}
 
 class ScreenRenderer(
     private val pipeline: DisplayPipeline,
@@ -150,7 +113,7 @@ class ScreenRenderer(
     private var display = EGL14.EGL_NO_DISPLAY
     private var shareContext = EGL14.EGL_NO_CONTEXT
     private var setUpFailed = false
-    private var sdrConfig: EGLConfig? = null
+    private lateinit var sdrConfig: EGLConfig
     private var hdrConfig: EGLConfig? = null
     private var supportsDisplayP3 = false
     private var supportsHdrMetadata = false
@@ -267,33 +230,32 @@ class ScreenRenderer(
         val frame = request.frame
         val snapshot = frame.snapshot
         val window = window ?: return null
-        if (setUpFailed || frame.viewSize.width <= 0f || frame.viewSize.height <= 0f) return null
-        val content = contentSpace(snapshot)
-        val output = when {
-            content.transfer != VideoTransfer.Srgb && hdrConfig != null -> OutputSpace(VideoTransfer.Pq, VideoPrimaries.Bt2020)
-            content.primaries == VideoPrimaries.DisplayP3 && supportsDisplayP3 -> OutputSpace(VideoTransfer.Srgb, VideoPrimaries.DisplayP3)
-            else -> OutputSpace(VideoTransfer.Srgb, VideoPrimaries.Srgb)
+        if (setUpFailed) return null
+        val content = contentSpace(snapshot.picture)
+        val hdrConfig = hdrConfig
+        val (output, config) = when {
+            content.transfer != VideoTransfer.Srgb && hdrConfig != null -> OutputSpace(VideoTransfer.Pq, VideoPrimaries.Bt2020) to hdrConfig
+            content.primaries == VideoPrimaries.DisplayP3 && supportsDisplayP3 -> OutputSpace(VideoTransfer.Srgb, VideoPrimaries.DisplayP3) to sdrConfig
+            else -> OutputSpace(VideoTransfer.Srgb, VideoPrimaries.Srgb) to sdrConfig
         }
-        val config = (if (output.transfer == VideoTransfer.Pq) hdrConfig else sdrConfig) ?: return false
         if (!prepare(config, output, window)) return false
         val resources = resources ?: Resources().also { resources = it }
         releaseCompleted()
 
         val images = ArrayList<Drawn>()
-        val framebuffer = snapshot.framebuffer
-        val pixelBuffer = snapshot.pixelBuffer
+        val picture = snapshot.picture
+        val framebuffer = picture.framebuffer
+        val pixelBuffer = picture.pixelBuffer
         if (framebuffer != null) {
             images.add(Drawn(uploadFramebuffer(resources, framebuffer), frame.imageRect, QuadProgram.unitRect))
         } else if (pixelBuffer != null) {
             waitFor(pixelBuffer)
             images.add(Drawn(pixelBuffer.texture, frame.imageRect, QuadProgram.unitRect))
-        } else if (snapshot.strips.isNotEmpty()) {
-            if (snapshot.stripHeight <= 0 || snapshot.canvasHeight <= 0 || snapshot.canvasHeight > snapshot.stripHeight * snapshot.strips.size) return false
-            val canvasHeight = snapshot.canvasHeight.toFloat()
-            val stripHeight = snapshot.stripHeight.toFloat()
+        } else if (picture.strips.isNotEmpty()) {
+            val canvasHeight = picture.canvasHeight.toFloat()
+            val stripHeight = picture.stripHeight.toFloat()
             val imageRect = frame.imageRect
-            for ((band, strip) in snapshot.strips.withIndex()) {
-                strip ?: return false
+            for ((band, strip) in picture.strips.withIndex()) {
                 val top = band * stripHeight
                 val visible = min(stripHeight, canvasHeight - top)
                 if (visible <= 0f) continue
@@ -337,7 +299,7 @@ class ScreenRenderer(
                 GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, image.texture)
                 resources.picture.draw(Gl.ndc(image.rect.translate(dx, dy), frame.viewSize), image.textureRect)
             }
-            if (!drawsCursor || cursor == null || cursorRect == null || cursorTexture == 0) return
+            if (!drawsCursor || cursorRect == null || cursorTexture == 0) return
             val rect = Gl.ndc(cursorRect.translate(dx, dy), frame.viewSize)
             GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, cursorTexture)
@@ -392,16 +354,15 @@ class ScreenRenderer(
         return true
     }
 
-    private fun contentSpace(snapshot: DisplayPipeline.Snapshot): OutputSpace {
-        if (snapshot.framebuffer != null) return OutputSpace(VideoTransfer.Srgb, VideoPrimaries.Srgb)
-        val image = snapshot.pixelBuffer ?: snapshot.strips.firstNotNullOfOrNull { it } ?: return OutputSpace(VideoTransfer.Srgb, VideoPrimaries.Srgb)
+    private fun contentSpace(picture: DisplayPipeline.Picture): OutputSpace {
+        val image = picture.pixelBuffer ?: picture.strips.firstOrNull() ?: return OutputSpace(VideoTransfer.Srgb, VideoPrimaries.Srgb)
         return OutputSpace(image.transfer, image.primaries)
     }
 
     private fun presentationTime(frame: Frame): Long {
         val now = System.nanoTime()
         val interval = frame.frameInterval
-        if (interval <= 0 || frame.vsync <= 0) return now
+        if (frame.vsync <= 0) return now
         val latched = frame.vsync + max(0L, (now - frame.vsync + interval - 1) / interval) * interval
         return latched + interval
     }
@@ -577,11 +538,9 @@ class ScreenRenderer(
     }
 }
 
-class ScreenPresenter(
-    private val screen: RemoteScreen,
-    private val controller: RemoteScreenController,
-    private val density: Float,
-) {
+class ScreenPresenter(private val view: RemoteScreenView) {
+    private val controller = view.controller
+    private val density = view.resources.displayMetrics.density
     private val pipeline = controller.pipeline
     private val choreographer = Choreographer.getInstance()
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -590,7 +549,7 @@ class ScreenPresenter(
     private var linkPaused = false
     private var callbackPosted = false
     private var vsync = 0L
-    private var frameInterval = DEFAULT_FRAME_INTERVAL
+    var frameInterval = DEFAULT_FRAME_INTERVAL
     private var presentationTick = 0L
     private var needsRender = true
     private var renderedThisFrame = false
@@ -598,7 +557,7 @@ class ScreenPresenter(
     private var lastSnapshot: DisplayPipeline.Snapshot? = null
     private var refreshRate = 0
     private val frameCallback = Choreographer.FrameCallback { tick(it) }
-    private val presentationCallback = Runnable { presentScheduledFrames() }
+    private val presentationCallback = Runnable { if (linked && !controller.sceneInBackground) present(presentationTick) }
 
     fun start(renderer: ScreenRenderer) {
         this.renderer = renderer
@@ -623,13 +582,9 @@ class ScreenPresenter(
     }
 
     fun setRefreshRate(rate: Int) {
-        if (rate <= 0 || rate == refreshRate) return
+        if (rate == refreshRate) return
         refreshRate = rate
         controller.screenRefreshRateDidChange(rate)
-    }
-
-    fun setFrameInterval(interval: Long) {
-        if (interval > 0) frameInterval = interval
     }
 
     fun pause() {
@@ -653,7 +608,7 @@ class ScreenPresenter(
         vsync = frameTime
         postFrame()
         renderedThisFrame = false
-        if (screen.isOccluded) {
+        if (controller.sceneInBackground) {
             linkPaused = true
             return
         }
@@ -665,23 +620,14 @@ class ScreenPresenter(
             mainHandler.postAtTime(presentationCallback, SystemClock.uptimeMillis() + (delay + 999_999) / 1_000_000)
             return
         }
-        val snapshot = pipeline.consume(frameTime)
-        if (snapshot != null) replaceLastSnapshot(snapshot)
-        if (snapshot == null && !needsRender) {
-            idleFrames += 1
-            if (idleFrames > 30) linkPaused = true
-            return
-        }
-        idleFrames = 0
-        renderedThisFrame = true
-        needsRender = !render()
+        present(frameTime)
     }
 
-    private fun presentScheduledFrames() {
-        if (!linked || screen.isOccluded) return
-        val snapshot = pipeline.consume(presentationTick)
-        if (snapshot != null) replaceLastSnapshot(snapshot)
-        if (snapshot == null && !needsRender) {
+    private fun present(time: Long) {
+        val snapshot = pipeline.consume(time)
+        if (snapshot != null) {
+            replaceLastSnapshot(snapshot)
+        } else if (!needsRender) {
             idleFrames += 1
             if (idleFrames > 30) linkPaused = true
             return
@@ -694,7 +640,7 @@ class ScreenPresenter(
     private fun contentChanged() {
         if (!linked) return
         wake()
-        if (pipeline.isSchedulingPresentation || renderedThisFrame || screen.isOccluded) return
+        if (pipeline.isSchedulingPresentation || renderedThisFrame || controller.sceneInBackground) return
         val snapshot = pipeline.consume(System.nanoTime()) ?: return
         replaceLastSnapshot(snapshot)
         renderedThisFrame = true
@@ -702,7 +648,7 @@ class ScreenPresenter(
     }
 
     private fun wake() {
-        if (screen.isOccluded) return
+        if (controller.sceneInBackground) return
         idleFrames = 0
         linkPaused = false
         postFrame()
@@ -715,21 +661,22 @@ class ScreenPresenter(
 
     private fun render(): Boolean {
         val renderer = renderer ?: return false
-        val viewSize = screen.viewSize
+        val surface = view.surface
+        val viewSize = Size(surface.width.toFloat(), surface.height.toFloat())
         if (viewSize.width <= 0f || viewSize.height <= 0f) return false
         val snapshot = lastSnapshot ?: pipeline.snapshot().also { lastSnapshot = it }
         val epoch = snapshot.presentationEpoch
         val generation = snapshot.pictureGeneration
         val run = controller.presentationRun
-        if (Size(snapshot.width.toFloat(), snapshot.height.toFloat()) != controller.imageSize || !pipeline.isCurrentPresentation(epoch)) return false
-        val imageRect = screen.imageRect
-        val scale = screen.displayScale
+        if (Size(snapshot.picture.width.toFloat(), snapshot.picture.height.toFloat()) != controller.imageSize || !pipeline.isCurrentPresentation(epoch)) return false
+        val imageRect = surface.imageRect
+        val scale = surface.displayScale
         val resolutionScale = if (controller.pictureMatchesWindow) controller.resolutionScale else 1.0
         val cursorScale = max(
             scale * controller.info.framebufferPixelsPerCursorPixel.toFloat(),
             (density / (controller.info.cursorPixelsPerPoint * resolutionScale)).toFloat(),
         )
-        val cursor = screen.drawnCursor(snapshot.cursor, snapshot.cursorVisible, cursorScale)
+        val cursor = view.input.drawnCursor(snapshot.cursor, snapshot.cursorVisible, cursorScale)
         var cursorRect: Rect? = null
         if (cursor != null && snapshot.cursorVisible && controller.phase == SessionPhase.Connected) {
             val shape = cursor.shape
@@ -737,8 +684,8 @@ class ScreenPresenter(
             val top = imageRect.top + snapshot.cursorPosition.y * scale - shape.hotspot.y * cursorScale
             cursorRect = Rect(left, top, left + shape.image.width / shape.scale * cursorScale, top + shape.image.height / shape.scale * cursorScale)
         }
-        screen.cursorDidRender(if (cursor?.shownBySystem == false) cursorRect else null)
-        val loupe = screen.loupe(cursorRect)
+        view.input.cursorDidRender(if (cursor?.shownBySystem == false) cursorRect else null)
+        val loupe = view.loupe(cursorRect)
         return renderer.render(
             ScreenRenderer.Frame(
                 snapshot = snapshot.retain(),

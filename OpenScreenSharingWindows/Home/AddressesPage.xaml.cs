@@ -25,7 +25,7 @@ public sealed partial class AddressesPage : SheetPage
     private AddressesContext _context = null!;
     private ComputerEndpoint[] _original = [];
     private IReadOnlyList<ComputerAddress> _suggested = [];
-    private EndpointItem? _menuItem;
+    private EndpointItem _menuItem = null!;
 
     public AddressesPage()
     {
@@ -101,7 +101,6 @@ public sealed partial class AddressesPage : SheetPage
             (item, endpoint) => item.Endpoint.Address == endpoint.Address,
             endpoint => new EndpointItem(endpoint, context.RemoteProtocol, context.UsesHighPerformance),
             (_, _) => { });
-        IsPrimaryButtonEnabled = context.Next is null || context.Endpoints.Count > 0;
         OnPropertyChanged(nameof(HasSuggestions));
         OnPropertyChanged(nameof(IsNothingFound));
     }
@@ -109,13 +108,8 @@ public sealed partial class AddressesPage : SheetPage
     private void OnAddClick(object sender, RoutedEventArgs e) =>
         Sheet.Push(typeof(AddressEditorPage), new AddressEditorContext(_context, null));
 
-    private void OnEndpointClick(object sender, ItemClickEventArgs e)
-    {
-        if (e.ClickedItem is EndpointItem item)
-        {
-            Sheet.Push(typeof(AddressEditorPage), new AddressEditorContext(_context, item.Endpoint.Id));
-        }
-    }
+    private void OnEndpointClick(object sender, ItemClickEventArgs e) =>
+        Sheet.Push(typeof(AddressEditorPage), new AddressEditorContext(_context, ((EndpointItem)e.ClickedItem).Endpoint.Id));
 
     private void OnEndpointsContextRequested(UIElement sender, ContextRequestedEventArgs args)
     {
@@ -139,11 +133,8 @@ public sealed partial class AddressesPage : SheetPage
 
     private void OnDeleteEndpointClick(object sender, RoutedEventArgs e)
     {
-        if (_menuItem is { } item && _context.Endpoints.Count > 1)
-        {
-            _context.Endpoints.RemoveAll(endpoint => endpoint.Id == item.Endpoint.Id);
-            Refresh();
-        }
+        _context.Endpoints.RemoveAll(endpoint => endpoint.Id == _menuItem.Endpoint.Id);
+        Refresh();
     }
 
     private void OnEndpointsDragCompleted(ListViewBase sender, DragItemsCompletedEventArgs args)
@@ -154,12 +145,8 @@ public sealed partial class AddressesPage : SheetPage
 
     private void OnSuggestionClick(object sender, ItemClickEventArgs e)
     {
-        if (e.ClickedItem is EndpointItem item &&
-            !_context.Endpoints.Any(endpoint => endpoint.Address.Matches(item.Endpoint.Address)))
-        {
-            _context.Endpoints.Add(item.Endpoint);
-            Refresh();
-        }
+        _context.Endpoints.Add(((EndpointItem)e.ClickedItem).Endpoint);
+        Refresh();
     }
 
     private void DiscoverSuggestions()
@@ -234,27 +221,15 @@ public sealed partial class AddressesPage : SheetPage
             .ToArray();
         var matched = await Task.WhenAll(candidates.Select(async candidate =>
         {
-            try
-            {
-                var result = await ServerProber.ProbeAsync(
-                    candidate.Host,
-                    candidate.Port,
-                    context.RemoteProtocol,
-                    cancellationToken: cancellationToken);
-                return result is ProbeResult<ProbedServer>.Success { Value: var probed } &&
-                       string.Equals(probed.Fingerprint, context.TrustedFingerprint, StringComparison.OrdinalIgnoreCase)
-                    ? probed.Address
-                    : null;
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                return null;
-            }
-            catch (Exception error)
-            {
-                Trace.TraceWarning($"[addresses] probe nearby {candidate.Host}:{candidate.Port} failed: {error}");
-                return null;
-            }
+            var result = await ServerProber.ProbeAsync(
+                candidate.Host,
+                candidate.Port,
+                context.RemoteProtocol,
+                cancellationToken: cancellationToken);
+            return result is ProbeResult<ProbedServer>.Success { Value: var probed } &&
+                   string.Equals(probed.Fingerprint, context.TrustedFingerprint, StringComparison.OrdinalIgnoreCase)
+                ? probed.Address
+                : null;
         }));
         return matched.OfType<ComputerAddress>().ToArray();
     }

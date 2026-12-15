@@ -15,11 +15,12 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/sagernet/sing/common"
+	E "github.com/sagernet/sing/common/exceptions"
+
 	"github.com/nekohasekai/open-screen-sharing/internal/bgra"
 	"github.com/nekohasekai/open-screen-sharing/internal/outbox"
 	"github.com/nekohasekai/open-screen-sharing/internal/rfb/filecopy"
-	"github.com/sagernet/sing/common"
-	E "github.com/sagernet/sing/common/exceptions"
 )
 
 type State int
@@ -55,7 +56,7 @@ func (s State) String() string {
 type Handler interface {
 	StateChanged(state State)
 	ResizeFramebuffer(width, height int) (*bgra.Image, error)
-	FramebufferUpdated(update Update)
+	FramebufferUpdated(dirty Rectangle)
 	CursorChanged(cursor *Cursor)
 	CursorMoved(x, y int)
 	DisplaysChanged(layout *DisplayLayout)
@@ -70,11 +71,6 @@ type Handler interface {
 	SystemCommandsChanged(commands []SystemCommand)
 	Accessibility(feature, message, replyTo uint32, data []byte)
 	ChooseSession(request SessionRequest) (SessionChoice, error)
-}
-
-type Update struct {
-	Dirty      Rectangle
-	Rectangles []Rectangle
 }
 
 type Client struct {
@@ -131,12 +127,13 @@ type Client struct {
 	keyboard         keyboardState
 	keepsAwake       bool
 
-	lastUpdate     atomic.Int64
-	lastInput      atomic.Int64
-	pixelsReceived atomic.Bool
-	inputReady     bool
-	heldInput      [][]byte
-	heldMotion     bool
+	lastUpdate      atomic.Int64
+	pictureEncoding atomic.Int64
+	lastInput       atomic.Int64
+	pixelsReceived  atomic.Bool
+	inputReady      bool
+	heldInput       [][]byte
+	heldMotion      bool
 
 	closeOnce   sync.Once
 	closed      atomic.Bool
@@ -145,10 +142,6 @@ type Client struct {
 }
 
 func Dial(ctx context.Context, options Options, handler Handler) (*Client, error) {
-	logger := options.Logger
-	if logger == nil {
-		logger = slog.New(slog.DiscardHandler)
-	}
 	if options.ClientName == "" {
 		options.ClientName = options.Username
 	}
@@ -158,7 +151,7 @@ func Dial(ctx context.Context, options Options, handler Handler) (*Client, error
 		cancel:          cancelLifetime,
 		options:         options,
 		handler:         handler,
-		logger:          logger,
+		logger:          options.Logger,
 		cursors:         make(map[uint32]*Cursor),
 		mode:            options.Mode,
 		quality:         options.Quality,
@@ -168,7 +161,7 @@ func Dial(ctx context.Context, options Options, handler Handler) (*Client, error
 		writerDone:      make(chan struct{}),
 	}
 	handler.StateChanged(StateConnecting)
-	err := connect(ctx, &client.options, logger, func(h *handshake) error {
+	err := connect(ctx, &client.options, func(h *handshake) error {
 		client.conn = h.conn
 		return client.setup(h)
 	})
@@ -271,7 +264,7 @@ func (c *Client) startApple() error {
 	if c.options.Clipboard {
 		prelude = append(prelude, autoPasteboardMessage(true)...)
 	}
-	prelude = append(prelude, 0x12, 0, 0, 1, 0, 1, 0, 1, 0, 0, 0, 1)
+	prelude = append(prelude, ClientMessageSetEncryption, 0, 0, 1, 0, 1, 0, 1, 0, 0, 0, 1)
 	// ScreenSharing configures the session in plain text after the first
 	// SetEncryption and sends the second only after the server's keys arrive.
 	// screensharingd holds those keys while its displays sleep, and its
@@ -290,7 +283,7 @@ func (c *Client) startApple() error {
 			return E.Cause(err, "wait for the record layer")
 		}
 	}
-	err = c.writer.Write([][]byte{{0x12, 0, 0, 2, 0, 1, 0, 0}})
+	err = c.writer.Write([][]byte{{ClientMessageSetEncryption, 0, 0, 2, 0, 1, 0, 0}})
 	if err != nil {
 		return err
 	}
@@ -313,7 +306,7 @@ func (c *Client) firstMessages(displayChanges [][]byte) [][]byte {
 	// -[SSSession stConfigureVirtualDisplaysWithDimensions:] 0x1cc0da478).
 	messages = append(messages, displayChanges...)
 	messages = append(messages, setEncodingsMessage(c.encodings()))
-	c.pushing = c.options.AutomaticUpdates && c.info.Accepts(0x09)
+	c.pushing = c.options.AutomaticUpdates && c.info.Accepts(ClientMessageAutoFramebufferUpdate)
 	return append(messages, c.updateRequests(c.info.Width, c.info.Height)...)
 }
 
@@ -364,7 +357,7 @@ func (c *Client) encodings() []Encoding {
 }
 
 func (c *Client) armMessage(width, height int) []byte {
-	if !c.info.Accepts(0x09) {
+	if !c.info.Accepts(ClientMessageAutoFramebufferUpdate) {
 		return nil
 	}
 	c.access.Lock()
@@ -390,7 +383,7 @@ func (c *Client) SetUpdateInterval(interval time.Duration) error {
 	if arm == nil {
 		return nil
 	}
-	return c.send(arm)
+	return c.outbox.Push(arm, false)
 }
 
 func (c *Client) watch(done <-chan struct{}) {
@@ -417,11 +410,11 @@ func (c *Client) watch(done <-chan struct{}) {
 		idle := time.Since(time.Unix(0, c.lastUpdate.Load()))
 		switch {
 		case !pixels && mediaStream:
-			c.send(framebufferUpdateRequestMessage(false, 1, 1))
+			c.outbox.Push(framebufferUpdateRequestMessage(false, 1, 1), false)
 		case !pixels:
-			c.send(framebufferUpdateRequestMessage(false, width, height))
+			c.outbox.Push(framebufferUpdateRequestMessage(false, width, height), false)
 		case !pushing && idle > 3*time.Second:
-			c.send(framebufferUpdateRequestMessage(true, width, height))
+			c.outbox.Push(framebufferUpdateRequestMessage(true, width, height), false)
 		}
 	}
 }
@@ -502,12 +495,12 @@ func (c *Client) CloseWith(last []byte) error {
 			c.logger.Debug("stop media stream while closing", "error", err)
 		}
 		if last != nil {
-			_ = c.send(last)
+			_ = c.outbox.Push(last, false)
 		}
 		c.mediaLifecycle.Lock()
 		c.closed.Store(true)
 		c.mediaLifecycle.Unlock()
-		c.outbox.Close(net.ErrClosed)
+		c.outbox.Close()
 		<-c.writerDone
 		c.conn.Close()
 		c.cancel(nil)
@@ -515,9 +508,8 @@ func (c *Client) CloseWith(last []byte) error {
 	return c.writerError
 }
 
-func (c *Client) Abort() error {
+func (c *Client) Abort() {
 	c.abort(context.Canceled)
-	return nil
 }
 
 func (c *Client) abort(err error) {
@@ -525,10 +517,6 @@ func (c *Client) abort(err error) {
 	c.cancel(err)
 	c.outbox.Abort(err)
 	c.conn.Close()
-}
-
-func (c *Client) send(message []byte) error {
-	return c.outbox.Push(message, false)
 }
 
 func (c *Client) SendMessage(message []byte) error {
@@ -549,10 +537,7 @@ func (c *Client) resizeLocked(width, height int) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	if framebuffer == nil {
-		framebuffer = bgra.New(width, height)
-	}
-	err = c.checkFramebuffer(framebuffer)
+	err = framebuffer.Validate(width, height)
 	if err != nil {
 		return false, err
 	}
@@ -561,20 +546,9 @@ func (c *Client) resizeLocked(width, height int) (bool, error) {
 	return true, nil
 }
 
-func (c *Client) checkFramebuffer(framebuffer *bgra.Image) error {
-	err := framebuffer.Validate()
-	if err != nil {
-		return err
-	}
-	if framebuffer.Width != c.width || framebuffer.Height != c.height {
-		return E.New("rfb: framebuffer is ", framebuffer.Width, "x", framebuffer.Height, ", the session is ", c.width, "x", c.height)
-	}
-	return nil
-}
-
 func (c *Client) SetFramebuffer(framebuffer *bgra.Image) error {
 	c.framebufferAccess.Lock()
-	err := c.checkFramebuffer(framebuffer)
+	err := framebuffer.Validate(c.width, c.height)
 	if err == nil {
 		c.framebuffer = framebuffer
 	}
@@ -596,29 +570,29 @@ func (c *Client) receiveMessage() error {
 		return err
 	}
 	switch messageType {
-	case 0:
+	case serverMessageFramebufferUpdate:
 		return c.receiveFramebufferUpdate()
-	case 1:
+	case serverMessageColorMap:
 		header, err := c.stream.bytes(5)
 		if err != nil {
 			return err
 		}
 		count := binary.BigEndian.Uint16(header[3:])
 		return c.stream.discard(int(count) * 6)
-	case 2:
+	case serverMessageBell:
 		c.handler.Bell()
 		return nil
-	case 3:
+	case serverMessageCutText:
 		return c.receiveCutText()
-	case 0x14:
+	case serverMessageStatus:
 		return c.receiveStatus()
-	case 0x15:
+	case serverMessageAccessibility:
 		return c.receiveAccessibility()
-	case 0x1e:
+	case serverMessageDropDestination:
 		return c.receiveDropDestination()
-	case 0x1f:
+	case serverMessagePasteboard:
 		return c.receivePasteboard()
-	case 0x20:
+	case serverMessageDrag:
 		return c.receiveDrag()
 	case filecopy.MessageType:
 		c.access.Lock()
@@ -641,20 +615,20 @@ func (c *Client) receiveFramebufferUpdate() error {
 		return err
 	}
 	c.framebufferAccess.Lock()
-	update, err := c.receiveRectangles(int(count))
+	dirty, err := c.receiveRectangles(int(count))
 	c.framebufferAccess.Unlock()
 	if err != nil {
 		return err
 	}
 	c.lastUpdate.Store(time.Now().UnixNano())
-	if !update.Dirty.Empty() {
+	if !dirty.Empty() {
 		if !c.pixelsReceived.Swap(true) {
 			err = c.releaseInput()
 			if err != nil {
 				return err
 			}
 		}
-		c.handler.FramebufferUpdated(update)
+		c.handler.FramebufferUpdated(dirty)
 	}
 	return c.afterUpdate()
 }
@@ -669,16 +643,18 @@ func (c *Client) afterUpdate() error {
 	if pushing || mediaStream {
 		return nil
 	}
-	return c.send(framebufferUpdateRequestMessage(true, c.width, c.height))
+	return c.outbox.Push(framebufferUpdateRequestMessage(true, c.width, c.height), false)
 }
 
-func (c *Client) receiveRectangles(count int) (Update, error) {
-	var update Update
-	for i := 0; i < count; i++ {
+func (c *Client) receiveRectangles(count int) (Rectangle, error) {
+	var dirty Rectangle
+	var largest int
+	var encoding Encoding
+	for range count {
 		var header [12]byte
 		err := c.stream.readFull(header[:])
 		if err != nil {
-			return update, err
+			return dirty, err
 		}
 		rectangle := Rectangle{
 			X:        int(binary.BigEndian.Uint16(header[0:])),
@@ -692,16 +668,21 @@ func (c *Client) receiveRectangles(count int) (Update, error) {
 		}
 		err = c.receiveRectangle(rectangle)
 		if err != nil {
-			return update, E.Cause(err, "read ", rectangle.Encoding, " rectangle ", rectangle)
+			return dirty, E.Cause(err, "read ", rectangle.Encoding, " rectangle ", rectangle)
 		}
 		if rectangle.Encoding.carriesPixels() && !rectangle.Empty() {
 			bounds := image.Rect(rectangle.X, rectangle.Y, rectangle.X+rectangle.Width, rectangle.Y+rectangle.Height).Intersect(c.framebuffer.Bounds())
-			clipped := Rectangle{X: bounds.Min.X, Y: bounds.Min.Y, Width: bounds.Dx(), Height: bounds.Dy(), Encoding: rectangle.Encoding}
-			update.Dirty = update.Dirty.Union(clipped)
-			update.Rectangles = append(update.Rectangles, clipped)
+			clipped := Rectangle{X: bounds.Min.X, Y: bounds.Min.Y, Width: bounds.Dx(), Height: bounds.Dy()}
+			dirty = dirty.Union(clipped)
+			if area := clipped.Width * clipped.Height; area > largest {
+				largest, encoding = area, rectangle.Encoding
+			}
 		}
 	}
-	return update, nil
+	if largest > 0 {
+		c.pictureEncoding.Store(int64(encoding) + 1)
+	}
+	return dirty, nil
 }
 
 func (c *Client) receiveRectangle(rectangle Rectangle) error {
@@ -713,22 +694,6 @@ func (c *Client) receiveRectangle(rectangle Rectangle) error {
 		return c.resizeAndRefresh(rectangle.Width, rectangle.Height)
 	case EncodingExtendedDesktopSize:
 		return c.receiveExtendedDesktopSize(rectangle)
-	case EncodingDesktopName:
-		length, err := c.stream.u32()
-		if err != nil {
-			return err
-		}
-		kept := min(length, 1<<16)
-		name, err := c.stream.bytes(int(kept))
-		if err != nil {
-			return err
-		}
-		err = c.stream.discard(int(length - kept))
-		if err != nil {
-			return err
-		}
-		c.info.Name = decodeName(name)
-		return nil
 	case EncodingRichCursor:
 		return c.receiveRichCursor(rectangle)
 	case EncodingPointerPosition, EncodingCursorPosition:
@@ -789,7 +754,7 @@ func (c *Client) resizeAndRefresh(width, height int) error {
 	if err != nil || !changed || !c.running {
 		return err
 	}
-	return c.send(framebufferUpdateRequestMessage(false, c.width, c.height))
+	return c.outbox.Push(framebufferUpdateRequestMessage(false, c.width, c.height), false)
 }
 
 func (c *Client) receiveExtendedDesktopSize(rectangle Rectangle) error {
@@ -810,7 +775,7 @@ func (c *Client) receiveExtendedDesktopSize(rectangle Rectangle) error {
 
 func (c *Client) RequestRefresh() error {
 	width, height := c.FramebufferSize()
-	return c.send(framebufferUpdateRequestMessage(false, width, height))
+	return c.outbox.Push(framebufferUpdateRequestMessage(false, width, height), false)
 }
 
 func (c *Client) SetQuality(quality Quality) error {
@@ -821,7 +786,7 @@ func (c *Client) SetQuality(quality Quality) error {
 	if preparing {
 		return nil
 	}
-	err := c.send(setEncodingsMessage(c.encodings()))
+	err := c.outbox.Push(setEncodingsMessage(c.encodings()), false)
 	if err != nil {
 		return err
 	}
@@ -836,7 +801,7 @@ func (c *Client) SetMediaStream(enabled bool) error {
 	if preparing {
 		return nil
 	}
-	err := c.send(setEncodingsMessage(c.encodings()))
+	err := c.outbox.Push(setEncodingsMessage(c.encodings()), false)
 	if err != nil {
 		return err
 	}
@@ -851,7 +816,7 @@ func (c *Client) SetMode(mode Mode) error {
 	if c.info.Dialect != DialectApple {
 		return nil
 	}
-	return c.send(setModeMessage(mode))
+	return c.outbox.Push(setModeMessage(mode), false)
 }
 
 func (c *Client) Mode() Mode {
@@ -868,7 +833,7 @@ func (c *Client) SelectDisplay(id uint32) error {
 
 func (c *Client) rearm(width, height int) error {
 	for _, message := range c.updateRequests(width, height) {
-		err := c.send(message)
+		err := c.outbox.Push(message, false)
 		if err != nil {
 			return err
 		}
@@ -882,7 +847,7 @@ func (c *Client) updateRequests(width, height int) [][]byte {
 	c.access.Unlock()
 	if mediaStream {
 		messages := [][]byte{framebufferUpdateRequestMessage(false, 1, 1)}
-		if c.info.Accepts(0x09) {
+		if c.info.Accepts(ClientMessageAutoFramebufferUpdate) {
 			messages = append(messages, autoFramebufferUpdateMessage(uint32(time.Second/time.Microsecond), 1, 1))
 		}
 		return messages

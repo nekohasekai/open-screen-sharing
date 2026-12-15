@@ -31,10 +31,12 @@ nonisolated struct DecoderCapabilities: Sendable {
         maximumPixelRate = supportsHEVC ? Self.decoderMaximumPixelRate() : 0
     }
 
+    static let hdrPixelFormats: Int32 = 1 << 5
+
     var pixelFormats: Int32 {
         var formats: Int32 = (1 << 0) | (1 << 1)
         if supportsFullChroma { formats |= (1 << 3) | (1 << 4) }
-        if supportsHDR { formats |= 1 << 5 }
+        if supportsHDR { formats |= Self.hdrPixelFormats }
         return formats
     }
 

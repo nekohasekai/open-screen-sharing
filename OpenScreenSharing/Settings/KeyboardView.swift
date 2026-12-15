@@ -79,7 +79,7 @@ struct KeyboardView: View {
                                 }
                                 .buttonStyle(.borderless)
                                 .foregroundStyle(.secondary)
-                                .accessibilityLabel(Text("Delete Mapping"))
+                                .accessibilityLabel(Text("Delete"))
                             }
                         }
                         .onDelete { offsets in
@@ -205,7 +205,7 @@ private struct ShortcutGroupView: View {
                 }
                 .buttonStyle(.borderless)
                 .foregroundStyle(.secondary)
-                .accessibilityLabel(Text("Clear Shortcut"))
+                .accessibilityLabel(Text("Clear"))
             }
             ShortcutButton(isRecording: recording == target, title: title, shortcut: shortcut) {
                 recording = recording == target ? nil : target
@@ -243,17 +243,10 @@ private struct ShortcutGroupView: View {
 
     private func assign(_ shortcut: KeyShortcut, to action: ShortcutAction) {
         if let other = shortcuts.action(using: shortcut), other != action {
-            alert = AlertState(
-                title: String(localized: "Shortcut In Use"),
-                message: String(localized: "“\(shortcut.displayName)” is assigned to “\(other.title)”. Replacing removes it."),
-                actions: [
-                    AlertState.Action(label: String(localized: "Cancel"), role: .cancel) {},
-                    AlertState.Action(label: String(localized: "Replace"), role: nil, isDefault: true) {
-                        shortcuts.set(nil, for: other)
-                        shortcuts.set(shortcut, for: action)
-                    },
-                ]
-            )
+            alert = .shortcutInUse(String(localized: "“\(shortcut.displayName)” is assigned to “\(other.title)”. Replacing removes it.")) {
+                shortcuts.set(nil, for: other)
+                shortcuts.set(shortcut, for: action)
+            }
             return
         }
         let conflicts = MappingTarget.allCases.compactMap { target in
@@ -261,21 +254,16 @@ private struct ShortcutGroupView: View {
         }
         if !conflicts.isEmpty {
             let names = conflicts.map { $0.mapping.displayName(for: $0.target) }.formatted(.list(type: .and))
-            alert = AlertState(
-                title: String(localized: "Shortcut In Use"),
-                message: conflicts.count == 1
-                    ? String(localized: "“\(shortcut.displayName)” is mapped to \(names). Replacing removes that mapping.")
-                    : String(localized: "“\(shortcut.displayName)” is mapped to \(names). Replacing removes those mappings."),
-                actions: [
-                    AlertState.Action(label: String(localized: "Cancel"), role: .cancel) {},
-                    AlertState.Action(label: String(localized: "Replace"), role: nil, isDefault: true) {
-                        for conflict in conflicts {
-                            shortcuts.removeMapping(conflict.mapping.id, from: conflict.target)
-                        }
-                        shortcuts.set(shortcut, for: action)
-                    },
-                ]
-            )
+            let message =
+                conflicts.count == 1
+                ? String(localized: "“\(shortcut.displayName)” is mapped to \(names). Replacing removes that mapping.")
+                : String(localized: "“\(shortcut.displayName)” is mapped to \(names). Replacing removes those mappings.")
+            alert = .shortcutInUse(message) {
+                for conflict in conflicts {
+                    shortcuts.removeMapping(conflict.mapping.id, from: conflict.target)
+                }
+                shortcuts.set(shortcut, for: action)
+            }
             return
         }
         shortcuts.set(shortcut, for: action)
@@ -409,62 +397,42 @@ private struct KeyMappingEditor: View {
     }
 
     private func record(_ field: Field, _ press: ShortcutPress) -> Bool {
-        switch press {
-        case .cancel:
-            recording = nil
-        case .clear:
-            recording = nil
-            switch field {
-            case .trigger:
+        switch field {
+        case .trigger:
+            switch press {
+            case .cancel:
+                break
+            case .clear:
                 trigger = .unset
-            case .key(let stepID):
-                guard let index = steps.firstIndex(where: { $0.id == stepID }) else { break }
-                steps[index].clearKey()
-            }
-        case .shortcut(let shortcut):
-            switch field {
-            case .trigger:
+            case .shortcut(let shortcut):
                 guard shortcut.isValidTrigger else { return false }
-                recording = nil
                 trigger = shortcut
-            case .key(let stepID):
-                guard let index = steps.firstIndex(where: { $0.id == stepID }), steps[index].record(shortcut) else { return false }
-                recording = nil
+            #if os(macOS)
+            case .modifierChord:
+                return false
+            #endif
             }
-        #if os(macOS)
-        case .modifierChord:
-            return false
-        #endif
+        case .key(let stepID):
+            guard steps.record(press, step: stepID) else { return false }
         }
+        recording = nil
         return true
     }
 
     private func save() {
         let shortcut = trigger
         if let other = shortcuts.action(using: shortcut) {
-            alert = AlertState(
-                title: String(localized: "Shortcut In Use"),
-                message: String(localized: "“\(shortcut.displayName)” is assigned to “\(other.title)”. Replacing removes it."),
-                actions: [
-                    AlertState.Action(label: String(localized: "Cancel"), role: .cancel) {},
-                    AlertState.Action(label: String(localized: "Replace"), role: nil, isDefault: true) {
-                        shortcuts.set(nil, for: other)
-                        commit()
-                    },
-                ]
-            )
+            alert = .shortcutInUse(String(localized: "“\(shortcut.displayName)” is assigned to “\(other.title)”. Replacing removes it.")) {
+                shortcuts.set(nil, for: other)
+                commit()
+            }
         } else if let other = shortcuts.mapping(triggeredBy: shortcut, for: target), other.id != id {
-            alert = AlertState(
-                title: String(localized: "Shortcut In Use"),
-                message: String(localized: "“\(shortcut.displayName)” is mapped to \(other.displayName(for: target)). Replacing removes that mapping."),
-                actions: [
-                    AlertState.Action(label: String(localized: "Cancel"), role: .cancel) {},
-                    AlertState.Action(label: String(localized: "Replace"), role: nil, isDefault: true) {
-                        shortcuts.removeMapping(other.id, from: target)
-                        commit()
-                    },
-                ]
-            )
+            alert = .shortcutInUse(
+                String(localized: "“\(shortcut.displayName)” is mapped to \(other.displayName(for: target)). Replacing removes that mapping.")
+            ) {
+                shortcuts.removeMapping(other.id, from: target)
+                commit()
+            }
         } else {
             commit()
         }
@@ -477,5 +445,18 @@ private struct KeyMappingEditor: View {
             shortcuts.update(mapping, in: target)
         }
         dismiss()
+    }
+}
+
+private extension AlertState {
+    static func shortcutInUse(_ message: String, replace: @escaping () -> Void) -> AlertState {
+        AlertState(
+            title: String(localized: "Shortcut In Use"),
+            message: message,
+            actions: [
+                Action(label: String(localized: "Cancel"), role: .cancel) {},
+                Action(label: String(localized: "Replace"), role: nil, isDefault: true, perform: replace),
+            ]
+        )
     }
 }

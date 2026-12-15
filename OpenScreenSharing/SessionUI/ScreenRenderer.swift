@@ -217,7 +217,7 @@ final class ScreenRenderer {
     struct Frame {
         var pixelBuffer: CVPixelBuffer?
         var framebuffer: Framebuffer?
-        var strips: [CVPixelBuffer?]
+        var strips: [CVPixelBuffer]
         var stripHeight: Int
         var canvasHeight: Int
         var imageRect: CGRect
@@ -242,12 +242,9 @@ final class ScreenRenderer {
             guard let texture = makeTexture(pixelBuffer, retained: &retained) else { return false }
             images.append((texture, frame.imageRect, SIMD4<Float>(0, 0, 1, 1)))
         } else if !frame.strips.isEmpty {
-            guard frame.stripHeight > 0, frame.canvasHeight > 0,
-                frame.canvasHeight <= frame.stripHeight * frame.strips.count
-            else { return false }
             let canvasHeight = CGFloat(frame.canvasHeight)
             for (band, strip) in frame.strips.enumerated() {
-                guard let strip, let texture = makeTexture(strip, retained: &retained) else { return false }
+                guard let texture = makeTexture(strip, retained: &retained) else { return false }
                 let top = CGFloat(band * frame.stripHeight)
                 let visible = min(CGFloat(frame.stripHeight), canvasHeight - top)
                 guard visible > 0 else { continue }
@@ -276,7 +273,7 @@ final class ScreenRenderer {
                 texture, inversion, cursorRect, mipmapped ? mipmappedSampler : sampler(pixelsPerTexel: frame.pixelsPerCursorPixel), material
             )
         }
-        configure(layer, for: frame.pixelBuffer ?? frame.strips.compactMap { $0 }.first)
+        configure(layer, for: frame.pixelBuffer ?? frame.strips.first)
         let pipelines = isHDR ? hdrPipelines : standardPipelines
         guard let drawable = layer.nextDrawable(), let commandBuffer = commandQueue.makeCommandBuffer() else { return false }
         let pass = MTLRenderPassDescriptor()
@@ -286,17 +283,19 @@ final class ScreenRenderer {
         pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
         guard let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: pass) else { return false }
         let sampler = self.sampler(pixelsPerTexel: frame.pixelsPerImagePixel)
-        func setQuad(_ rect: CGRect) {
+        func setQuad(_ rect: CGRect, textureRect: SIMD4<Float> = SIMD4<Float>(0, 0, 1, 1)) {
             var position = ndc(rect, in: frame.viewSize)
-            var textureRect = SIMD4<Float>(0, 0, 1, 1)
+            var textureRect = textureRect
             encoder.setVertexBytes(&position, length: MemoryLayout<SIMD4<Float>>.size, index: 0)
             encoder.setVertexBytes(&textureRect, length: MemoryLayout<SIMD4<Float>>.size, index: 1)
         }
         func drawContent(dx: CGFloat, dy: CGFloat, drawsCursor: Bool) {
             for image in images {
-                draw(
-                    image.texture, in: image.rect.offsetBy(dx: dx, dy: dy), textureRect: image.textureRect, viewSize: frame.viewSize,
-                    sampler: sampler, pipeline: pipelines.screen, encoder: encoder)
+                encoder.setRenderPipelineState(pipelines.screen)
+                setQuad(image.rect.offsetBy(dx: dx, dy: dy), textureRect: image.textureRect)
+                encoder.setFragmentTexture(image.texture, index: 0)
+                encoder.setFragmentSamplerState(sampler, index: 0)
+                encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
             }
             guard drawsCursor, let drawnCursor else { return }
             setQuad(drawnCursor.rect.offsetBy(dx: dx, dy: dy))
@@ -400,20 +399,6 @@ final class ScreenRenderer {
         guard name != colorSpaceName || name == nil else { return }
         colorSpaceName = name
         layer.colorspace = colorSpace
-    }
-
-    private func draw(
-        _ texture: MTLTexture, in rect: CGRect, textureRect: SIMD4<Float>, viewSize: CGSize, sampler: MTLSamplerState,
-        pipeline: MTLRenderPipelineState, encoder: MTLRenderCommandEncoder
-    ) {
-        encoder.setRenderPipelineState(pipeline)
-        var position = ndc(rect, in: viewSize)
-        var coordinates = textureRect
-        encoder.setVertexBytes(&position, length: MemoryLayout<SIMD4<Float>>.size, index: 0)
-        encoder.setVertexBytes(&coordinates, length: MemoryLayout<SIMD4<Float>>.size, index: 1)
-        encoder.setFragmentTexture(texture, index: 0)
-        encoder.setFragmentSamplerState(sampler, index: 0)
-        encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
     }
 
     private func sampler(pixelsPerTexel: CGFloat) -> MTLSamplerState {
@@ -602,23 +587,16 @@ final class ScreenPresenter {
             presentationTimer?.schedule(deadline: .now() + max(midpoint - CACurrentMediaTime(), 0), leeway: .microseconds(100))
             return
         }
-        let snapshot = pipeline.consume(through: displayLink?.timestamp ?? CACurrentMediaTime())
-        if let snapshot {
-            lastSnapshot = snapshot
-        }
-        guard snapshot != nil || needsRender else {
-            idleFrames += 1
-            if idleFrames > 30 { displayLink?.isPaused = true }
-            return
-        }
-        idleFrames = 0
-        renderedThisFrame = true
-        needsRender = !render()
+        present(through: displayLink?.timestamp ?? CACurrentMediaTime())
     }
 
     private func presentScheduledFrames() {
         guard !screen.isOccluded else { return }
-        let snapshot = pipeline.consume(through: presentationTick)
+        present(through: presentationTick)
+    }
+
+    private func present(through time: CFTimeInterval) {
+        let snapshot = pipeline.consume(through: time)
         if let snapshot {
             lastSnapshot = snapshot
         }
@@ -793,7 +771,7 @@ extension ScreenPresenter {
                 var y = Int(point.y.rounded(.down))
                 guard x >= 0, y >= 0, x < snapshot.width, y < snapshot.height else { continue }
                 var buffer = snapshot.pixelBuffer
-                if buffer == nil, snapshot.stripHeight > 0, y / snapshot.stripHeight < snapshot.strips.count {
+                if buffer == nil, !snapshot.strips.isEmpty, y / snapshot.stripHeight < snapshot.strips.count {
                     buffer = snapshot.strips[y / snapshot.stripHeight]
                     y %= snapshot.stripHeight
                 }

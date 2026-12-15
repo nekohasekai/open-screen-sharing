@@ -10,7 +10,6 @@ using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
-using Microsoft.UI.Xaml.Media;
 using Windows.System;
 
 namespace Io.Nekohasekai.ScreenSharing.Home;
@@ -26,7 +25,7 @@ public sealed partial class ComputersView : UserControl, INotifyPropertyChanged
     private const double CardLabelSpacing = 8;
 
     private ComputerItem? _selected;
-    private ComputerItem? _menuItem;
+    private ComputerItem _menuItem = null!;
     private double _labelHeight;
     private bool _isApplyingSelection;
     private bool _hasFocusedInitially;
@@ -148,25 +147,22 @@ public sealed partial class ComputersView : UserControl, INotifyPropertyChanged
 
     private void UpdateGridLayout()
     {
-        if (CardsGrid.ItemsPanelRoot is not ItemsWrapGrid panel || ContentRoot.ActualWidth <= 0)
+        var width = ContentRoot.ActualWidth - (SideMargin * 2);
+        if (CardsGrid.ItemsPanelRoot is not ItemsWrapGrid panel || width <= 0)
         {
             return;
         }
 
         var count = Items.Count;
         var labelHeight = _labelHeight + CardLabelSpacing;
-        var width = ContentRoot.ActualWidth - (SideMargin * 2);
         var height = ContentRoot.ActualHeight - (GridPadding * 2);
-        if (width <= 0)
-        {
-            return;
-        }
         var maxColumns = Math.Max(1, (int)((width + CardSpacing) / (MinCardWidth + CardSpacing)));
-        var minColumns = Math.Clamp((int)Math.Ceiling((width + CardSpacing) / (MaxCardWidth + CardSpacing)), 1, Math.Max(1, Math.Min(count, maxColumns)));
+        var columnLimit = Math.Max(1, Math.Min(count, maxColumns));
+        var minColumns = Math.Clamp((int)Math.Ceiling((width + CardSpacing) / (MaxCardWidth + CardSpacing)), 1, columnLimit);
 
         var columns = 0;
         double? fixedWidth = null;
-        for (var candidate = minColumns; candidate <= Math.Max(1, Math.Min(count, maxColumns)); candidate++)
+        for (var candidate = minColumns; candidate <= columnLimit; candidate++)
         {
             var rows = (count + candidate - 1) / candidate;
             var candidateWidth = (width - (CardSpacing * (candidate - 1))) / candidate;
@@ -192,21 +188,9 @@ public sealed partial class ComputersView : UserControl, INotifyPropertyChanged
         }
 
         var cardWidth = Math.Clamp(fixedWidth ?? Math.Floor((width - (CardSpacing * (columns - 1))) / columns), 1, MaxCardWidth);
-
-        var itemWidth = cardWidth + CardSpacing - 0.01;
-        var itemHeight = Math.Round(cardWidth / ComputerCard.AspectRatio) + labelHeight + RowSpacing;
-        if (panel.MaximumRowsOrColumns != columns)
-        {
-            panel.MaximumRowsOrColumns = columns;
-        }
-        if (Math.Abs(panel.ItemWidth - itemWidth) > 0.001 || double.IsNaN(panel.ItemWidth))
-        {
-            panel.ItemWidth = itemWidth;
-        }
-        if (Math.Abs(panel.ItemHeight - itemHeight) > 0.001 || double.IsNaN(panel.ItemHeight))
-        {
-            panel.ItemHeight = itemHeight;
-        }
+        panel.MaximumRowsOrColumns = columns;
+        panel.ItemWidth = cardWidth + CardSpacing - 0.01;
+        panel.ItemHeight = Math.Round(cardWidth / ComputerCard.AspectRatio) + labelHeight + RowSpacing;
     }
 
     private ListViewBase ActiveCollection => IsGridLayout ? CardsGrid : RowsList;
@@ -249,13 +233,6 @@ public sealed partial class ComputersView : UserControl, INotifyPropertyChanged
         }
     }
 
-    private static ComputerItem? ItemFrom(object? source) =>
-        (source as DependencyObject).AncestorsAndSelf()
-            .OfType<FrameworkElement>()
-            .Select(element => element.DataContext)
-            .OfType<ComputerItem>()
-            .FirstOrDefault();
-
     private static (SelectorItem Container, ComputerItem Item)? ContainerAndItemFrom(ListViewBase collection, object? source)
     {
         foreach (var current in (source as DependencyObject).AncestorsAndSelf().TakeWhile(element => !ReferenceEquals(element, collection)))
@@ -270,23 +247,24 @@ public sealed partial class ComputersView : UserControl, INotifyPropertyChanged
 
     private void OnCollectionTapped(object sender, TappedRoutedEventArgs e)
     {
-        if (ItemFrom(e.OriginalSource) is null && !(e.OriginalSource as DependencyObject).AncestorsAndSelf().OfType<ScrollBar>().Any())
+        var collection = (ListViewBase)sender;
+        if (ContainerAndItemFrom(collection, e.OriginalSource) is null && !(e.OriginalSource as DependencyObject).AncestorsAndSelf().OfType<ScrollBar>().Any())
         {
             ApplySelection(null);
-            ((ListViewBase)sender).Focus(FocusState.Pointer);
+            collection.Focus(FocusState.Pointer);
         }
     }
 
     private void OnCollectionDoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {
-        if (ItemFrom(e.OriginalSource) is not { } item)
+        if (ContainerAndItemFrom((ListViewBase)sender, e.OriginalSource) is not { Item: var item })
         {
             return;
         }
         var selection = SelectedItems;
         foreach (var opened in selection.Contains(item) ? selection : [item])
         {
-            SessionWindowManager.OpenSession(new SessionLaunchRequest(opened.Computer));
+            SessionWindowManager.OpenSession(new SessionRoute(opened.Computer));
         }
         e.Handled = true;
     }
@@ -344,7 +322,7 @@ public sealed partial class ComputersView : UserControl, INotifyPropertyChanged
             case VirtualKey.Enter when noModifiers && SelectedItems is { Length: > 0 } selection:
                 foreach (var item in selection)
                 {
-                    SessionWindowManager.OpenSession(new SessionLaunchRequest(item.Computer));
+                    SessionWindowManager.OpenSession(new SessionRoute(item.Computer));
                 }
                 e.Handled = true;
                 break;
@@ -375,29 +353,12 @@ public sealed partial class ComputersView : UserControl, INotifyPropertyChanged
     private void OnListLayoutClick(object sender, RoutedEventArgs e) =>
         AppSettings.Shared.ComputerLayout = ComputerLayout.List;
 
-    private void OnConnectMenuClick(object sender, RoutedEventArgs e)
-    {
-        if (_menuItem is { } item)
-        {
-            SessionWindowManager.OpenSession(new SessionLaunchRequest(item.Computer));
-        }
-    }
+    private void OnConnectMenuClick(object sender, RoutedEventArgs e) =>
+        SessionWindowManager.OpenSession(new SessionRoute(_menuItem.Computer));
 
-    private void OnEditMenuClick(object sender, RoutedEventArgs e)
-    {
-        if (_menuItem is { } item)
-        {
-            EditRequested?.Invoke(this, item.Computer);
-        }
-    }
+    private void OnEditMenuClick(object sender, RoutedEventArgs e) => EditRequested?.Invoke(this, _menuItem.Computer);
 
-    private void OnDeleteMenuClick(object sender, RoutedEventArgs e)
-    {
-        if (_menuItem is { } item)
-        {
-            PromptDelete(item.Computer);
-        }
-    }
+    private void OnDeleteMenuClick(object sender, RoutedEventArgs e) => PromptDelete(_menuItem.Computer);
 
     private void PromptDelete(Computer computer)
     {
@@ -408,7 +369,7 @@ public sealed partial class ComputersView : UserControl, INotifyPropertyChanged
                 new AlertAction(L.Tr("Delete"), AlertRole.Destructive, Perform: () => DeleteComputer(computer)),
                 new AlertAction(L.Tr("Cancel"), AlertRole.Cancel, IsDefault: true),
             ]);
-        _ = Dialogs.ShowAlertAsync(alert, XamlRoot);
+        _ = Dialogs.ShowAlertAsync(alert);
     }
 
     private void DeleteComputer(Computer computer)
@@ -419,7 +380,7 @@ public sealed partial class ComputersView : UserControl, INotifyPropertyChanged
         }
         catch (Exception error)
         {
-            _ = Dialogs.ShowAlertAsync(AlertState.Failure(L.Tr("Delete Failed"), error), XamlRoot);
+            _ = Dialogs.ShowAlertAsync(AlertState.Failure(L.Tr("Delete Failed"), error));
         }
     }
 

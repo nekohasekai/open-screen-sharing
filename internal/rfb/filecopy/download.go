@@ -12,21 +12,13 @@ import (
 	E "github.com/sagernet/sing/common/exceptions"
 )
 
-type Kind int
-
-const (
-	File Kind = iota
-	Folder
-	Link
-)
-
-type Item struct {
-	Path       string
-	Kind       Kind
-	Mode       fs.FileMode
-	Modified   time.Time
-	Accessed   time.Time
-	LinkTarget string
+type receivedItem struct {
+	path       string
+	itemType   uint8
+	mode       fs.FileMode
+	modified   time.Time
+	accessed   time.Time
+	linkTarget string
 }
 
 const maximumUncompressedSize = 16 << 20
@@ -62,7 +54,7 @@ func (m *Manager) Download(ctx context.Context, source string, directory string,
 		messages: make(chan received, 32),
 		folders:  []string{""},
 	}
-	transfer := newTransfer(m, FromMac, onProgress)
+	transfer := newTransfer(m, fromMac, onProgress)
 	transfer.handler = job
 	job.transfer = transfer
 	err := m.register(transfer)
@@ -92,7 +84,7 @@ func (d *download) run(ctx context.Context) {
 		d.writer.Close()
 		d.writer = nil
 	}
-	err = E.Errors(err, d.receiver.Finish(err))
+	err = E.Errors(err, d.receiver.finish(err))
 	d.transfer.finish(Result{Name: d.rootName}, err)
 }
 
@@ -180,22 +172,18 @@ func (d *download) newItem(body []byte) error {
 	if err != nil {
 		return err
 	}
-	item := Item{
-		Mode:     fileModeFromPOSIX(wire.mode),
-		Modified: wire.modified,
-		Accessed: wire.accessed,
+	item := receivedItem{
+		itemType: wire.itemType,
+		mode:     fileModeFromPOSIX(wire.mode),
+		modified: wire.modified,
+		accessed: wire.accessed,
 	}
 	name := wire.name
 	switch wire.itemType {
-	case itemTypeFile:
-		item.Kind = File
-		name = carbonName(name)
-	case itemTypeFolder:
-		item.Kind = Folder
+	case itemTypeFile, itemTypeFolder:
 		name = carbonName(name)
 	case itemTypeLink:
-		item.Kind = Link
-		item.LinkTarget = wire.linkTarget
+		item.linkTarget = wire.linkTarget
 	default:
 		return E.New("filecopy: unknown item type ", wire.itemType)
 	}
@@ -206,31 +194,31 @@ func (d *download) newItem(body []byte) error {
 	if level >= len(d.folders) || (level == 0 && d.rootName != "") {
 		return E.New("filecopy: item ", strconv.Quote(name), " at level ", level, " outside its folder")
 	}
-	item.Path = name
+	item.path = name
 	if level > 0 {
-		item.Path = d.folders[level] + "/" + name
+		item.path = d.folders[level] + "/" + name
 	}
 	d.folders = d.folders[:level+1]
-	if item.Kind == Folder {
-		d.folders = append(d.folders, item.Path)
+	if item.itemType == itemTypeFolder {
+		d.folders = append(d.folders, item.path)
 	}
 	if level == 0 {
 		d.rootName = name
 	}
-	d.itemPath = item.Path
+	d.itemPath = item.path
 	var linkSize int64
-	if item.Kind == Link {
+	if item.itemType == itemTypeLink {
 		linkSize = int64(wire.dataSize)
 	}
 	d.transfer.update(func(progress *Progress) {
-		progress.Item = item.Path
+		progress.Item = item.path
 		progress.Transferred += linkSize
 	})
-	writer, err := d.receiver.Item(item)
+	writer, err := d.receiver.create(item)
 	if err != nil {
 		return err
 	}
-	if item.Kind != File {
+	if item.itemType != itemTypeFile {
 		return nil
 	}
 	d.writer = writer

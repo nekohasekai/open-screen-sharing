@@ -16,7 +16,7 @@ public sealed partial class SessionController
     private string _username = "";
     private bool _remembersPassword;
 
-    public CredentialPrompt? CurrentCredentialPrompt
+    public CredentialPrompt? CredentialPrompt
     {
         get => _credentialPrompt;
         private set
@@ -26,7 +26,7 @@ public sealed partial class SessionController
                 return;
             }
             _credentialPrompt = value;
-            Notify(nameof(CurrentCredentialPrompt));
+            Notify(nameof(CredentialPrompt));
         }
     }
 
@@ -41,11 +41,11 @@ public sealed partial class SessionController
 
     private void AskForCredentials(string username, SessionFailure? failure = null)
     {
-        Phase = SessionPhase.Connecting;
+        Phase = new SessionPhase.Connecting();
         var endpoints = ConfiguredEndpoints();
         if (_server is { } knownServer && (failure is not null || endpoints.Count <= 1))
         {
-            if (failure is null && endpoints.Count > 0)
+            if (failure is null)
             {
                 _activeAddress = endpoints[0].Address;
                 _networkConfiguration = endpoints[0].NetworkConfiguration;
@@ -60,29 +60,12 @@ public sealed partial class SessionController
 
         if (endpoints.Count > 1)
         {
-            var trusted = _trustedFingerprint;
-            _ = ResolveAsync();
-
-            async Task ResolveAsync()
+            ResolveRoute(endpoints, route =>
             {
-                var result = await ProbeAsync(token => ServerProber.ResolveRouteAsync(endpoints, Route.RemoteProtocol, trusted, cancellationToken: token));
-                if (_phase is not SessionPhase.ConnectingPhase)
-                {
-                    return;
-                }
-                switch (result)
-                {
-                    case ProbeResult<ResolvedRoute>.Success ok:
-                        _activeAddress = ok.Value.Endpoint.Address;
-                        _networkConfiguration = ok.Value.Endpoint.NetworkConfiguration;
-                        _server = ok.Value.Authentication;
-                        PresentCredentialPrompt(ok.Value.Authentication, ok.Value.Endpoint, username, failure);
-                        break;
-                    case ProbeResult<ResolvedRoute>.Failure err:
-                        Phase = SessionPhase.Failed(err.Error);
-                        break;
-                }
-            }
+                _activeAddress = route.Endpoint.Address;
+                _networkConfiguration = route.Endpoint.NetworkConfiguration;
+                PresentCredentialPrompt(route.Authentication, route.Endpoint, username, failure);
+            });
             return;
         }
 
@@ -92,7 +75,7 @@ public sealed partial class SessionController
         async Task ProbeServerAsync()
         {
             var result = await ProbeAsync(token => ServerProber.ProbeAsync(target.Address.Host, target.Address.Port, Route.RemoteProtocol, cancellationToken: token));
-            if (_phase is not SessionPhase.ConnectingPhase)
+            if (_phase is not SessionPhase.Connecting)
             {
                 return;
             }
@@ -106,7 +89,7 @@ public sealed partial class SessionController
                     PresentCredentialPrompt(ok.Value.Authentication, resolved, username, failure);
                     break;
                 case ProbeResult<ProbedServer>.Failure err:
-                    Phase = SessionPhase.Failed(err.Error);
+                    Phase = new SessionPhase.Failed(err.Error);
                     break;
             }
         }
@@ -127,19 +110,19 @@ public sealed partial class SessionController
         CredentialPromptForm form;
         if (server.Account || server.RequestPermission)
         {
-            form = CredentialPromptForm.Account(server.RequestPermission);
+            form = new CredentialPromptForm.Account(server.RequestPermission);
         }
         else if (server.VncPassword)
         {
-            form = CredentialPromptForm.Password;
+            form = new CredentialPromptForm.Password();
         }
         else
         {
-            Phase = SessionPhase.Failed(new SessionFailure(SessionFailureKind.Unsupported));
+            Phase = new SessionPhase.Failed(new SessionFailure(SessionFailureKind.Unsupported));
             return;
         }
 
-        CurrentCredentialPrompt = new CredentialPrompt(
+        CredentialPrompt = new CredentialPrompt(
             Id: Guid.NewGuid(),
             Form: form,
             Username: username,
@@ -147,17 +130,17 @@ public sealed partial class SessionController
             Failed: failure is not null,
             ErrorMessage: failure?.Message ?? "",
             Server: new ProbedServer(endpoint.Address, Route.RemoteProtocol, server, _trustedFingerprint),
-            ComputerID: _computerId,
+            ComputerId: _computerId,
             AllowsUnverifiedLogin: _allowsUnverifiedLogin);
     }
 
     public void SubmitCredentials(SessionCredentials credentials, bool remember)
     {
-        CurrentCredentialPrompt = null;
+        CredentialPrompt = null;
         _passwordUpdate = credentials switch
         {
-            SessionCredentials.AccountCredentials account => remember ? new PasswordUpdate.SavePassword(account.Password) : PasswordUpdate.Delete,
-            SessionCredentials.VncPasswordCredentials vnc when remember && string.IsNullOrEmpty(_username) => new PasswordUpdate.SavePassword(vnc.Password),
+            SessionCredentials.Account account => remember ? new PasswordUpdate.SavePassword(account.Password) : PasswordUpdate.Delete,
+            SessionCredentials.VncPassword vnc when remember && string.IsNullOrEmpty(_username) => new PasswordUpdate.SavePassword(vnc.Password),
             _ => PasswordUpdate.Keep,
         };
         _remembersPassword = remember;
@@ -166,7 +149,7 @@ public sealed partial class SessionController
 
     public void CancelCredentials()
     {
-        CurrentCredentialPrompt = null;
+        CredentialPrompt = null;
         Close();
     }
 

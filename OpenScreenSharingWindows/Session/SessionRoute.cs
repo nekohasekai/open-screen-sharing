@@ -3,7 +3,7 @@ using Io.Nekohasekai.ScreenSharing.Model;
 namespace Io.Nekohasekai.ScreenSharing.Session;
 
 public sealed record SessionRoute(
-    Guid ComputerID,
+    Guid ComputerId,
     string Name,
     ComputerAddress Address,
     RemoteProtocol RemoteProtocol,
@@ -13,19 +13,18 @@ public sealed record SessionRoute(
     string? Model,
     bool UsesHighPerformance)
 {
-    public static SessionRoute FromRequest(SessionLaunchRequest request)
-    {
-        var computer = request.Computer;
-        return new SessionRoute(
-            ComputerID: computer.Id,
+    public SessionRoute(Computer computer)
+        : this(
+            ComputerId: computer.Id,
             Name: computer.DisplayName,
             Address: computer.Address,
             RemoteProtocol: computer.RemoteProtocol,
-            Username: request.Username ?? (string.IsNullOrEmpty(computer.Username) ? null : computer.Username),
-            Credentials: request.Credentials,
-            Server: request.Server,
+            Username: string.IsNullOrEmpty(computer.Username) ? null : computer.Username,
+            Credentials: null,
+            Server: null,
             Model: string.IsNullOrWhiteSpace(computer.Model) ? null : computer.Model.Trim(),
-            UsesHighPerformance: computer.UsesHighPerformance);
+            UsesHighPerformance: computer.UsesHighPerformance)
+    {
     }
 
     public RemotePlatform? KnownPlatform =>

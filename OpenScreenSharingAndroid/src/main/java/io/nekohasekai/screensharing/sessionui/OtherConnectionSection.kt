@@ -15,7 +15,7 @@ import io.nekohasekai.screensharing.session.SessionCredentials
 import java.util.UUID
 
 @Composable
-fun OtherConnectionSection(computerID: UUID?, signIn: (SessionCredentials) -> Unit, enabled: Boolean = true) {
+fun OtherConnectionSection(computerID: UUID?, signIn: (SessionCredentials) -> Unit, enabled: Boolean) {
     val saved = ComputerStore.computers.filter { it.authenticates && it.username.isNotEmpty() && it.password.isNotEmpty() }
     val seen = saved.filter { it.id == computerID }.mapTo(mutableSetOf()) { it.savedAccount }
     val computers = saved.filter { seen.add(it.savedAccount) }

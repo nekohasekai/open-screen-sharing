@@ -16,7 +16,6 @@ import io.nekohasekai.screensharing.model.SessionQuality
 import io.nekohasekai.screensharing.session.ClipboardContent
 import io.nekohasekai.screensharing.session.CursorShape
 import io.nekohasekai.screensharing.session.DisplaySelection
-import io.nekohasekai.screensharing.session.Framebuffer
 import io.nekohasekai.screensharing.session.GesturePhase
 import io.nekohasekai.screensharing.session.MacCursorAssets
 import io.nekohasekai.screensharing.session.MacKey
@@ -102,8 +101,6 @@ class DemoRemoteSession(
 
     override fun startHighPerformance() {}
 
-    override fun startHighPerformanceWithConnection() {}
-
     private fun show(bitmap: Bitmap, mode: VirtualDisplayMode) {
         if (mode != requested) return
         val width = mode.pixelWidth
@@ -123,7 +120,6 @@ class DemoRemoteSession(
         }
         val pixels = IntArray(width * height)
         scaled.getPixels(pixels, 0, width, 0, 0, width, height)
-        // uploadFramebuffer swizzles R<->B, so buffer stores 0xAARRGGBB in little-endian BGRA order.
         val intBuf = framebuffer.buffer.duplicate().apply {
             clear()
             order(ByteOrder.LITTLE_ENDIAN)

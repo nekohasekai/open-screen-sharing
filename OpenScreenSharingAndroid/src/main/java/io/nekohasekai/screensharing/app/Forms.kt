@@ -18,8 +18,13 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -32,11 +37,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.window.core.layout.WindowSizeClass
+import io.nekohasekai.screensharing.R
 
 @Composable
 fun FormDialog(onDismissRequest: () -> Unit, content: @Composable () -> Unit) {
@@ -50,7 +57,7 @@ fun FormDialog(onDismissRequest: () -> Unit, content: @Composable () -> Unit) {
             if (fullScreen) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface, content = content)
             } else {
-                val colors = PageColors(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.colorScheme.surfaceContainerHigh, floating = true)
+                val colors = PageColors(MaterialTheme.colorScheme.surfaceContainerLow, MaterialTheme.colorScheme.surfaceContainerHigh)
                 CompositionLocalProvider(LocalPageColors provides colors) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Surface(
@@ -134,5 +141,19 @@ fun FormButton(text: String, enabled: Boolean = true, onClick: () -> Unit) {
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+fun BackButton(onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+    }
+}
+
+@Composable
+fun CloseButton(onClick: () -> Unit, label: String = stringResource(R.string.close)) {
+    IconButton(onClick = onClick) {
+        Icon(Icons.Filled.Close, contentDescription = label)
     }
 }

@@ -32,8 +32,6 @@ struct RemoteScreenView: UIViewRepresentable {
 final class RemoteScreenUIView: UIView, RemoteScreen {
     override class var layerClass: AnyClass { CAMetalLayer.self }
 
-    private static let minimumZoom: CGFloat = 0.25
-
     private unowned let controller: SessionController
     private var presenter: ScreenPresenter!
     let keyInput = KeyInputProxy()
@@ -45,9 +43,7 @@ final class RemoteScreenUIView: UIView, RemoteScreen {
     private(set) var input: ScreenInput!
     private(set) var windowTracker: ScreenWindowTracker!
 
-    private(set) var zoom: CGFloat = 1
-    private var viewportCenter: CGPoint?
-    private var keyboardLift: CGFloat = 0
+    private var viewportState = ScreenViewport.State()
     private var keyboardTop: CGFloat?
     var lastNativeTap: CGPoint?
     fileprivate(set) var hasInputArea = false {
@@ -133,11 +129,11 @@ final class RemoteScreenUIView: UIView, RemoteScreen {
         if controller.scaleMode == .actualSize {
             applyScale(.actualSize)
         }
-        clampCenter()
+        viewport.clampCenter()
         let top = coveredKeyboardTop
         if top != keyboardTop {
             keyboardTop = top
-            keyboardLift = 0
+            viewportState.lift = 0
             liftAboveKeyboard()
         }
         setNeedsRender()
@@ -171,13 +167,7 @@ final class RemoteScreenUIView: UIView, RemoteScreen {
             loupe.isHidden = true
             return nil
         }
-        let scale = contentScaleFactor
-        func pixelAligned(_ rect: CGRect) -> CGRect {
-            CGRect(
-                x: (rect.minX * scale).rounded() / scale, y: (rect.minY * scale).rounded() / scale,
-                width: (rect.width * scale).rounded() / scale, height: (rect.height * scale).rounded() / scale)
-        }
-        let aligned = LoupeSpot(source: pixelAligned(spot.source), frame: pixelAligned(spot.frame))
+        let aligned = spot.pixelAligned(scale: contentScaleFactor)
         loupe.show(content: aligned.frame)
         return aligned
     }
@@ -191,7 +181,7 @@ final class RemoteScreenUIView: UIView, RemoteScreen {
     }
 
     func setNeedsRender() {
-        updateLetterbox()
+        controller.letterbox = measureLetterbox()
         var obstructions = windowTracker.obstructions
         obstructions.areaHeight = bounds.height
         if controller.screenObstructions != obstructions {
@@ -201,11 +191,6 @@ final class RemoteScreenUIView: UIView, RemoteScreen {
             windowTracker.fillsScreen
             ? windowTracker.obstructions.topCornerInset(left: effectiveUserInterfaceLayoutDirection == .rightToLeft, in: bounds) : nil
         presenter.setNeedsRender()
-    }
-
-    private func updateLetterbox() {
-        let letterbox = measureLetterbox()
-        controller.letterbox = letterbox
     }
 
     private func measureLetterbox() -> Letterbox? {
@@ -236,18 +221,20 @@ final class RemoteScreenUIView: UIView, RemoteScreen {
         if controller.scaleMode == .actualSize {
             applyScale(.actualSize)
         } else if controller.scaleMode == .fit {
-            zoom = 1
-            viewportCenter = nil
+            viewport.fit()
         }
-        clampCenter()
+        viewport.clampCenter()
         liftAboveKeyboard()
         setNeedsRender()
     }
 
 
-    private var imageSize: CGSize {
-        let size = controller.imageSize
-        return size.width > 0 && size.height > 0 ? size : CGSize(width: 16, height: 10)
+    private var viewport: ScreenViewport {
+        get {
+            ScreenViewport(
+                state: viewportState, imageSize: controller.imageSize, bounds: bounds, fitArea: fitArea, pixelScale: contentScaleFactor)
+        }
+        set { viewportState = newValue.state }
     }
 
     private var fitArea: CGRect {
@@ -270,115 +257,47 @@ final class RemoteScreenUIView: UIView, RemoteScreen {
 
     private func liftAboveKeyboard() {
         guard let keyboardTop else {
-            keyboardLift = 0
+            viewportState.lift = 0
             return
         }
         let margin: CGFloat = 48
         let rect = imageRect
         let inputY = rect.minY + textInputPosition.y * displayScale
-        let highest = max(0, rect.maxY + keyboardLift - keyboardTop)
+        let highest = max(0, rect.maxY + viewportState.lift - keyboardTop)
+        var lift = viewportState.lift
         if inputY > keyboardTop - margin {
-            keyboardLift += inputY - (keyboardTop - margin)
+            lift += inputY - (keyboardTop - margin)
         } else if inputY < fitArea.minY + margin {
-            keyboardLift += inputY - (fitArea.minY + margin)
+            lift += inputY - (fitArea.minY + margin)
         }
-        keyboardLift = min(max(keyboardLift, 0), highest)
+        viewportState.lift = min(max(lift, 0), highest)
     }
 
-    private var fitScale: CGFloat {
-        let area = fitArea
-        let scale = min(area.width / imageSize.width, area.height / imageSize.height)
-        let devicePixels = scale * contentScaleFactor
-        return devicePixels >= 1 && devicePixels < 1.01 ? 1 / contentScaleFactor : scale
+    var zoom: CGFloat {
+        viewportState.zoom
     }
 
     var displayScale: CGFloat {
-        fitScale * zoom
-    }
-
-    private var maximumZoom: CGFloat {
-        max(4, (8 / contentScaleFactor) / max(fitScale, 0.0001))
-    }
-
-    private var actualSizeZoom: CGFloat {
-        (1 / contentScaleFactor) / max(fitScale, 0.0001)
+        viewport.displayScale
     }
 
     var imageRect: CGRect {
-        let scale = displayScale
-        let size = CGSize(width: imageSize.width * scale, height: imageSize.height * scale)
-        let area = fitArea
-        var origin = CGPoint(x: area.midX - size.width / 2, y: area.midY - size.height / 2)
-        if let center = viewportCenter {
-            origin = CGPoint(x: bounds.midX - center.x * scale, y: bounds.midY - center.y * scale)
-        }
-        origin.y -= keyboardLift
-        origin.x = (origin.x * contentScaleFactor).rounded() / contentScaleFactor
-        origin.y = (origin.y * contentScaleFactor).rounded() / contentScaleFactor
-        return CGRect(origin: origin, size: size)
-    }
-
-    private func clampCenter() {
-        guard let center = viewportCenter else { return }
-        let scale = displayScale
-        let area = fitArea
-        func clamp(_ center: CGFloat, image: CGFloat, area: ClosedRange<CGFloat>, bounds: ClosedRange<CGFloat>) -> CGFloat {
-            let size = image * scale
-            let middle = (bounds.lowerBound + bounds.upperBound) / 2
-            let origins: ClosedRange<CGFloat>
-            if size > bounds.upperBound - bounds.lowerBound {
-                origins = (bounds.upperBound - size)...bounds.lowerBound
-            } else if size > area.upperBound - area.lowerBound {
-                let centered = (area.lowerBound + area.upperBound - size) / 2
-                origins = centered...centered
-            } else {
-                origins = area.lowerBound...(area.upperBound - size)
-            }
-            let origin = min(max(middle - center * scale, origins.lowerBound), origins.upperBound)
-            return (middle - origin) / scale
-        }
-        viewportCenter = CGPoint(
-            x: clamp(center.x, image: imageSize.width, area: area.minX...area.maxX, bounds: bounds.minX...bounds.maxX),
-            y: clamp(center.y, image: imageSize.height, area: area.minY...area.maxY, bounds: bounds.minY...bounds.maxY)
-        )
-    }
-
-    private func currentCenter() -> CGPoint {
-        let rect = imageRect.offsetBy(dx: 0, dy: keyboardLift)
-        let scale = displayScale
-        return CGPoint(x: (bounds.midX - rect.minX) / scale, y: (bounds.midY - rect.minY) / scale)
+        viewport.imageRect
     }
 
     func imagePoint(for viewPoint: CGPoint) -> CGPoint {
-        let rect = imageRect
-        let scale = displayScale
-        return CGPoint(x: (viewPoint.x - rect.minX) / scale, y: (viewPoint.y - rect.minY) / scale)
+        viewport.imagePoint(for: viewPoint)
     }
 
     func viewPoint(for imagePoint: CGPoint) -> CGPoint {
-        let rect = imageRect
-        let scale = displayScale
-        return CGPoint(x: rect.minX + imagePoint.x * scale, y: rect.minY + imagePoint.y * scale)
+        viewport.viewPoint(for: imagePoint)
     }
 
     func applyScale(_ scale: ScaleMode) {
         switch scale {
-        case .fit:
-            zoom = 1
-            viewportCenter = nil
-        case .actualSize:
-            let anchor = controller.pointerPosition
-            zoom = max(actualSizeZoom, 0.0001)
-            viewportCenter = nil
-            let centered = currentCenter()
-            let scale = displayScale
-            viewportCenter = CGPoint(
-                x: imageSize.width * scale > bounds.width ? anchor.x : centered.x,
-                y: imageSize.height * scale > bounds.height ? anchor.y : centered.y
-            )
-            clampCenter()
-        case .custom:
-            break
+        case .fit: viewport.fit()
+        case .actualSize: viewport.zoomToActualSize(keeping: controller.pointerPosition)
+        case .custom: break
         }
         controller.scaleMode = scale
         liftAboveKeyboard()
@@ -389,58 +308,35 @@ final class RemoteScreenUIView: UIView, RemoteScreen {
         if controller.scaleMode != .fit {
             applyScale(.fit)
         } else {
-            setZoom(max(actualSizeZoom, 2), keeping: imagePoint(for: viewPoint), at: viewPoint)
+            viewport.zoomIn(at: viewPoint)
+            zoomDidChange()
         }
     }
 
-    func setZoom(_ newZoom: CGFloat, keeping imageAnchor: CGPoint, at viewAnchor: CGPoint) {
-        zoom = min(max(newZoom, Self.minimumZoom), maximumZoom)
-        let scale = displayScale
-        viewportCenter = CGPoint(
-            x: imageAnchor.x + (bounds.midX - viewAnchor.x) / scale,
-            y: imageAnchor.y + (bounds.midY - viewAnchor.y - keyboardLift) / scale
-        )
-        clampCenter()
-        updateScaleMode()
+    func setZoom(_ zoom: CGFloat, keeping imageAnchor: CGPoint, at viewAnchor: CGPoint) {
+        viewport.setZoom(zoom, keeping: imageAnchor, at: viewAnchor)
+        zoomDidChange()
+    }
+
+    private func zoomDidChange() {
+        controller.scaleMode = viewport.scaleMode
         liftAboveKeyboard()
         setNeedsRender()
     }
 
-    private func updateScaleMode() {
-        let mode: ScaleMode = abs(zoom - 1) < 0.01 ? .fit : (abs(zoom - actualSizeZoom) < 0.01 ? .actualSize : .custom)
-        controller.scaleMode = mode
-    }
-
     func keepPointerVisible() {
-        defer {
-            if keyboardTop != nil {
-                let lift = keyboardLift
-                liftAboveKeyboard()
-                if lift != keyboardLift { setNeedsRender() }
-            }
+        let lift = viewportState.lift
+        let revealed = viewport.reveal(controller.pointerPosition)
+        if keyboardTop != nil { liftAboveKeyboard() }
+        if revealed || lift != viewportState.lift {
+            setNeedsRender()
         }
-        guard zoom > 1.01 else { return }
-        let point = viewPoint(for: controller.pointerPosition)
-        let inset = bounds.insetBy(dx: min(80, bounds.width / 4), dy: min(80, bounds.height / 4))
-        var shift = CGPoint.zero
-        if point.x < inset.minX { shift.x = point.x - inset.minX } else if point.x > inset.maxX { shift.x = point.x - inset.maxX }
-        if point.y < inset.minY { shift.y = point.y - inset.minY } else if point.y > inset.maxY { shift.y = point.y - inset.maxY }
-        guard shift != .zero else { return }
-        let scale = displayScale
-        let current = currentCenter()
-        viewportCenter = CGPoint(x: current.x + shift.x / scale, y: current.y + shift.y / scale)
-        clampCenter()
-        setNeedsRender()
     }
 
     func panViewport(by delta: CGPoint) {
-        let scale = displayScale
-        let current = currentCenter()
-        viewportCenter = CGPoint(x: current.x - delta.x / scale, y: current.y - delta.y / scale)
-        clampCenter()
+        viewport.pan(by: delta)
         setNeedsRender()
     }
-
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
         input.touchesBegan(touches, with: event)
@@ -451,11 +347,11 @@ final class RemoteScreenUIView: UIView, RemoteScreen {
     }
 
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
-        input.touchesEnded(touches, with: event)
+        input.touchesEnded(touches, cancelled: false)
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
-        input.touchesCancelled(touches, with: event)
+        input.touchesEnded(touches, cancelled: true)
     }
 
     override func accessibilityPerformMagicTap() -> Bool {

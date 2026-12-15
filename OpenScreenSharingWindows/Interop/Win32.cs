@@ -26,6 +26,14 @@ internal static unsafe partial class Win32
     public const uint MapvkVkToChar = 2;
     public const int VkCapital = 0x14;
     public const nint IdcArrow = 32512;
+    public const nint IdcIBeam = 32513;
+    public const nint IdcCross = 32515;
+    public const nint IdcSizeNwse = 32642;
+    public const nint IdcSizeNesw = 32643;
+    public const nint IdcSizeWe = 32644;
+    public const nint IdcSizeNs = 32645;
+    public const nint IdcSizeAll = 32646;
+    public const nint IdcNo = 32648;
     public const nint IdcHand = 32649;
 
     public const uint WmGetMinMaxInfo = 0x0024;

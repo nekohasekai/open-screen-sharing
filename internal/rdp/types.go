@@ -64,34 +64,14 @@ type Info struct {
 	Width     int
 	Height    int
 	Scale     int
-	LoggedOn  bool
 	Clipboard bool
 	Resize    bool
-	Audio     bool
 	Unicode   bool
 	Touch     bool
 }
 
-type TouchPhase uint8
-
-const (
-	TouchBegan TouchPhase = iota + 1
-	TouchMoved
-	TouchEnded
-	TouchCancelled
-)
-
-type Touch struct {
-	ID    int64
-	Phase TouchPhase
-	X     int
-	Y     int
-}
-
 type Statistics struct {
 	BytesRead       uint64
-	BytesWritten    uint64
-	Frames          uint64
 	Encoding        string
 	RoundTrip       time.Duration
 	RoundTripKnown  bool
@@ -99,9 +79,3 @@ type Statistics struct {
 	PacketsExpected uint64
 	PacketsMissed   uint64
 }
-
-const (
-	ButtonLeft   uint8 = 1
-	ButtonMiddle uint8 = 2
-	ButtonRight  uint8 = 4
-)

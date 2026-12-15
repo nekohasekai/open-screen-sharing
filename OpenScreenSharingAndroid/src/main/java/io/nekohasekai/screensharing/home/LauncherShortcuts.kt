@@ -7,12 +7,12 @@ import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 import io.nekohasekai.screensharing.App
-import io.nekohasekai.screensharing.R
 import io.nekohasekai.screensharing.app.MainActivity
 import io.nekohasekai.screensharing.model.Computer
 import io.nekohasekai.screensharing.model.ComputerStore
 import io.nekohasekai.screensharing.model.DeviceAppearance
 import io.nekohasekai.screensharing.model.RemoteProtocol
+import io.nekohasekai.screensharing.model.glyph
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -88,15 +88,10 @@ object LauncherShortcuts {
 
     private fun shortcut(computer: Computer, rank: Int): ShortcutInfoCompat {
         val context = App.instance
-        val icon = when (computer.device.kind) {
-            DeviceAppearance.Kind.Generic -> if (computer.remoteProtocol == RemoteProtocol.Rdp) R.drawable.ic_shortcut_desktop_windows else R.drawable.ic_shortcut_computer
-            DeviceAppearance.Kind.Laptop -> R.drawable.ic_shortcut_laptop_mac
-            DeviceAppearance.Kind.IMac, DeviceAppearance.Kind.MacMini, DeviceAppearance.Kind.MacStudio, is DeviceAppearance.Kind.MacPro -> R.drawable.ic_shortcut_desktop_mac
-        }
         return ShortcutInfoCompat.Builder(context, computer.id.toString())
             .setShortLabel(computer.displayName)
             .setLongLabel(computer.displayName)
-            .setIcon(IconCompat.createWithResource(context, icon))
+            .setIcon(IconCompat.createWithResource(context, computer.device.glyph(computer.remoteProtocol == RemoteProtocol.Rdp).shortcutIcon))
             .setIntent(Intent(ACTION_CONNECT, null, context, MainActivity::class.java).putExtra(EXTRA_COMPUTER_ID, computer.id.toString()))
             .setRank(rank)
             .build()

@@ -6,10 +6,12 @@ import android.opengl.EGL14
 import android.opengl.EGLContext
 import android.opengl.GLES11Ext
 import android.opengl.GLES30
+import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.Process
 import android.view.Surface
+import androidx.annotation.RequiresApi
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import io.nekohasekai.screensharing.app.MessageError
@@ -133,10 +135,10 @@ class VideoContext {
         }
     }
 
-    internal fun latchedDataSpace(): Int = if (android.os.Build.VERSION.SDK_INT >= 33) outputTexture?.dataSpace ?: 0 else 0
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    internal fun latchedDataSpace(): Int = outputTexture!!.dataSpace
 
     internal fun copy(width: Int, height: Int, transfer: VideoTransfer, primaries: VideoPrimaries): VideoImage? {
-        if (closed || context == EGL14.EGL_NO_CONTEXT || width <= 0 || height <= 0) return null
         val tenBit = transfer != VideoTransfer.Srgb
         val index = spares.indexOfFirst { it.width == width && it.height == height && it.tenBit == tenBit }
         val texture = if (index >= 0) {
@@ -179,10 +181,10 @@ class VideoContext {
         }
     }
 
-    internal suspend fun compose(pixelBuffer: VideoImage?, strips: List<VideoImage?>, stripHeight: Int, canvasHeight: Int): Bitmap? = suspendCancellableCoroutine { continuation ->
+    internal suspend fun compose(content: DisplayPipeline.Picture): Bitmap? = suspendCancellableCoroutine { continuation ->
         val posted = handler.post {
             val composed = try {
-                composed(pixelBuffer, strips, stripHeight, canvasHeight)
+                composed(content)
             } catch (e: Exception) {
                 null
             }
@@ -191,12 +193,15 @@ class VideoContext {
         if (!posted) continuation.resume(null)
     }
 
-    private fun composed(pixelBuffer: VideoImage?, strips: List<VideoImage?>, stripHeight: Int, canvasHeight: Int): Bitmap? {
-        if (closed || context == EGL14.EGL_NO_CONTEXT) return null
-        val first = pixelBuffer ?: strips.firstNotNullOfOrNull { it } ?: return null
+    private fun composed(content: DisplayPipeline.Picture): Bitmap? {
+        if (closed) return null
+        val pixelBuffer = content.pixelBuffer
+        val strips = content.strips
+        val first = pixelBuffer ?: strips.firstOrNull() ?: return null
         val width = first.width
-        val height = if (pixelBuffer != null) pixelBuffer.height else canvasHeight
-        if (width <= 0 || height <= 0 || (pixelBuffer == null && stripHeight <= 0)) return null
+        val stripHeight = content.stripHeight
+        val canvasHeight = content.canvasHeight
+        val height = pixelBuffer?.height ?: canvasHeight
         val program = picture ?: PictureProgram().also { picture = it }
         if (vertexArray == 0) {
             val names = IntArray(1)
@@ -228,7 +233,6 @@ class VideoContext {
                 draw(pixelBuffer, Rect(0f, 0f, width.toFloat(), height.toFloat()), QuadProgram.unitRect)
             } else {
                 for ((band, strip) in strips.withIndex()) {
-                    strip ?: continue
                     val top = band * stripHeight
                     val visible = minOf(stripHeight, canvasHeight - top)
                     if (visible <= 0) continue
@@ -267,9 +271,9 @@ class VideoContext {
                 for (spare in spares) Gl.deleteTexture(spare.texture)
                 spares.clear()
                 picture?.delete()
-                if (copyProgram != 0) GLES30.glDeleteProgram(copyProgram)
-                if (framebufferObject != 0) GLES30.glDeleteFramebuffers(1, intArrayOf(framebufferObject), 0)
-                if (vertexArray != 0) GLES30.glDeleteVertexArrays(1, intArrayOf(vertexArray), 0)
+                GLES30.glDeleteProgram(copyProgram)
+                GLES30.glDeleteFramebuffers(1, intArrayOf(framebufferObject), 0)
+                GLES30.glDeleteVertexArrays(1, intArrayOf(vertexArray), 0)
                 Gl.deleteTexture(outputName)
                 EGL14.eglMakeCurrent(display, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_SURFACE, EGL14.EGL_NO_CONTEXT)
                 EGL14.eglDestroySurface(display, pbuffer)

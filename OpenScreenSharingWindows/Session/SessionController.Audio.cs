@@ -19,7 +19,7 @@ public sealed partial class SessionController
         _receivesAudio = receivesAudio;
         Notify(nameof(ReceivesAudio));
         RememberState();
-        if (changed && _capabilities.HasFlag(SessionCapabilities.Audio) && _phase is SessionPhase.ConnectedPhase)
+        if (changed && _capabilities.HasFlag(SessionCapabilities.Audio) && _phase is SessionPhase.Connected)
         {
             ReconnectNow();
             return;
@@ -46,7 +46,7 @@ public sealed partial class SessionController
             Notify(nameof(SendsAudio));
             RememberState();
             UpdateMicrophone();
-            if (_phase is SessionPhase.ConnectedPhase)
+            if (_phase is SessionPhase.Connected)
             {
                 ReconnectNow();
             }
@@ -97,12 +97,12 @@ public sealed partial class SessionController
             AlertMicrophoneDenied();
             return;
         }
-        CurrentAlert = AlertState.Failure(L.Tr("Microphone Unavailable"), error);
+        Alert = AlertState.Failure(L.Tr("Microphone Unavailable"), error);
     }
 
     private void AlertMicrophoneDenied()
     {
-        CurrentAlert = new AlertState(
+        Alert = new AlertState(
             Title: L.Tr("Microphone Unavailable"),
             Message: L.Tr("Access is turned off for this app in Settings."),
             Actions:
@@ -117,6 +117,6 @@ public sealed partial class SessionController
 
     internal void AudioFailed(Exception error)
     {
-        CurrentAlert = AlertState.Failure(L.Tr("Sound Unavailable"), error);
+        Alert = AlertState.Failure(L.Tr("Sound Unavailable"), error);
     }
 }

@@ -3,10 +3,10 @@ import os
 
 nonisolated enum AppDirectory {
     #if os(macOS)
-    static let group = FileManager.default.containerURL(
+    static let support = FileManager.default.containerURL(
         forSecurityApplicationGroupIdentifier: Bundle.main.object(forInfoDictionaryKey: "AppGroupIdentifier") as! String)!
     static let caches: URL = {
-        var caches = group.appendingPathComponent("Library/Caches", isDirectory: true)
+        var caches = support.appendingPathComponent("Library/Caches", isDirectory: true)
         do {
             try FileManager.default.createDirectory(at: caches, withIntermediateDirectories: true)
             var values = URLResourceValues()
@@ -18,6 +18,7 @@ nonisolated enum AppDirectory {
         return caches
     }()
     #else
+    static let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
     static let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
     #endif
 

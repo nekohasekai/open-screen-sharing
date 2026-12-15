@@ -196,14 +196,14 @@ private struct AppSettingsView: View {
                         Text(cacheSize.formatted(.byteCount(style: .file)))
                     }
                 } label: {
-                    Label("Cache Size", systemImage: "internaldrive")
+                    Label("Size", systemImage: "internaldrive")
                 }
                 if let cacheSize, cacheSize > 0 {
                     Button(role: .destructive) {
                         Task { await clearCache() }
                     } label: {
                         Label {
-                            Text("Clear Cache")
+                            Text("Clear")
                         } icon: {
                             Image(systemName: "trash")
                                 .foregroundStyle(.red)
@@ -293,13 +293,13 @@ private struct UpdatesSection: View {
     var body: some View {
         Section("Updates") {
             Toggle(isOn: $updates.checksAutomatically) {
-                Label("Check for Updates Automatically", systemImage: "clock.arrow.circlepath")
+                Label("Check Automatically", systemImage: "clock.arrow.circlepath")
             }
             Picker(selection: $updates.track) {
                 Text("Stable").tag(UpdateTrack.stable)
                 Text("Nightly").tag(UpdateTrack.nightly)
             } label: {
-                Label("Update Track", systemImage: "arrow.triangle.branch")
+                Label("Track", systemImage: "arrow.triangle.branch")
             }
             LabeledContentCompat {
                 Button("Set") { isEditingToken = true }

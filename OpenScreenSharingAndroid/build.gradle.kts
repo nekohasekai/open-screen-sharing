@@ -1,13 +1,8 @@
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
-import java.io.ByteArrayInputStream
-import java.io.FileInputStream
 import java.util.Base64
 import java.util.Properties
 
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
     id("org.jetbrains.kotlin.plugin.parcelize")
@@ -16,27 +11,11 @@ plugins {
     id("com.github.triplet.play")
 }
 
-fun getProps(propName: String): String {
-    val propsInEnv = System.getenv("LOCAL_PROPERTIES")
-    if (propsInEnv != null) {
-        val props = Properties()
-        props.load(ByteArrayInputStream(Base64.getDecoder().decode(propsInEnv)))
-        val value = props.getProperty(propName)
-        if (value != null) {
-            return value
-        }
-    }
-    val propsFile = rootProject.file("local.properties")
-    if (propsFile.exists()) {
-        val props = Properties()
-        props.load(FileInputStream(propsFile))
-        val value = props.getProperty(propName)
-        if (value != null) {
-            return value
-        }
-    }
-    return ""
+val localProperties = Properties().apply {
+    rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+    System.getenv("LOCAL_PROPERTIES")?.let { load(Base64.getDecoder().decode(it).inputStream()) }
 }
+val keystorePassword: String = localProperties.getProperty("KEYSTORE_PASS", "")
 
 android {
     namespace = "io.nekohasekai.screensharing"
@@ -61,22 +40,18 @@ android {
         }
     }
 
-    ksp {
-        arg("room.generateKotlin", "true")
-    }
-
     signingConfigs {
         create("release") {
             storeFile = file("release.keystore")
-            storePassword = getProps("KEYSTORE_PASS")
-            keyAlias = getProps("ALIAS_NAME")
-            keyPassword = getProps("ALIAS_PASS")
+            storePassword = keystorePassword
+            keyAlias = localProperties.getProperty("ALIAS_NAME", "")
+            keyPassword = localProperties.getProperty("ALIAS_PASS", "")
         }
     }
 
     buildTypes {
         debug {
-            if (getProps("KEYSTORE_PASS").isNotEmpty()) {
+            if (keystorePassword.isNotEmpty()) {
                 signingConfig = signingConfigs.getByName("release")
             }
         }
@@ -88,7 +63,7 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             signingConfig = signingConfigs.getByName("release")
             vcsInfo.include = false
         }
@@ -125,16 +100,13 @@ android {
     }
 }
 
+ksp {
+    arg("room.generateKotlin", "true")
+}
+
 play {
     track.set("internal")
     rootProject.file("service-account-credentials.json").takeIf { it.exists() }?.let { serviceAccountCredentials.set(it) }
-}
-
-tasks.withType<KotlinCompile>().configureEach {
-    compilerOptions {
-        jvmTarget.set(JvmTarget.JVM_17)
-        freeCompilerArgs.addAll("-Xcontext-parameters", "-Xwhen-guards")
-    }
 }
 
 dependencies {

@@ -115,10 +115,6 @@ public static unsafe class WinKeyHook
 
     public static void SetFullScreen(nint window, bool isFullScreen)
     {
-        if (window == 0)
-        {
-            return;
-        }
         lock (Gate)
         {
             var current = _fullScreenWindows;

@@ -13,10 +13,10 @@ using Windows.System;
 
 namespace Io.Nekohasekai.ScreenSharing.Home;
 
-public sealed partial class SheetDialog : ContentDialog, INotifyPropertyChanged, IDisposable
+public sealed partial class SheetDialog : ContentDialog, IQueuedDialog, INotifyPropertyChanged, IDisposable
 {
     private readonly CancellationTokenSource _lifetime = new();
-    private SheetPage? _currentPage;
+    private SheetPage _currentPage = null!;
     private bool _browsesNearby;
 
     public SheetDialog(Type rootPage, object? parameter)
@@ -33,7 +33,7 @@ public sealed partial class SheetDialog : ContentDialog, INotifyPropertyChanged,
 
     public event PropertyChangedEventHandler? PropertyChanged;
 
-    public SheetPage? CurrentPage
+    public SheetPage CurrentPage
     {
         get => _currentPage;
         private set
@@ -78,7 +78,7 @@ public sealed partial class SheetDialog : ContentDialog, INotifyPropertyChanged,
 
     public void BrowseNearby()
     {
-        if (_browsesNearby || Lifetime.IsCancellationRequested)
+        if (_browsesNearby)
         {
             return;
         }
@@ -87,7 +87,7 @@ public sealed partial class SheetDialog : ContentDialog, INotifyPropertyChanged,
     }
 
     public Task ShowAlertAsync(AlertState alert) =>
-        DialogQueue.For(this)?.ShowAlertAsync(alert, XamlRoot) ?? Task.CompletedTask;
+        DialogQueue.For(this).ShowAlertAsync(alert);
 
     public void Dispose()
     {
@@ -100,13 +100,13 @@ public sealed partial class SheetDialog : ContentDialog, INotifyPropertyChanged,
         }
     }
 
-    private void OnFrameNavigated(object sender, NavigationEventArgs e) => CurrentPage = e.Content as SheetPage;
+    private void OnFrameNavigated(object sender, NavigationEventArgs e) => CurrentPage = (SheetPage)e.Content;
 
-    private void OnBackActionClick(object sender, RoutedEventArgs e) => CurrentPage?.OnBackButtonClick();
+    private void OnBackActionClick(object sender, RoutedEventArgs e) => CurrentPage.OnBackButtonClick();
 
-    private void OnPrimaryActionClick(object sender, RoutedEventArgs e) => CurrentPage?.OnPrimaryButtonClick();
+    private void OnPrimaryActionClick(object sender, RoutedEventArgs e) => CurrentPage.OnPrimaryButtonClick();
 
-    private void OnCloseActionClick(object sender, RoutedEventArgs e) => CurrentPage?.OnCloseButtonClick();
+    private void OnCloseActionClick(object sender, RoutedEventArgs e) => CurrentPage.OnCloseButtonClick();
 
     private void OnDialogKeyDown(object sender, KeyRoutedEventArgs e)
     {
@@ -118,24 +118,21 @@ public sealed partial class SheetDialog : ContentDialog, INotifyPropertyChanged,
         {
             return;
         }
-        if (CurrentPage is { IsPrimaryButtonEnabled: true } page && !string.IsNullOrEmpty(page.PrimaryButtonText))
+        if (CurrentPage.IsPrimaryButtonEnabled && !string.IsNullOrEmpty(CurrentPage.PrimaryButtonText))
         {
             e.Handled = true;
-            page.OnPrimaryButtonClick();
+            CurrentPage.OnPrimaryButtonClick();
         }
     }
 
-    private void OnClosing(ContentDialog sender, ContentDialogClosingEventArgs args)
+    public void OnClosing(ContentDialogClosingEventArgs args)
     {
-        if (Lifetime.IsCancellationRequested || DialogQueue.IsSuspended(this))
+        if (Lifetime.IsCancellationRequested)
         {
             return;
         }
         args.Cancel = true;
-        if (CurrentPage is { } page)
-        {
-            UiDispatcher.Post(page.OnCloseButtonClick);
-        }
+        UiDispatcher.Post(CurrentPage.OnCloseButtonClick);
     }
 
     private bool IsInsideInteractiveControl(DependencyObject? source) =>

@@ -23,13 +23,7 @@ public sealed partial class SettingsView : UserControl, IDisposable
 
     public IEnumerable<string?> ParentTitles => ContentFrame.BackStack.Select(PageHeader.GetTitle);
 
-    public void GoBack()
-    {
-        if (ContentFrame.CanGoBack)
-        {
-            ContentFrame.GoBack();
-        }
-    }
+    public void GoBack() => ContentFrame.GoBack();
 
     public void GoBackTo(int index)
     {

@@ -5,7 +5,9 @@ import os
 nonisolated final class LibsharingLog: LogHandler {
     static let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "OpenScreenSharing", category: "libsharing")
 
-    static let installed: Void = setLogHandler(LibsharingLog(), -4)
+    static func install() {
+        setLogHandler(LibsharingLog(), -4)
+    }
 
     func log(_ level: Int32, _ message: String) {
         switch level {

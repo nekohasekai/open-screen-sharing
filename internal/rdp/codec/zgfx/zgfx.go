@@ -202,7 +202,7 @@ func (d *Decompressor) decompressSegment(segment []byte) ([]byte, error) {
 	)
 	for left > 0 {
 		if available < 56 {
-			accumulator, available, next = bitio.Refill(data, next, accumulator, available)
+			accumulator, available, next = bitio.RefillMSB(data, next, accumulator, available)
 		}
 		entry := tokenTable[accumulator>>(64-tokenPrefixBits)]
 		if entry.prefixLength == 0 {
@@ -243,7 +243,7 @@ func (d *Decompressor) decompressSegment(segment []byte) ([]byte, error) {
 			continue
 		}
 		if available < 2*maxMatchLengthBits+2 {
-			accumulator, available, next = bitio.Refill(data, next, accumulator, available)
+			accumulator, available, next = bitio.RefillMSB(data, next, accumulator, available)
 		}
 		var count int
 		if accumulator>>63 == 0 {

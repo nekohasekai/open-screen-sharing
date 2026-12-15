@@ -9,31 +9,20 @@ public abstract record SessionPhase
     {
     }
 
-    public sealed record IdlePhase : SessionPhase;
-    public sealed record ConnectingPhase : SessionPhase;
-    public sealed record AuthenticatingPhase : SessionPhase;
-    public sealed record WaitingForPermissionPhase : SessionPhase;
-    public sealed record ChoosingSessionPhase(SessionChoicePrompt Prompt) : SessionPhase;
-    public sealed record PreparingCursorsPhase : SessionPhase;
-    public sealed record ConnectedPhase : SessionPhase;
-    public sealed record ReconnectingPhase(int Attempt) : SessionPhase;
-    public sealed record DisconnectedPhase : SessionPhase;
-    public sealed record FailedPhase(SessionFailure Failure) : SessionPhase;
+    public sealed record Idle : SessionPhase;
+    public sealed record Connecting : SessionPhase;
+    public sealed record Authenticating : SessionPhase;
+    public sealed record WaitingForPermission : SessionPhase;
+    public sealed record ChoosingSession(SessionChoicePrompt Prompt) : SessionPhase;
+    public sealed record PreparingCursors : SessionPhase;
+    public sealed record Connected : SessionPhase;
+    public sealed record Reconnecting(int Attempt) : SessionPhase;
+    public sealed record Disconnected : SessionPhase;
+    public sealed record Failed(SessionFailure Failure) : SessionPhase;
 
-    public static SessionPhase Idle { get; } = new IdlePhase();
-    public static SessionPhase Connecting { get; } = new ConnectingPhase();
-    public static SessionPhase Authenticating { get; } = new AuthenticatingPhase();
-    public static SessionPhase WaitingForPermission { get; } = new WaitingForPermissionPhase();
-    public static SessionPhase ChoosingSession(SessionChoicePrompt prompt) => new ChoosingSessionPhase(prompt);
-    public static SessionPhase PreparingCursors { get; } = new PreparingCursorsPhase();
-    public static SessionPhase Connected { get; } = new ConnectedPhase();
-    public static SessionPhase Reconnecting(int attempt) => new ReconnectingPhase(attempt);
-    public static SessionPhase Disconnected { get; } = new DisconnectedPhase();
-    public static SessionPhase Failed(SessionFailure failure) => new FailedPhase(failure);
+    public bool IsActive => this is Connected or Reconnecting;
 
-    public bool IsActive => this is ConnectedPhase or ReconnectingPhase;
-
-    public bool IsTerminal => this is DisconnectedPhase or FailedPhase;
+    public bool IsTerminal => this is Disconnected or Failed;
 }
 
 public enum SessionFailureKind
@@ -81,18 +70,13 @@ public enum SessionMode
     Observe,
 }
 
-public static class SessionModeExtensions
-{
-    public static bool Controls(this SessionMode mode) => mode == SessionMode.Control;
-}
-
 public sealed record RemoteDisplay(
     long Id,
     string Name,
     int Width,
     int Height,
     bool IsMain,
-    bool IsVirtual = false);
+    bool IsVirtual);
 
 public enum MediaFailureKind
 {
@@ -113,15 +97,10 @@ public abstract record SessionEvent
     {
     }
 
-    public sealed record BellEvent : SessionEvent;
-    public sealed record PointerVisibleEvent(bool Visible) : SessionEvent;
-    public sealed record ClipboardUnreadableEvent(string Message) : SessionEvent;
-    public sealed record ClipboardNotRestoredEvent(string Message) : SessionEvent;
-
-    public static SessionEvent Bell { get; } = new BellEvent();
-    public static SessionEvent PointerVisible(bool visible) => new PointerVisibleEvent(visible);
-    public static SessionEvent ClipboardUnreadable(string message) => new ClipboardUnreadableEvent(message);
-    public static SessionEvent ClipboardNotRestored(string message) => new ClipboardNotRestoredEvent(message);
+    public sealed record Bell : SessionEvent;
+    public sealed record PointerVisible(bool Visible) : SessionEvent;
+    public sealed record ClipboardUnreadable(string Message) : SessionEvent;
+    public sealed record ClipboardNotRestored(string Message) : SessionEvent;
 }
 
 public sealed class ClipboardContent : IEquatable<ClipboardContent>
@@ -257,7 +236,7 @@ public sealed record SessionConfiguration(
     bool DisplaySupportsHdr,
     NetworkConfiguration NetworkConfiguration,
     bool KeepsAlive,
-    bool DisablesUDP,
+    bool DisablesUdp,
     string CacheName);
 
 public enum ServerDialect

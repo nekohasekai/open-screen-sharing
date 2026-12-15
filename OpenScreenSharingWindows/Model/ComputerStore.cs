@@ -33,7 +33,7 @@ public abstract record PasswordUpdate
 }
 
 public sealed record ConnectionRecord(
-    Guid? ComputerID,
+    Guid? ComputerId,
     string Name,
     ComputerAddress Address,
     string Username,
@@ -70,11 +70,7 @@ public sealed class ComputerStore
     {
         get
         {
-            var positions = new Dictionary<Guid, int>();
-            foreach (var (index, id) in AppSettings.Shared.ComputerOrder.Index())
-            {
-                positions.TryAdd(id, index);
-            }
+            var positions = AppSettings.Shared.ComputerOrder.Index().ToDictionary(entry => entry.Item, entry => entry.Index);
             return Computers.OrderBy(computer => positions.GetValueOrDefault(computer.Id, int.MaxValue)).ToArray();
         }
     }
@@ -110,7 +106,7 @@ public sealed class ComputerStore
         var username = string.IsNullOrEmpty(connection.Username) ? null : connection.Username;
         return Upsert(computers =>
         {
-            var computer = (connection.ComputerID is { } id ? Find(computers, id) : null)
+            var computer = (connection.ComputerId is { } id ? Find(computers, id) : null)
                            ?? Matching(computers, connection.Address, connection.RemoteProtocol, username)
                            ?? new Model.Computer(connection.Name, connection.Address, connection.RemoteProtocol).Remember(connection.Memory);
             if (username is not null && computer.Username != username)

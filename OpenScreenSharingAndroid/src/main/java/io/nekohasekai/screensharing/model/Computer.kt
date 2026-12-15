@@ -130,8 +130,6 @@ data class Computer(
 
     val address: ComputerAddress get() = ComputerAddress(host, port)
 
-    fun withAddress(address: ComputerAddress): Computer = copy(host = address.host, port = address.port)
-
     val endpoints: List<ComputerEndpoint>
         get() = listOf(ComputerEndpoint(id = id, address = address, networkConfiguration = networkConfiguration)) +
             additionalEndpoints.map { it.endpoint }

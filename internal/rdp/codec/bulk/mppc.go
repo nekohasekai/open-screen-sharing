@@ -52,7 +52,7 @@ func (m *mppcDecompressor) decompress(data []byte, flags uint8, rdp5 bool) ([]by
 	)
 	for left >= 8 {
 		if available < 56 {
-			accumulator, available, next = bitio.Refill(data, next, accumulator, available)
+			accumulator, available, next = bitio.RefillMSB(data, next, accumulator, available)
 		}
 		if accumulator>>63 == 0 {
 			if position == size {

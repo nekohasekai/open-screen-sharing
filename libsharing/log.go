@@ -25,7 +25,7 @@ func SetLogHandler(handler LogHandler, minimumLevel int32) {
 func newLogger() *slog.Logger {
 	target := currentLogTarget.Load()
 	if target == nil {
-		return nil
+		return slog.New(slog.DiscardHandler)
 	}
 	return slog.New(&logBridge{target: target})
 }

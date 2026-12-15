@@ -11,11 +11,7 @@ enum class AddressKind {
 
     companion object {
         fun of(host: String): AddressKind {
-            var trimmed = host.trim().lowercase()
-            if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
-                trimmed = trimmed.substring(1, trimmed.length - 1)
-            }
-            trimmed = trimmed.trimEnd('.')
+            val trimmed = ComputerAddress.normalizedHost(host.trim().removeSurrounding("[", "]"))
             if (trimmed.endsWith(".ts.net") || trimmed.endsWith(".tailscale.net")) {
                 return Tailscale
             }
@@ -63,7 +59,6 @@ enum class AddressKind {
         }
 
         private fun classifyIPv4(bytes: ByteArray): AddressKind {
-            if (bytes.size != 4) return PublicNetwork
             val first = bytes[0].toInt() and 0xff
             val second = bytes[1].toInt() and 0xff
             if (first == 100 && (second and 0xc0) == 64) {
@@ -102,12 +97,14 @@ data class ComputerAddress(val host: String, val port: Int = DEFAULT_PORT) {
             return null
         }
 
-    fun matches(other: ComputerAddress): Boolean = port == other.port && normalized(host) == normalized(other.host)
+    fun matches(other: ComputerAddress): Boolean = port == other.port && normalizedHost(host) == normalizedHost(other.host)
 
     companion object {
         const val DEFAULT_PORT = 5900
 
-        private fun normalized(host: String): String = host.lowercase().removeSuffix(".")
+        fun normalizedHost(host: String): String = host.lowercase().removeSuffix(".")
+
+        fun isMulticastDNSName(host: String): Boolean = normalizedHost(host).endsWith(".local")
 
         fun parseHost(text: String): String? {
             var host = text.trim()

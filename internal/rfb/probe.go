@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/binary"
 	"fmt"
-	"log/slog"
 	"slices"
 	"time"
 
@@ -116,12 +115,8 @@ func CheckLogin(ctx context.Context, options Options) (ServerInfo, error) {
 }
 
 func exchange(ctx context.Context, options Options, steps func(h *handshake) error) (ServerInfo, error) {
-	logger := options.Logger
-	if logger == nil {
-		logger = slog.New(slog.DiscardHandler)
-	}
 	var info ServerInfo
-	err := connect(ctx, &options, logger, func(h *handshake) error {
+	err := connect(ctx, &options, func(h *handshake) error {
 		err := steps(h)
 		h.conn.Close()
 		info = h.info

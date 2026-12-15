@@ -19,7 +19,7 @@ nonisolated final class DisplayPipeline: @unchecked Sendable {
     struct Snapshot {
         var pixelBuffer: CVPixelBuffer?
         var framebuffer: Framebuffer?
-        var strips: [CVPixelBuffer?] = []
+        var strips: [CVPixelBuffer] = []
         var stripHeight: Int = 0
         var canvasHeight: Int = 0
         var width: Int
@@ -34,7 +34,7 @@ nonisolated final class DisplayPipeline: @unchecked Sendable {
     private struct Held {
         var pixelBuffer: CVPixelBuffer?
         var framebuffer: Framebuffer?
-        var strips: [CVPixelBuffer?]
+        var strips: [CVPixelBuffer]
         var canvasHeight: Int
         var width: Int
         var height: Int
@@ -76,7 +76,7 @@ nonisolated final class DisplayPipeline: @unchecked Sendable {
     private var waitsForDisplay = false
     private var held: Held?
     private var videoFrame: CVPixelBuffer?
-    private var strips: [CVPixelBuffer?] = []
+    private var strips: [CVPixelBuffer] = []
     private var canvasHeight = 0
     private var isVideo = false
     private var width = 0
@@ -269,7 +269,7 @@ nonisolated final class DisplayPipeline: @unchecked Sendable {
             let frame = scheduled[count - 1].frame
             scheduled.removeFirst(count)
             videoFrame = frame.pixelBuffer
-            strips = frame.strips.map { Optional($0) }
+            strips = frame.strips
             canvasHeight = frame.canvasHeight
         }
         for (item, picture) in promoted {
@@ -384,7 +384,7 @@ nonisolated final class DisplayPipeline: @unchecked Sendable {
     private var hasPicture: Bool {
         guard !waitsForDisplay else { return false }
         return isVideo
-            ? !holdsVideo && (videoFrame != nil || !strips.isEmpty && strips.allSatisfy { $0 != nil }) : framebufferHasPicture
+            ? !holdsVideo && (videoFrame != nil || !strips.isEmpty) : framebufferHasPicture
     }
 
     private func hold(_ change: PictureChange) {
@@ -404,8 +404,8 @@ nonisolated final class DisplayPipeline: @unchecked Sendable {
         }
     }
 
-    private static func stripHeight(_ strips: [CVPixelBuffer?]) -> Int {
-        strips.compactMap { $0 }.first.map { CVPixelBufferGetHeight($0) } ?? 0
+    private static func stripHeight(_ strips: [CVPixelBuffer]) -> Int {
+        strips.first.map(CVPixelBufferGetHeight) ?? 0
     }
 
     private func snapshotLocked() -> Snapshot {

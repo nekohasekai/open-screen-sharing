@@ -90,7 +90,7 @@
             <settings:SettingsGroup Margin="0,24,0,0" Visibility="{x:Bind CanDelete, Mode=OneWay}">
                 <settings:SettingsCard
                     Click="OnDeleteClick"
-                    Header="{x:Bind app:L.Tr('Delete Address')}"
+                    Header="{x:Bind app:L.Tr('Delete')}"
                     Style="{StaticResource SettingsDestructiveCardStyle}" />
             </settings:SettingsGroup>
         </StackPanel>

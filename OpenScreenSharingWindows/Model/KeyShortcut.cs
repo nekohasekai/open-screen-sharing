@@ -99,50 +99,34 @@ public sealed record KeyShortcut(
 {
     public static KeyShortcut Unset { get; } = new("", EventModifiers.None);
 
-    public sealed class NamedKey
+    public sealed class NamedKey(
+        string name,
+        Func<string> symbolText,
+        Func<string>? titleText,
+        string? pcLabel,
+        MacKey? output,
+        IReadOnlySet<MappingTarget> targets,
+        bool standalone,
+        SystemCommand? command)
     {
-        private readonly Func<string> _symbolText;
-        private readonly Func<string>? _titleText;
-        private readonly string? _pcLabel;
-
-        internal NamedKey(
-            string name,
-            Func<string> symbolText,
-            Func<string>? titleText,
-            string? pcLabel,
-            MacKey? output,
-            IReadOnlySet<MappingTarget> targets,
-            bool standalone,
-            SystemCommand? command)
-        {
-            Name = name;
-            _symbolText = symbolText;
-            _titleText = titleText;
-            _pcLabel = pcLabel;
-            Output = output;
-            Targets = targets;
-            Standalone = standalone;
-            Command = command;
-        }
-
-        public string Name { get; }
-        public MacKey? Output { get; }
-        public IReadOnlySet<MappingTarget> Targets { get; }
-        public bool Standalone { get; }
-        public SystemCommand? Command { get; }
+        public string Name => name;
+        public MacKey? Output => output;
+        public IReadOnlySet<MappingTarget> Targets => targets;
+        public bool Standalone => standalone;
+        public SystemCommand? Command => command;
 
         public string Symbol
         {
             get
             {
-                var raw = _symbolText();
+                var raw = symbolText();
                 return raw.EnumerateRunes().Count() == 1 ? raw + "\uFE0E" : raw;
             }
         }
 
-        public string Title => _titleText is not null ? _titleText() : Symbol;
+        public string Title => titleText is not null ? titleText() : Symbol;
 
-        public string PcLabel => _pcLabel ?? Title;
+        public string PcLabel => pcLabel ?? Title;
 
         public string Label(MappingTarget target) => target == MappingTarget.Pc ? PcLabel : Title;
     }
@@ -159,7 +143,6 @@ public sealed record KeyShortcut(
 
     public static IReadOnlyList<NamedKey> KeysInGroup(KeyGroup group, MappingTarget target) =>
         GroupKeyNames(group)
-            .Where(NamedKeys.ContainsKey)
             .Select(name => NamedKeys[name])
             .Where(k => k.Targets.Contains(target))
             .ToArray();
@@ -314,7 +297,7 @@ public sealed record KeyShortcut(
         Add("return", static () => "↩", MacKey.ReturnKey, static () => L.Tr("Return"), "Enter");
         Add("tab", static () => "⇥", MacKey.Tab, static () => L.Tr("Tab"), "Tab");
         Add("space", static () => L.Tr("Space"), MacKey.Space, pcLabel: "Space");
-        Add("delete", static () => "⌫", MacKey.Backspace, static () => L.Tr("Delete"), "Backspace");
+        Add("delete", static () => "⌫", MacKey.Backspace, static () => L.TrDefault("Delete Key", "Delete"), "Backspace");
         Add("deleteForward", static () => "⌦", MacKey.ForwardDelete, static () => L.Tr("Forward Delete"), "Delete");
         Add("escape", static () => "⎋", MacKey.Escape, static () => L.Tr("Escape"), "Esc");
         Add("insert", static () => "Insert", MacKey.Insert, targets: pc, standalone: true);
@@ -334,7 +317,7 @@ public sealed record KeyShortcut(
             Add($"f{number}", () => $"F{number}", MacKey.Function(number), targets: number <= 20 ? both : pc, standalone: true);
         }
 
-        Add("numLock", static () => "⌧", new MacKey(71, Keysym.NumLock), static () => L.Tr("Clear"), "Num Lock");
+        Add("numLock", static () => "⌧", new MacKey(71, Keysym.NumLock), static () => L.TrDefault("Clear Key", "Clear"), "Num Lock");
 
         int[] keypadCodes = [82, 83, 84, 85, 86, 87, 88, 89, 91, 92];
         for (var digit = 0; digit < keypadCodes.Length; digit++)
@@ -435,22 +418,8 @@ public sealed record KeyCombo(
     [JsonIgnore]
     public SystemCommand? Command => Keys.Count == 1 ? Shortcuts[0].Command : null;
 
-    public string DisplayName(MappingTarget target)
-    {
-        if (Keys.Count == 0)
-        {
-            return "";
-        }
-        var parts = new List<string>(Keys.Count)
-        {
-            new KeyShortcut(Keys[0], EventModifiers).DisplayName(target),
-        };
-        for (var i = 1; i < Keys.Count; i++)
-        {
-            parts.Add(new KeyShortcut(Keys[i], EventModifiers.None).DisplayName(target));
-        }
-        return string.Join("+", parts);
-    }
+    public string DisplayName(MappingTarget target) =>
+        string.Join("+", Keys.Select((key, index) => new KeyShortcut(key, index == 0 ? EventModifiers : EventModifiers.None).DisplayName(target)));
 
     public bool Equals(KeyCombo? other) =>
         other is not null &&

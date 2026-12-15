@@ -14,6 +14,7 @@ import (
 
 	"github.com/nekohasekai/open-screen-sharing/internal/bgra"
 	"github.com/nekohasekai/open-screen-sharing/internal/outbox"
+	"github.com/nekohasekai/open-screen-sharing/internal/utf16le"
 
 	E "github.com/sagernet/sing/common/exceptions"
 )
@@ -29,7 +30,6 @@ const (
 	defaultWidth     = 1280
 	defaultHeight    = 800
 	defaultLayout    = 0x0409
-	defaultPort      = "3389"
 	maxCredentialLen = 65534
 
 	errorInfoNone                  = 0x0
@@ -107,24 +107,11 @@ type Client struct {
 }
 
 func normalizeOptions(opts Options) (Options, error) {
-	if opts.Address == "" {
-		return opts, E.New("rdp: server address is required")
-	}
-	_, _, err := net.SplitHostPort(opts.Address)
-	if err != nil {
-		if strings.Contains(opts.Address, ":") && net.ParseIP(opts.Address) == nil {
-			return opts, E.Cause(err, "rdp: parse server address")
-		}
-		opts.Address = net.JoinHostPort(opts.Address, defaultPort)
-	}
 	if opts.ClientName == "" {
 		opts.ClientName = "OpenScreen"
 	}
 	if opts.KeyboardLayout == 0 {
 		opts.KeyboardLayout = defaultLayout
-	}
-	if opts.Logger == nil {
-		opts.Logger = slog.New(slog.DiscardHandler)
 	}
 	if opts.Domain == "" {
 		domain, user, found := strings.Cut(opts.Username, "\\")
@@ -133,7 +120,7 @@ func normalizeOptions(opts Options) (Options, error) {
 		}
 	}
 	for _, value := range []string{opts.Username, opts.Domain, opts.Password} {
-		if length := len(utf16le(value)); length > maxCredentialLen {
+		if length := len(utf16le.Append(nil, value)); length > maxCredentialLen {
 			return opts, E.New("rdp: a credential of ", length, " UTF-16 bytes exceeds the ", maxCredentialLen, "-byte protocol limit")
 		}
 	}
@@ -145,7 +132,7 @@ func CheckLogin(ctx context.Context, opts Options) error {
 	if err != nil {
 		return err
 	}
-	t, err := negotiateTransport(ctx, opts, nil)
+	t, err := negotiateTransport(ctx, opts, func() {})
 	if err != nil {
 		return err
 	}
@@ -194,8 +181,8 @@ func Dial(ctx context.Context, opts Options, events Events) (*Client, error) {
 	c.clipboard = &clipboardChannel{events: events, changed: c.refreshInfo, shared: opts.Clipboard}
 	c.display = &displayChannel{logger: c.logger, changed: c.refreshInfo, width: width, height: height, scale: scale, sentScale: scale}
 	c.touch = &touchChannel{logger: c.logger, changed: c.refreshInfo}
-	c.audio = &audioChannel{events: events, changed: c.refreshInfo}
-	c.dynamicAudio = &audioChannel{events: events, changed: c.refreshInfo}
+	c.audio = &audioChannel{events: events}
+	c.dynamicAudio = &audioChannel{events: events}
 	c.microphone = &microphoneChannel{events: events, logger: c.logger}
 	c.session = &session{
 		mcs:            c.mcs,
@@ -215,7 +202,7 @@ func Dial(ctx context.Context, opts Options, events Events) (*Client, error) {
 		{name: dynamicChannelTouch, handler: c.touch},
 	}}
 	// rdpserverbase.dll of Windows 11 26200 compresses graphics updates and static channel data with
-	// one shared compressor, so both go through one decompressor in arrival order.
+	// one shared compressor.
 	c.channels = &channelRegistry{mcs: c.mcs, logger: c.logger, decompressor: c.graphics.bulk, channels: []*staticChannel{
 		{name: staticChannelClipboard, options: channelOptionInitialized | channelOptionCompressRDP | channelOptionShowProtocol, handler: c.clipboard},
 		{name: staticChannelDynamic, options: channelOptionInitialized, handler: c.dynamic},
@@ -407,15 +394,14 @@ func (c *Client) Close() error {
 }
 
 func (c *Client) shutdown() {
-	c.outbox.Close(net.ErrClosed)
+	c.outbox.Close()
 	<-c.writerDone
 	_ = c.transport.conn.Close()
 	c.cancel(nil)
 }
 
-func (c *Client) Abort() error {
+func (c *Client) Abort() {
 	c.abort(context.Canceled)
-	return nil
 }
 
 func (c *Client) abort(err error) {
@@ -443,10 +429,8 @@ func (c *Client) Info() Info {
 		Width:     int(c.graphics.width.Load()),
 		Height:    int(c.graphics.height.Load()),
 		Scale:     c.display.layoutScale(),
-		LoggedOn:  c.session.loggedOn.Load(),
 		Clipboard: c.clipboard.enabled(),
 		Resize:    c.display.enabled(),
-		Audio:     c.audio.available.Load() || c.dynamicAudio.available.Load(),
 		Unicode:   c.session.inputFlags.Load()&inputFlagUnicode != 0,
 		Touch:     c.touch.enabled(),
 	}
@@ -470,10 +454,8 @@ func (c *Client) refreshInfo() {
 
 func (c *Client) Statistics() Statistics {
 	statistics := Statistics{
-		BytesRead:    c.transport.read.Load(),
-		BytesWritten: c.transport.written + c.writer.Written(),
-		Frames:       c.graphics.frames.Load(),
-		Encoding:     encodingNames[c.graphics.encoding.Load()],
+		BytesRead: c.transport.read.Load(),
+		Encoding:  encodingNames[c.graphics.encoding.Load()],
 	}
 	if roundTrip := c.roundTrip.Load(); roundTrip != nil {
 		statistics.RoundTrip = *roundTrip
@@ -481,7 +463,6 @@ func (c *Client) Statistics() Statistics {
 	}
 	if t := c.tunnel.Load(); t != nil {
 		statistics.BytesRead += t.read.Load()
-		statistics.BytesWritten += t.written.Load()
 		statistics.UDP = true
 		if roundTrip := t.udp.RoundTrip(); !statistics.RoundTripKnown && roundTrip > 0 {
 			statistics.RoundTrip = roundTrip

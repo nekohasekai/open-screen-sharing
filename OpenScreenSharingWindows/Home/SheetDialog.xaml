@@ -5,7 +5,6 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:app="using:Io.Nekohasekai.ScreenSharing.App"
     Title="{x:Bind CurrentPage.SheetTitle, Mode=OneWay}"
-    Closing="OnClosing"
     KeyDown="OnDialogKeyDown">
 
     <ContentDialog.Resources>

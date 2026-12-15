@@ -7,11 +7,11 @@ public sealed class ConnectionSetup(RemoteLink? link)
 {
     public RemoteLink? Link { get; } = link;
 
-    public SessionLaunchRequest? Launch { get; private set; }
+    public SessionRoute? Launch { get; private set; }
 
-    public void ShowAddresses(SheetDialog sheet, SessionLaunchRequest signedIn)
+    public void ShowAddresses(SheetDialog sheet, NewComputerDraft draft, SessionCredentials credentials, LoginCheck check)
     {
-        var computer = signedIn.Computer;
+        var computer = draft.SignedIn(credentials, check);
         var endpoints = computer.Endpoints.ToList();
         sheet.Push(typeof(AddressesPage), new AddressesContext(
             endpoints,
@@ -19,10 +19,10 @@ public sealed class ConnectionSetup(RemoteLink? link)
             computer.RemoteProtocol,
             computer.UsesHighPerformance,
             computer.TrustedFingerprint,
-            signedIn.Credentials,
+            credentials,
             Next: () => sheet.Push(typeof(ComputerEditorPage), new ComputerEditorContext(
                 computer.WithEndpoints(endpoints),
-                Connect: saved => Launch = signedIn with { Computer = saved }))));
+                Connect: saved => Launch = new SessionRoute(saved) with { Credentials = credentials, Server = draft.Server.Authentication }))));
     }
 }
 
@@ -33,10 +33,10 @@ public sealed record NewComputerDraft(
     string Username = "",
     string Password = "")
 {
-    public SessionLaunchRequest SignedIn(SessionCredentials credentials, LoginCheckResult check)
+    public Computer SignedIn(SessionCredentials credentials, LoginCheck check)
     {
-        var account = credentials.AccountInfo;
-        var computer = new Computer(
+        var account = credentials as SessionCredentials.Account;
+        return new Computer(
             Name,
             Server.Address,
             Server.RemoteProtocol,
@@ -49,6 +49,5 @@ public sealed record NewComputerDraft(
             TrustedFingerprint = string.IsNullOrEmpty(check.Fingerprint) ? Server.Fingerprint : check.Fingerprint,
             UsesHighPerformance = check.SupportsHighPerformance,
         };
-        return new SessionLaunchRequest(computer, Credentials: credentials, Server: Server.Authentication);
     }
 }

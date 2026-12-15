@@ -283,7 +283,7 @@ final class NearbyBrowser {
         serviceModels[name] ?? models[name]
     }
 
-    private func update(names: [String], models: [String: String] = [:]) {
+    private func update(names: [String], models: [String: String]) {
         currentResults.insert(.vnc)
         serviceModels = models
         let unique = Set(names)

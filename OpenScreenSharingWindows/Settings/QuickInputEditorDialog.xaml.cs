@@ -5,7 +5,7 @@ using Microsoft.UI.Xaml.Controls;
 
 namespace Io.Nekohasekai.ScreenSharing.Settings;
 
-public sealed partial class QuickInputEditorDialog : ContentDialog, IDisposable
+public sealed partial class QuickInputEditorDialog : ContentDialog, IQueuedDialog, IDisposable
 {
     private readonly Guid _id;
     private readonly bool _isNew;
@@ -50,13 +50,10 @@ public sealed partial class QuickInputEditorDialog : ContentDialog, IDisposable
         }
     }
 
-    private void OnClosing(ContentDialog sender, ContentDialogClosingEventArgs args)
+    public void OnSuspending() => _recorder.Recording = null;
+
+    public void OnClosing(ContentDialogClosingEventArgs args)
     {
-        if (DialogQueue.IsSuspended(this))
-        {
-            _recorder.Recording = null;
-            return;
-        }
         if (_recorder.Recording is not null)
         {
             args.Cancel = true;

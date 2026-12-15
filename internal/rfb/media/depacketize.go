@@ -194,15 +194,7 @@ func (d *ssrcDepacketizer) stalled() (timestamp uint32, since int64, newer bool,
 		if d.unit != nil {
 			timestamp = d.unit.timestamp
 		} else {
-			first := true
-			var lowest uint16
-			for sequence := range d.held {
-				if first || sequenceNewer(lowest, sequence) {
-					lowest = sequence
-					first = false
-				}
-			}
-			timestamp = d.held[lowest].timestamp
+			timestamp = d.held[oldestSequence(d.held)].timestamp
 		}
 		return timestamp, d.gapSince, timestampNewer(d.newestHeld, timestamp), true
 	case d.unit != nil:
@@ -223,17 +215,9 @@ func (d *ssrcDepacketizer) giveUp(now int64) {
 }
 
 func (d *ssrcDepacketizer) skipGap(now int64) {
-	var lowest uint16
-	first := true
-	for sequence := range d.held {
-		if first || sequenceNewer(lowest, sequence) {
-			lowest = sequence
-			first = false
-		}
-	}
 	d.damaged = true
 	d.dropFragment()
-	d.nextSequence = lowest
+	d.nextSequence = oldestSequence(d.held)
 	d.drainHeld(now)
 }
 

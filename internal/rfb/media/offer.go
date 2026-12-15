@@ -12,6 +12,7 @@ import (
 	"time"
 
 	E "github.com/sagernet/sing/common/exceptions"
+	"howett.net/plist"
 )
 
 const (
@@ -30,7 +31,6 @@ const (
 	negotiatorModeCoreDeviceScreenSharing    = 5
 	negotiatorModeRemoteDesktopScreenSharing = 7
 	negotiatorModeRemoteDesktopSystemAudio   = 8
-	negotiatorModeNearbyScreenSharing        = 9
 
 	hdrModeStandard  = 0
 	hdrModeReference = 3
@@ -86,35 +86,10 @@ const (
 	endpointClientVersion       = 1
 	minimumVideoBitrate         = 5_000_000
 	maximumVideoBitrate         = 60_000_000
-
-	// AVConference caps negotiator mode 9 by the smaller of 40 Mbit/s and the
-	// field-9 entry with bit 4096: Nearby settings use operatingMode 8
-	// (arbiter mode 4) on connection type 4, and the blob decoder reads bit 12
-	// as arbiter 4 on connection 4 (AVConference 2235.63.5.2, macOS 27.0.1
-	// 26A434, UUID 93D8C8C0-8B9C-3A5E-A47D-01B5FAF73E1B,
-	// -[AVCMediaStreamNegotiatorSettingsNearbyScreenSharing operatingMode] 0x1c0fb73b0,
-	// -[AVCMediaStreamNegotiatorSettingsNearbyScreenSharing maxBandwidth] 0x1c0fb73b8,
-	// -[AVCMediaStreamNegotiatorSettings connectionType] 0x1c11af800,
-	// _VCBitrateArbiter_ModeFromOperatingMode 0x1c13b4ed0..0x1c13b4ee8, table 0x1c15ea260,
-	// -[VCMediaNegotiationBlobBandwidthSettings(BandwidthSettings) newBandwidthConfigurations]
-	// 0x1c1315f10..0x1c1315f2c, 0x1c1316110..0x1c131612c,
-	// -[AVCMediaStreamNegotiator setupVideoStreamConfiguration:errorReason:]
-	// 0x1c12e0f00..0x1c12e0f70, 0x1c12e12e0..0x1c12e1310; AVConference 2260.14.1,
-	// macOS 27.2 26B5101f, UUID EDFB99EF-2F5E-35DD-8E63-089CBD102EFE,
-	// -[AVCMediaStreamNegotiatorSettingsNearbyScreenSharing operatingMode] 0x1c0632cd8,
-	// -[AVCMediaStreamNegotiatorSettingsNearbyScreenSharing maxBandwidth] 0x1c0632ce0,
-	// -[AVCMediaStreamNegotiatorSettings connectionType] 0x1c082bf4c,
-	// _VCBitrateArbiter_ModeFromOperatingMode 0x1c0a262cc..0x1c0a262e4, table 0x1c0c675c0,
-	// -[VCMediaNegotiationBlobBandwidthSettings(BandwidthSettings) newBandwidthConfigurations]
-	// 0x1c0986788..0x1c09867a4, 0x1c0986988..0x1c09869a4,
-	// -[AVCMediaStreamNegotiator setupVideoStreamConfiguration:errorReason:]
-	// 0x1c0954cf0..0x1c0954d60, 0x1c09550d0..0x1c0955100).
-	nearbyBandwidthBit   = 4096
-	nearbyMaximumBitrate = 40_000_000
 )
 
-// AVConference maps modes 5/7/9 to CoreDeviceScreenSharing, RemoteDesktopScreenSharing,
-// and NearbyScreenSharing settings (AVConference 2235.63.5.2, macOS 27.0.1 26A434,
+// AVConference maps modes 5/7 to CoreDeviceScreenSharing and RemoteDesktopScreenSharing
+// settings (AVConference 2235.63.5.2, macOS 27.0.1 26A434,
 // UUID 93D8C8C0-8B9C-3A5E-A47D-01B5FAF73E1B,
 // +[AVCMediaStreamNegotiatorSettings negotiatorSettingsForMode:deviceRole:options:errorString:] 0x1c11af820..0x1c11af8e0,
 // class table 0x1e1c9b9f0; AVConference 2260.14.1, macOS 27.2 26B5101f, UUID
@@ -124,26 +99,9 @@ const (
 type VideoMode int
 
 const (
-	VideoModeAutomatic     VideoMode = 0
 	VideoModeCoreDevice    VideoMode = negotiatorModeCoreDeviceScreenSharing
 	VideoModeRemoteDesktop VideoMode = negotiatorModeRemoteDesktopScreenSharing
-	VideoModeNearby        VideoMode = negotiatorModeNearbyScreenSharing
 )
-
-func (m VideoMode) String() string {
-	switch m {
-	case VideoModeAutomatic:
-		return "automatic"
-	case VideoModeCoreDevice:
-		return "CoreDevice"
-	case VideoModeRemoteDesktop:
-		return "RemoteDesktop"
-	case VideoModeNearby:
-		return "Nearby"
-	default:
-		return fmt.Sprint("mode(", int(m), ")")
-	}
-}
 
 type Codec int
 
@@ -181,9 +139,7 @@ const (
 type OfferOptions struct {
 	Codecs              []Codec
 	DecoderMaxPixelRate int64
-	MaximumFrameRate    int
 	MaximumBitrate      int64
-	CursorInVideo       bool
 	PixelFormats        PixelFormats
 	TilesPerFrame       int
 	VideoMode           VideoMode
@@ -193,7 +149,6 @@ type OfferOptions struct {
 
 type Offer struct {
 	options           OfferOptions
-	videoMode         int64
 	sessionID         [16]byte
 	audioCallID       string
 	videoCallID       string
@@ -218,36 +173,13 @@ func NewOffer(options OfferOptions) (*Offer, error) {
 	default:
 		return nil, E.New("media: unsupported tiles per frame ", options.TilesPerFrame)
 	}
-	if options.DecoderMaxPixelRate < 0 {
-		return nil, E.New("media: decoder maximum pixel rate ", options.DecoderMaxPixelRate, " must not be negative")
-	}
-	switch options.MaximumFrameRate {
-	case 0, 30, 60:
-	default:
-		return nil, E.New("media: unsupported maximum frame rate ", options.MaximumFrameRate)
-	}
 	if options.MaximumBitrate == 0 {
 		options.MaximumBitrate = maximumVideoBitrate
 	}
 	if options.MaximumBitrate < minimumVideoBitrate || options.MaximumBitrate > maximumVideoBitrate {
 		return nil, E.New("media: maximum bitrate ", options.MaximumBitrate, " bit/s is outside ", minimumVideoBitrate, " to ", maximumVideoBitrate, " bit/s")
 	}
-	offer := &Offer{options: options, videoMode: negotiatorModeRemoteDesktopScreenSharing}
-	switch options.VideoMode {
-	case VideoModeAutomatic:
-		if options.TilesPerFrame == 1 {
-			offer.videoMode = negotiatorModeNearbyScreenSharing
-		}
-	case VideoModeNearby:
-		if options.TilesPerFrame != 1 {
-			return nil, E.New("media: the Nearby profile sends one band, not ", options.TilesPerFrame)
-		}
-		offer.videoMode = negotiatorModeNearbyScreenSharing
-	case VideoModeRemoteDesktop, VideoModeCoreDevice:
-		offer.videoMode = int64(options.VideoMode)
-	default:
-		return nil, E.New("media: unsupported video mode ", int(options.VideoMode))
-	}
+	offer := &Offer{options: options}
 	for _, buffer := range [][]byte{
 		offer.sessionID[:], offer.audioSend[:], offer.audioReceive[:],
 		offer.videoSend[:], offer.videoReceive[:],
@@ -272,20 +204,6 @@ func NewOffer(options OfferOptions) (*Offer, error) {
 	return offer, nil
 }
 
-func (o *Offer) LegacyFallback() (*Offer, error) {
-	if o.videoMode != negotiatorModeNearbyScreenSharing {
-		return nil, nil
-	}
-	fallback, err := NewOffer(o.options)
-	if err != nil {
-		return nil, err
-	}
-	fallback.videoMode = negotiatorModeRemoteDesktopScreenSharing
-	fallback.hdr.Store(o.hdr.Load())
-	fallback.decoderDimensions.Store(o.decoderDimensions.Load())
-	return fallback, nil
-}
-
 func setUUIDVersion4(id *[16]byte) {
 	id[6] = id[6]&0x0f | 0x40
 	id[8] = id[8]&0x3f | 0x80
@@ -296,10 +214,6 @@ func uuidString(id [16]byte) string {
 }
 
 func (o *Offer) UpdateVideoDimensions(width, height int) {
-	if width <= 0 || height <= 0 || uint64(width) > 0xffffffff || uint64(height) > 0xffffffff {
-		o.decoderDimensions.Store(0)
-		return
-	}
 	o.decoderDimensions.Store(uint64(width)<<32 | uint64(height))
 }
 
@@ -319,9 +233,6 @@ func Supports60FPS(decoderMaxPixelRate int64, width, height int) bool {
 }
 
 func (o *Offer) requests60FPS() bool {
-	if o.options.MaximumFrameRate == 30 {
-		return false
-	}
 	dimensions := o.decoderDimensions.Load()
 	return Supports60FPS(o.options.DecoderMaxPixelRate, int(dimensions>>32), int(dimensions&0xffffffff))
 }
@@ -355,7 +266,7 @@ func (o *Offer) Message() []byte {
 		audioMode = negotiatorModeRemoteMic
 	}
 	audioOffer := o.streamOffer(audioMode, o.audioCallID, o.audioBlob(created))
-	videoOffer := o.streamOffer(o.videoMode, o.videoCallID, o.videoBlob(created))
+	videoOffer := o.streamOffer(int64(o.options.VideoMode), o.videoCallID, o.videoBlob(created))
 	// ScreenSharing _RFBMediaStreamServerConfiguration writes version 3, lengths
 	// at 0x0a/0x0c/0x0e, UUID at 0x14, 46-byte audio keys at 0x24/0x52, audio blob
 	// at 0x80, then two 46-byte video keys and the video blob; flag bits 0/2
@@ -369,12 +280,9 @@ func (o *Offer) Message() []byte {
 	message := make([]byte, 0x80, 0x80+len(audioOffer)+2*masterKeyLength+len(videoOffer))
 	message[0] = ClientMessageMediaStream
 	binary.BigEndian.PutUint16(message[4:], mediaStreamMessageVersion)
-	var flags uint32
+	flags := uint32(messageFlagNoCursor)
 	if o.requests60FPS() {
 		flags |= messageFlagFrameRate60
-	}
-	if !o.options.CursorInVideo {
-		flags |= messageFlagNoCursor
 	}
 	binary.BigEndian.PutUint32(message[6:], flags)
 	binary.BigEndian.PutUint16(message[0x0a:], uint16(len(audioOffer)))
@@ -401,19 +309,17 @@ func (o *Offer) streamOffer(mode int64, callID string, blob []byte) []byte {
 	endpoint.addBytes(3, []byte(endpointDeviceModel))
 	endpoint.addBytes(4, []byte(endpointAVConferenceVersion))
 	endpoint.addBytes(5, []byte(endpointOSBuild))
-	entries := []plistEntry{
-		{"avcMediaStreamOptionRemoteEndpointInfo", endpoint.encode()},
-		{"avcMediaStreamNegotiatorMode", mode},
-		{"avcMediaStreamNegotiatorMediaBlob", compressed.Bytes()},
-		{"avcMediaStreamOptionCallID", callID},
+	values := map[string]any{
+		"avcMediaStreamOptionRemoteEndpointInfo": endpoint.encode(),
+		"avcMediaStreamNegotiatorMode":           mode,
+		"avcMediaStreamNegotiatorMediaBlob":      compressed.Bytes(),
+		"avcMediaStreamOptionCallID":             callID,
 	}
-	if mode == negotiatorModeNearbyScreenSharing {
-		entries = append(entries, plistEntry{"avcMediaStreamNegotiatorDirection", int64(2)})
-	}
-	return encodeBinaryPlist(entries)
+	content, _ := plist.Marshal(values, plist.BinaryFormat)
+	return content
 }
 
-func (o *Offer) appendBlobTail(blob *protoMessage, created uint64, video bool) {
+func (o *Offer) appendBlobTail(blob *protoMessage, created uint64) {
 	blob.addBytes(6, []byte(negotiatorUserAgent))
 	blob.addUint(8, 0)
 	// The fixed field-9 entries below occur in native AVConference mode-7 offers.
@@ -429,19 +335,6 @@ func (o *Offer) appendBlobTail(blob *protoMessage, created uint64, video bool) {
 		{4, 6500, 0},
 		{0, 75000000, 524288},
 	} {
-		if video && o.videoMode == negotiatorModeNearbyScreenSharing && entry[2] == 12288 {
-			// AVConference bandwidthConfigurationWithArbiterMode:connectionType: returns
-			// 4096 for arbiter 4 / connection 4 (AVConference 2235.63.5.2, macOS 27.0.1
-			// 26A434, UUID 93D8C8C0-8B9C-3A5E-A47D-01B5FAF73E1B,
-			// +[VCMediaNegotiationBlobBandwidthSettings(BandwidthSettings) bandwidthConfigurationWithArbiterMode:connectionType:] 0x1c1315910..0x1c1315a04,
-			// +[VCMediaNegotiationBlobBandwidthSettings(BandwidthSettings) bandwidthConfigurationForAWDLWithArbiterMode:] 0x1c13156d0..0x1c13156ec,
-			// table 0x1c15e9708; AVConference 2260.14.1, macOS 27.2 26B5101f, UUID
-			// EDFB99EF-2F5E-35DD-8E63-089CBD102EFE,
-			// +[VCMediaNegotiationBlobBandwidthSettings(BandwidthSettings) bandwidthConfigurationWithArbiterMode:connectionType:] 0x1c0986188..0x1c098627c,
-			// +[VCMediaNegotiationBlobBandwidthSettings(BandwidthSettings) bandwidthConfigurationForAWDLWithArbiterMode:] 0x1c0985f48..0x1c0985f64,
-			// table 0x1c0c66a78).
-			entry[1], entry[2] = uint64(min(o.options.MaximumBitrate, nearbyMaximumBitrate)), nearbyBandwidthBit
-		}
 		var item protoMessage
 		item.addUint(1, entry[0])
 		item.addUint(2, entry[1])
@@ -468,7 +361,7 @@ func (o *Offer) audioBlob(created uint64) []byte {
 	blob.addUint(1, 1)
 	blob.addUint(2, 1)
 	blob.addMessage(3, stream)
-	o.appendBlobTail(&blob, created, false)
+	o.appendBlobTail(&blob, created)
 	return blob.encode()
 }
 
@@ -532,6 +425,6 @@ func (o *Offer) videoBlob(created uint64) []byte {
 	blob.addUint(1, 1)
 	blob.addUint(2, 1)
 	blob.addMessage(5, stream)
-	o.appendBlobTail(&blob, created, true)
+	o.appendBlobTail(&blob, created)
 	return blob.encode()
 }

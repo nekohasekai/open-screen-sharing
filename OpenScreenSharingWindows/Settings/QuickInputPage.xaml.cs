@@ -57,7 +57,7 @@ public sealed partial class QuickInputPage : SettingsPage
     }
 
     internal void OpenEditor(QuickInput input, bool isNew) =>
-        _ = Dialogs.ShowAsync(new QuickInputEditorDialog(input, isNew), XamlRoot);
+        _ = Dialogs.ShowAsync(new QuickInputEditorDialog(input, isNew));
 
     private void OnInputsChanged(object? sender, PropertyChangedEventArgs e) => SyncRows();
 

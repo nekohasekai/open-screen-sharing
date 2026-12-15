@@ -2,12 +2,9 @@ package io.nekohasekai.screensharing.session
 
 import android.util.Log
 import io.nekohasekai.libsharing.LogHandler
-import io.nekohasekai.libsharing.setLogHandler
 
 object LibsharingLog : LogHandler {
     private const val TAG = "libsharing"
-
-    val installed: Unit by lazy { setLogHandler(this, -4) }
 
     override fun log(level: Int, message: String) {
         when {

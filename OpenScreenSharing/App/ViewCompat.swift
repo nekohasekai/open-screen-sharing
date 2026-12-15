@@ -12,7 +12,7 @@ struct NavigationStackCompat<Content: View>: View {
 
     var body: some View {
         if #available(iOS 17, *) {
-            NavigationStackWithPath {
+            NavigationStack {
                 content
             }
         } else {
@@ -22,22 +22,6 @@ struct NavigationStackCompat<Content: View>: View {
             #if os(iOS)
             .navigationViewStyle(.stack)
             #endif
-        }
-    }
-}
-
-@available(iOS 16, *)
-private struct NavigationStackWithPath<Content: View>: View {
-    private let content: Content
-    @State private var path = NavigationPath()
-
-    init(@ViewBuilder content: () -> Content) {
-        self.content = content()
-    }
-
-    var body: some View {
-        NavigationStack(path: $path) {
-            content
         }
     }
 }

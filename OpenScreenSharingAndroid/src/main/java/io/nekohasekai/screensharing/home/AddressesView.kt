@@ -2,7 +2,6 @@ package io.nekohasekai.screensharing.home
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.Delete
@@ -27,7 +25,6 @@ import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuDefaults
@@ -60,12 +57,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import io.nekohasekai.screensharing.R
+import io.nekohasekai.screensharing.app.BackButton
+import io.nekohasekai.screensharing.app.DropdownField
+import io.nekohasekai.screensharing.app.FieldModifier
 import io.nekohasekai.screensharing.app.FormButton
+import io.nekohasekai.screensharing.app.InlineProgress
 import io.nekohasekai.screensharing.app.ListGroup
 import io.nekohasekai.screensharing.app.PageScaffold
 import io.nekohasekai.screensharing.app.SectionHeader
 import io.nekohasekai.screensharing.app.SwitchRow
 import io.nekohasekai.screensharing.app.groupItemColors
+import io.nekohasekai.screensharing.app.menuOffset
+import io.nekohasekai.screensharing.app.secondaryClick
 import io.nekohasekai.screensharing.app.slideTransition
 import io.nekohasekai.screensharing.discovery.NearbyBrowser
 import io.nekohasekai.screensharing.model.AddressKind
@@ -81,7 +84,6 @@ import io.nekohasekai.screensharing.session.SessionCredentials
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import java.util.UUID
 import kotlin.math.roundToInt
 
 private sealed interface AddressesPage {
@@ -95,7 +97,6 @@ private sealed interface AddressesPage {
         }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AddressesView(
     endpoints: List<ComputerEndpoint>,
@@ -159,9 +160,7 @@ fun AddressesView(
                 PageScaffold(
                     title = stringResource(R.string.home_addresses_and_networks),
                     navigationIcon = {
-                        IconButton(onClick = back) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.home_back))
-                        }
+                        BackButton(onClick = back)
                     },
                 ) {
                     Row(
@@ -202,11 +201,7 @@ fun AddressesView(
                                     usesHighPerformance = usesHighPerformance,
                                     canDelete = endpoints.size > 1,
                                     onClick = { page = AddressesPage.Edit(endpoint, isNew = false) },
-                                    onDelete = {
-                                        if (endpoints.size > 1) {
-                                            onEndpointsChange(endpoints.filterNot { it.id == endpoint.id })
-                                        }
-                                    },
+                                    onDelete = { onEndpointsChange(endpoints.filterNot { it.id == endpoint.id }) },
                                 )
                             }
                         }
@@ -248,11 +243,7 @@ fun AddressesView(
                                     )
                                 },
                                 colors = groupItemColors(),
-                                modifier = Modifier.clickable {
-                                    if (endpoints.none { it.address.matches(candidate) }) {
-                                        onEndpointsChange(endpoints + preview)
-                                    }
-                                },
+                                modifier = Modifier.clickable { onEndpointsChange(endpoints + preview) },
                             )
                         }
                         if (isSearching) {
@@ -288,9 +279,7 @@ fun AddressesView(
                         page = AddressesPage.List
                     },
                     onDelete = {
-                        if (endpoints.size > 1) {
-                            onEndpointsChange(endpoints.filterNot { it.id == shown.endpoint.id })
-                        }
+                        onEndpointsChange(endpoints.filterNot { it.id == shown.endpoint.id })
                         page = AddressesPage.List
                     },
                     back = { page = AddressesPage.List },
@@ -300,7 +289,6 @@ fun AddressesView(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun EndpointListRow(
     endpoint: ComputerEndpoint,
@@ -436,9 +424,7 @@ private fun AddressEditorView(
     PageScaffold(
         title = stringResource(if (isNew) R.string.home_new_address else R.string.home_edit_address),
         navigationIcon = {
-            IconButton(onClick = back) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.home_back))
-            }
+            BackButton(onClick = back)
         },
     ) {
         OutlinedTextField(
@@ -541,7 +527,7 @@ private fun AddressEditorView(
             Spacer(Modifier.height(8.dp))
             ListGroup {
                 ListItem(
-                    headlineContent = { Text(stringResource(R.string.home_delete_address)) },
+                    headlineContent = { Text(stringResource(R.string.delete)) },
                     leadingContent = { Icon(Icons.Outlined.Delete, contentDescription = null) },
                     colors = groupItemColors(destructive = true),
                     modifier = Modifier.clickable(onClick = onDelete),
@@ -595,10 +581,7 @@ private suspend fun discoverNearbyAddresses(
         candidates.map { candidate ->
             async {
                 val result = ServerProber.probe(candidate.host, candidate.port, remoteProtocol)
-                if (result is ProbeResult.Success &&
-                    result.value.fingerprint.isNotEmpty() &&
-                    result.value.fingerprint.equals(trustedFingerprint, ignoreCase = true)
-                ) {
+                if (result is ProbeResult.Success && result.value.fingerprint.equals(trustedFingerprint, ignoreCase = true)) {
                     result.value.address
                 } else {
                     null

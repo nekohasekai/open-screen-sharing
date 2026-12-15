@@ -2,9 +2,10 @@ package rdp
 
 import (
 	"encoding/binary"
-	"unicode/utf16"
 
 	E "github.com/sagernet/sing/common/exceptions"
+
+	"github.com/nekohasekai/open-screen-sharing/internal/utf16le"
 )
 
 type reader struct {
@@ -107,33 +108,8 @@ func zeros(b []byte, n int) []byte {
 	return append(b, make([]byte, n)...)
 }
 
-func utf16le(s string) []byte {
-	var b []byte
-	for _, unit := range utf16.Encode([]rune(s)) {
-		b = binary.LittleEndian.AppendUint16(b, unit)
-	}
-	return b
-}
-
 func fixedUTF16(b []byte, s string, size int) []byte {
-	start := len(b)
-	for _, unit := range utf16.Encode([]rune(s)) {
-		if len(b)-start+2 > size-2 {
-			break
-		}
-		b = binary.LittleEndian.AppendUint16(b, unit)
-	}
-	return zeros(b, size-(len(b)-start))
-}
-
-func decodeUTF16(b []byte) string {
-	units := make([]uint16, 0, len(b)/2)
-	for i := 0; i+1 < len(b); i += 2 {
-		unit := binary.LittleEndian.Uint16(b[i:])
-		if unit == 0 {
-			break
-		}
-		units = append(units, unit)
-	}
-	return string(utf16.Decode(units))
+	encoded := utf16le.Append(nil, s)
+	encoded = encoded[:min(len(encoded), size-2)]
+	return zeros(append(b, encoded...), size-len(encoded))
 }

@@ -16,8 +16,6 @@
     <string name="settings_confirm_delete_all">Delete all?</string>
     <string name="settings_about">About</string>
     <string name="settings_source_code">Source code</string>
-    <string name="settings_open_link_failed">Couldn’t open link</string>
-    <string name="settings_back">Back</string>
     <string name="settings_more">More</string>
 
     <string name="settings_language">Language</string>
@@ -25,8 +23,7 @@
     <string name="settings_on">On</string>
     <string name="settings_off">Off</string>
     <string name="settings_cache">Cache</string>
-    <string name="settings_cache_size">Cache size</string>
-    <string name="settings_clear_cache">Clear cache</string>
+    <string name="settings_size">Size</string>
     <string name="settings_clearing_cache_failed">Clearing cache failed</string>
 
     <string name="settings_behavior">Behavior</string>
@@ -45,7 +42,6 @@
     <string name="settings_import_files">Files…</string>
     <string name="settings_import_folder">Folder…</string>
     <string name="settings_import_failed">Import failed</string>
-    <string name="settings_delete_failed">Delete failed</string>
 
     <string name="settings_no_keyboard">No keyboard</string>
     <string name="settings_connect_keyboard">Connect a keyboard to set up shortcuts.</string>
@@ -53,9 +49,7 @@
     <string name="settings_automatic_mapping">Automatic mapping</string>
     <string name="settings_add_mapping">Add mapping</string>
     <string name="settings_edit_mapping">Edit mapping</string>
-    <string name="settings_delete_mapping">Delete mapping</string>
     <string name="settings_restore_defaults">Restore defaults</string>
-    <string name="settings_clear_shortcut">Clear shortcut</string>
     <string name="settings_type_shortcut">Type shortcut</string>
     <string name="settings_type_key">Type key</string>
     <string name="settings_none">None</string>
@@ -67,8 +61,6 @@
     <string name="settings_numbers">Numbers</string>
     <string name="settings_symbols">Symbols</string>
     <string name="settings_modifier_keys">Modifier keys</string>
-    <string name="settings_move_up">Move up</string>
-    <string name="settings_move_down">Move down</string>
     <string name="settings_replace">Replace</string>
     <string name="settings_shortcut_in_use">Shortcut in use</string>
     <string name="settings_assigned_to">“%1$s” is assigned to “%2$s”. Replacing removes it.</string>
@@ -79,7 +71,5 @@
     <string name="settings_pc_key">PC key</string>
     <string name="settings_add_quick_input">Add Quick Input</string>
     <string name="settings_edit_quick_input">Edit Quick Input</string>
-    <string name="settings_delete_quick_input">Delete Quick Input</string>
-    <string name="settings_name">Name</string>
     <string name="settings_quick_input_footer">Configured Apple keys and PC keys take effect when connected to an Apple or PC device, respectively.</string>
 </resources>

@@ -17,7 +17,7 @@ public sealed partial class ConnectToPage : SheetPage
     private string _text = "";
     private SetupProblem? _problem;
     private SetupProblem? _nearbyProblem;
-    private NearbyItem? _menuItem;
+    private NearbyItem _menuItem = null!;
 
     public ConnectToPage()
     {
@@ -81,21 +81,12 @@ public sealed partial class ConnectToPage : SheetPage
         {
             Text = (link.Username is { } username ? $"{username}@" : "") +
                    link.Address.Description(link.RemoteProtocol.DefaultPort());
-            Connect(new ConnectionTarget(
-                link.Address.Host,
-                link.Address.Port,
-                link.RemoteProtocol,
-                link.Username,
-                link.Password));
+            Connect(new ConnectionTarget(link));
         }
     }
 
     public override void OnPrimaryButtonClick()
     {
-        if (IsRunning || Typed.Length == 0)
-        {
-            return;
-        }
         if (ConnectionTarget.Parse(Typed) is not { } target)
         {
             Problem = new SetupProblem(L.Tr("“{0}” isn’t a valid address.", Typed));
@@ -165,7 +156,7 @@ public sealed partial class ConnectToPage : SheetPage
         IsPrimaryButtonEnabled = Typed.Length > 0 && IsIdle;
         foreach (var item in Nearby)
         {
-            item.IsChecking = _checkedId is not null && item.Id == _checkedId;
+            item.IsChecking = item.Id == _checkedId;
         }
         UpdateNearbyContainerStates();
         OnPropertyChanged(nameof(IsConnecting));
@@ -187,13 +178,8 @@ public sealed partial class ConnectToPage : SheetPage
         args.ItemContainer.IsEnabled = IsIdle && args.Item is NearbyItem { Computer.Address: not null };
     }
 
-    private void OnNearbyItemClick(object sender, ItemClickEventArgs e)
-    {
-        if (e.ClickedItem is NearbyItem item)
-        {
-            Choose(item.Computer, allowsOwnScreen: false);
-        }
-    }
+    private void OnNearbyItemClick(object sender, ItemClickEventArgs e) =>
+        Choose(((NearbyItem)e.ClickedItem).Computer, allowsOwnScreen: false);
 
     private void OnNearbyContextRequested(UIElement sender, ContextRequestedEventArgs args)
     {
@@ -215,20 +201,12 @@ public sealed partial class ConnectToPage : SheetPage
         args.Handled = true;
     }
 
-    private void OnViewDetailsClick(object sender, RoutedEventArgs e)
-    {
-        if (_menuItem is { } item)
-        {
-            Sheet.Push(typeof(NearbyDetailsPage), item.Computer);
-        }
-    }
+    private void OnViewDetailsClick(object sender, RoutedEventArgs e) =>
+        Sheet.Push(typeof(NearbyDetailsPage), _menuItem.Computer);
 
     private void Choose(NearbyComputer computer, bool allowsOwnScreen)
     {
-        if (IsRunning || computer.Address is not { } address)
-        {
-            return;
-        }
+        var address = computer.Address!;
         NearbyProblem = null;
         _checkedId = computer.Id;
         RunTask(token => CheckAsync(
@@ -246,10 +224,6 @@ public sealed partial class ConnectToPage : SheetPage
 
     private void Connect(ConnectionTarget target, bool allowsOwnScreen = false)
     {
-        if (IsRunning)
-        {
-            return;
-        }
         Problem = null;
         NearbyProblem = null;
         RunTask(token => CheckAsync(
@@ -332,13 +306,13 @@ public sealed partial class ConnectToPage : SheetPage
         var login = await ServerProber.CheckLoginAsync(server, credentials, cancellationToken: cancellationToken);
         return login switch
         {
-            ProbeResult<LoginCheckResult>.Failure { Error: var failure } => () => showProblem(SetupProblem.From(
+            ProbeResult<LoginCheck>.Failure { Error: var failure } => () => showProblem(SetupProblem.From(
                 failure,
                 draft.Name,
                 server.RemoteProtocol,
                 asksForUsername: false)),
-            ProbeResult<LoginCheckResult>.Success { Value: var check } =>
-                () => _setup.ShowAddresses(Sheet, draft.SignedIn(credentials, check)),
+            ProbeResult<LoginCheck>.Success { Value: var check } =>
+                () => _setup.ShowAddresses(Sheet, draft, credentials, check),
             _ => null,
         };
     }

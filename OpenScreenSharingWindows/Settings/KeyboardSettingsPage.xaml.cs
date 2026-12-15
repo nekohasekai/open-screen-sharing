@@ -125,7 +125,7 @@ public sealed partial class KeyboardSettingsPage : SettingsPage
     }
 
     internal void OpenEditor(KeyMapping mapping, MappingTarget target, bool isNew) =>
-        _ = Dialogs.ShowAsync(new KeyMappingEditorDialog(mapping, target, isNew), XamlRoot);
+        _ = Dialogs.ShowAsync(new KeyMappingEditorDialog(mapping, target, isNew));
 
     internal void OpenGroup(ShortcutGroup group) => Frame.Navigate(typeof(ShortcutGroupSettingsPage), group);
 

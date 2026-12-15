@@ -55,19 +55,6 @@ func inverseDCT(coefficients *block, quantization *quantizationTable, output *sa
 	uniform := true
 	for column := 0; column < 8; column++ {
 		input0 := int32(coefficients[column]) * quantization[column]
-		if coefficients[8+column]|coefficients[16+column]|coefficients[24+column]|coefficients[32+column]|
-			coefficients[40+column]|coefficients[48+column]|coefficients[56+column] == 0 {
-			value := input0 << 2
-			workspace[column] = value
-			workspace[8+column] = value
-			workspace[16+column] = value
-			workspace[24+column] = value
-			workspace[32+column] = value
-			workspace[40+column] = value
-			workspace[48+column] = value
-			workspace[56+column] = value
-			continue
-		}
 		input1 := int32(coefficients[8+column]) * quantization[8+column]
 		input2 := int32(coefficients[16+column]) * quantization[16+column]
 		input3 := int32(coefficients[24+column]) * quantization[24+column]

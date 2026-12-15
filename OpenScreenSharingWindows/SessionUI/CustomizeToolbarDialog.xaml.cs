@@ -21,7 +21,7 @@ public sealed partial class ToolbarCommandRow(SessionCommand command, ToolbarLay
 
     public string Glyph => Command.Glyph();
 
-    public string AddTitle => L.Tr("Add {0} to Toolbar", Title);
+    public string AddTitle => L.Tr("Add {0}", Title);
 
     public double ContentOpacity => _offered ? 1 : 0.4;
 
@@ -182,25 +182,19 @@ public sealed partial class CustomizeToolbarDialog : ContentDialog, IDisposable
         }
     }
 
-    private async void OnResetClick(object sender, ItemClickEventArgs e)
+    private void OnResetClick(object sender, ItemClickEventArgs e)
     {
         if (Layout.IsDefault)
         {
             Layout.Reset();
             return;
         }
-        if (DialogQueue.For(this) is not { } queue)
-        {
-            return;
-        }
-        await queue.ShowAlertAsync(
-            new AlertState(
-                Title: L.Tr("Reset Toolbar?"),
-                Actions:
-                [
-                    new AlertAction(L.Tr("Reset Toolbar"), AlertRole.Destructive, Perform: Layout.Reset),
-                    new AlertAction(L.Tr("Cancel"), AlertRole.Cancel, IsDefault: true),
-                ]),
-            XamlRoot);
+        _ = DialogQueue.For(this).ShowAlertAsync(new AlertState(
+            Title: L.Tr("Reset Toolbar?"),
+            Actions:
+            [
+                new AlertAction(L.Tr("Reset"), AlertRole.Destructive, Perform: Layout.Reset),
+                new AlertAction(L.Tr("Cancel"), AlertRole.Cancel, IsDefault: true),
+            ]));
     }
 }

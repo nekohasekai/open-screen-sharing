@@ -36,7 +36,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.nekohasekai.screensharing.R
 
-class PageColors(val background: Color, val group: Color, val floating: Boolean = false)
+class PageColors(val background: Color, val group: Color)
 
 val LocalPageColors = compositionLocalOf<PageColors?> { null }
 

@@ -51,12 +51,12 @@ type theme struct {
 	cursors map[string][]frame
 }
 
-type Manifest struct {
-	Name    string                     `json:"name"`
-	Cursors map[string][]ManifestImage `json:"cursors"`
+type themeManifest struct {
+	Name    string                          `json:"name"`
+	Cursors map[string][]themeManifestImage `json:"cursors"`
 }
 
-type ManifestImage struct {
+type themeManifestImage struct {
 	File     string  `json:"file"`
 	Scale    float64 `json:"scale"`
 	HotspotX int     `json:"hotspotX"`
@@ -118,7 +118,7 @@ func write(item theme, directory string) error {
 	if err != nil {
 		return err
 	}
-	manifest := Manifest{Name: item.name, Cursors: make(map[string][]ManifestImage)}
+	manifest := themeManifest{Name: item.name, Cursors: make(map[string][]themeManifestImage)}
 	for role, frames := range item.cursors {
 		for index, frame := range frames {
 			file := role + "-" + strconv.Itoa(index) + ".png"
@@ -131,7 +131,7 @@ func write(item theme, directory string) error {
 			if err != nil {
 				return err
 			}
-			manifest.Cursors[role] = append(manifest.Cursors[role], ManifestImage{
+			manifest.Cursors[role] = append(manifest.Cursors[role], themeManifestImage{
 				File: file, Scale: frame.scale, HotspotX: frame.hotspotX, HotspotY: frame.hotspotY,
 			})
 		}
@@ -228,13 +228,16 @@ func (u *unpacker) extract(reader io.Reader, name string, root string, depth int
 		return u.extractTar(buffered, root, depth)
 	case bytes.HasPrefix(header, []byte("Rar!\x1a\x07")):
 		return u.extractRar(buffered, root, depth)
-	case bytes.HasPrefix(header, []byte("PK\x03\x04")), bytes.HasPrefix(header, []byte{'7', 'z', 0xbc, 0xaf, 0x27, 0x1c}):
+	case bytes.HasPrefix(header, []byte("PK\x03\x04")):
 		data, err := readAll(buffered, maximumTotalSize, name)
 		if err != nil {
 			return err
 		}
-		if data[0] == 'P' {
-			return u.extractZip(data, root, depth)
+		return u.extractZip(data, root, depth)
+	case bytes.HasPrefix(header, []byte{'7', 'z', 0xbc, 0xaf, 0x27, 0x1c}):
+		data, err := readAll(buffered, maximumTotalSize, name)
+		if err != nil {
+			return err
 		}
 		return u.extract7z(data, root, depth)
 	}
@@ -524,6 +527,13 @@ func trimArchiveExtension(name string) string {
 		}
 		name = strings.TrimSuffix(name, extension)
 	}
+}
+
+func directoryName(directory string) string {
+	if directory == "." {
+		return ""
+	}
+	return path.Base(directory)
 }
 
 func cleanPath(name string) string {

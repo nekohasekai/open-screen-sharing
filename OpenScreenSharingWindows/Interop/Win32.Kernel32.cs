@@ -6,6 +6,9 @@ internal static unsafe partial class Win32
 {
     public const uint GmemMoveable = 0x0002;
     public const uint GmemZeroInit = 0x0040;
+    public const uint EsSystemRequired = 0x00000001;
+    public const uint EsDisplayRequired = 0x00000002;
+    public const uint EsContinuous = 0x80000000;
 
     [LibraryImport("kernel32.dll")]
     public static partial uint GetCurrentThreadId();

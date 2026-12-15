@@ -16,9 +16,9 @@ import io.nekohasekai.screensharing.sessionui.showsDisplayPicker
 object AppCommands {
     fun isAvailable(
         action: ShortcutAction,
-        session: SessionController,
+        controller: SessionController,
     ): Boolean {
-        val connected = session.phase == SessionPhase.Connected
+        val connected = controller.phase == SessionPhase.Connected
         return when (action) {
             ShortcutAction.NewConnection -> {
                 false
@@ -29,115 +29,115 @@ object AppCommands {
                 true
             }
             ShortcutAction.ReceiveClipboard, ShortcutAction.SendClipboard -> {
-                connected && !session.clipboardSharing
+                connected && !controller.clipboardSharing
             }
             ShortcutAction.ActualSize -> {
-                !session.pictureMatchesWindow
+                !controller.pictureMatchesWindow
             }
             ShortcutAction.Display1, ShortcutAction.Display2, ShortcutAction.Display3, ShortcutAction.Display4,
             ShortcutAction.Display5, ShortcutAction.Display6, ShortcutAction.Display7, ShortcutAction.Display8,
             -> {
-                session.showsDisplayPicker && connected && ShortcutAction.displays.indexOf(action) < session.displays.size
+                controller.showsDisplayPicker && connected && ShortcutAction.displays.indexOf(action) < controller.displays.size
             }
             ShortcutAction.AllDisplays -> {
-                session.showsDisplayPicker && connected
+                controller.showsDisplayPicker && connected
             }
             ShortcutAction.AdaptiveQuality, ShortcutAction.FullQuality -> {
-                SessionCommand.Quality.isOffered(session)
+                SessionCommand.Quality.isOffered(controller)
             }
             ShortcutAction.Hdr -> {
-                session.canUseHDR
+                controller.canUseHDR
             }
             ShortcutAction.Toolbar -> {
-                !session.isToolbarDocked
+                !controller.isToolbarDocked
             }
             ShortcutAction.ReceiveAudio -> {
-                SessionCommand.Audio.isOffered(session)
+                SessionCommand.Audio.isOffered(controller)
             }
             ShortcutAction.SendAudio -> {
-                SessionCommand.SendAudio.isOffered(session)
+                SessionCommand.SendAudio.isOffered(controller)
             }
             ShortcutAction.Observe -> {
-                SessionCommand.Observe.isOffered(session) && SessionCommand.Observe.isEnabled(session)
+                SessionCommand.Observe.isOffered(controller) && SessionCommand.Observe.isEnabled(controller)
             }
             ShortcutAction.PointerLock -> {
-                SessionCommand.PointerLock.isOffered(session) && session.canLockPointer
+                SessionCommand.PointerLock.isOffered(controller) && controller.canLockPointer
             }
             ShortcutAction.Keyboard -> {
-                session.isControlling
+                controller.isControlling
             }
             ShortcutAction.MissionControl, ShortcutAction.AppWindows, ShortcutAction.ShowDesktop, ShortcutAction.Launchpad -> {
-                session.info.platform == RemotePlatform.Mac && session.isControlling && session.canPerform(systemCommand(action))
+                controller.info.platform == RemotePlatform.Mac && controller.isControlling && controller.canPerform(systemCommand(action))
             }
         }
     }
 
     fun perform(
         action: ShortcutAction,
-        session: SessionController,
+        controller: SessionController,
     ) {
         when (action) {
             ShortcutAction.NewConnection -> {
                 Unit
             }
             ShortcutAction.Disconnect -> {
-                session.close()
+                controller.close()
             }
             ShortcutAction.SyncClipboard -> {
-                session.setClipboardSharing(!session.clipboardSharing)
+                controller.setClipboardSharing(!controller.clipboardSharing)
             }
             ShortcutAction.ReceiveClipboard -> {
-                session.getClipboardFromMac()
+                controller.getClipboardFromRemote()
             }
             ShortcutAction.SendClipboard -> {
-                session.sendClipboardToMac()
+                controller.sendClipboardToRemote()
             }
             ShortcutAction.ZoomMode -> {
-                session.setZoomMode(!session.isZoomModeOn)
+                controller.isZoomModeOn = !controller.isZoomModeOn
             }
             ShortcutAction.ActualSize -> {
-                session.setScale(if (session.scaleMode == ScaleMode.Fit) ScaleMode.ActualSize else ScaleMode.Fit)
+                controller.setScale(if (controller.scaleMode == ScaleMode.Fit) ScaleMode.ActualSize else ScaleMode.Fit)
             }
             ShortcutAction.Display1, ShortcutAction.Display2, ShortcutAction.Display3, ShortcutAction.Display4,
             ShortcutAction.Display5, ShortcutAction.Display6, ShortcutAction.Display7, ShortcutAction.Display8,
             -> {
-                session.displays.getOrNull(ShortcutAction.displays.indexOf(action))?.let { session.selectDisplay(DisplaySelection.Display(it.id)) }
+                controller.displays.getOrNull(ShortcutAction.displays.indexOf(action))?.let { controller.selectDisplay(DisplaySelection.Display(it.id)) }
             }
             ShortcutAction.AllDisplays -> {
-                session.selectDisplay(DisplaySelection.All)
+                controller.selectDisplay(DisplaySelection.All)
             }
             ShortcutAction.AdaptiveQuality -> {
-                session.setQuality(SessionQuality.Adaptive)
+                controller.setQuality(SessionQuality.Adaptive)
             }
             ShortcutAction.FullQuality -> {
-                session.setQuality(SessionQuality.Full)
+                controller.setQuality(SessionQuality.Full)
             }
             ShortcutAction.Hdr -> {
-                session.setHDR(!session.hdrEnabled)
+                controller.setHDR(!controller.hdrEnabled)
             }
             ShortcutAction.Toolbar -> {
-                session.toggleToolbar()
+                controller.toggleToolbar()
             }
             ShortcutAction.CustomizeToolbar -> {
-                session.isCustomizingToolbar = true
+                controller.isCustomizingToolbar = true
             }
             ShortcutAction.ReceiveAudio -> {
-                session.setReceivesAudio(!session.receivesAudio)
+                controller.setReceivesAudio(!controller.receivesAudio)
             }
             ShortcutAction.SendAudio -> {
-                session.setSendsAudio(!session.sendsAudio)
+                controller.setSendsAudio(!controller.sendsAudio)
             }
             ShortcutAction.Observe -> {
-                session.setMode(if (session.mode == SessionMode.Observe) SessionMode.Control else SessionMode.Observe)
+                controller.setMode(if (controller.mode == SessionMode.Observe) SessionMode.Control else SessionMode.Observe)
             }
             ShortcutAction.PointerLock -> {
-                session.setPointerLock(!session.isPointerLockOn)
+                controller.setPointerLock(!controller.isPointerLockOn)
             }
             ShortcutAction.Keyboard -> {
-                session.toggleKeyboard()
+                controller.toggleKeyboard()
             }
             ShortcutAction.MissionControl, ShortcutAction.AppWindows, ShortcutAction.ShowDesktop, ShortcutAction.Launchpad -> {
-                session.perform(systemCommand(action))
+                controller.perform(systemCommand(action))
             }
             ShortcutAction.DebugPanel -> {
                 AppSettings.showsDebugInfo = !AppSettings.showsDebugInfo

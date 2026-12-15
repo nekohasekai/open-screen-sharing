@@ -8,6 +8,15 @@ struct LoupeSpot {
 
     var source: CGRect
     var frame: CGRect
+
+    func pixelAligned(scale: CGFloat) -> LoupeSpot {
+        func align(_ rect: CGRect) -> CGRect {
+            CGRect(
+                x: (rect.minX * scale).rounded() / scale, y: (rect.minY * scale).rounded() / scale,
+                width: (rect.width * scale).rounded() / scale, height: (rect.height * scale).rounded() / scale)
+        }
+        return LoupeSpot(source: align(source), frame: align(frame))
+    }
 }
 
 #if os(iOS)

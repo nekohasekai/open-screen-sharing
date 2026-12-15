@@ -36,7 +36,7 @@ class DebugInfoMonitor {
 
     val stutters: Int get() = timeline.sumOf { it.stutters }
 
-    val isRunning = AtomicBoolean(false)
+    private val isRunning = AtomicBoolean(false)
     private var run = 0
     private var startedAt = 0L
     private var lastPicture: Int? = null

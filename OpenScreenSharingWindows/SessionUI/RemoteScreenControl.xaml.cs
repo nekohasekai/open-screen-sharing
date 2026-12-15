@@ -26,7 +26,6 @@ public sealed unsafe partial class RemoteScreenControl : UserControl, IInteracti
     private const double WheelPointsPerZoomDoubling = 100.0;
     private const float TrackerBound = 1e6f;
     private const uint RidInput = 0x10000003u;
-    private const uint RimTypeMouse = 0u;
     private const uint RidevRemove = 0x00000001u;
     private const ushort MouseMoveAbsolute = 0x0001;
     private const ushort MouseVirtualDesktop = 0x0002;
@@ -39,7 +38,6 @@ public sealed unsafe partial class RemoteScreenControl : UserControl, IInteracti
     private const uint SpiGetWheelScrollLines = 0x0068;
     private const uint SpiGetWheelScrollChars = 0x006C;
     private const uint WheelPageScroll = uint.MaxValue;
-    private const nint IdcSizeAll = 32646;
 
     private static readonly PointerButtons[] MouseButtons = [PointerButtons.Primary, PointerButtons.Secondary, PointerButtons.Middle];
 
@@ -56,9 +54,9 @@ public sealed unsafe partial class RemoteScreenControl : UserControl, IInteracti
         double BackingScale,
         CursorStyle Style,
         CursorShape Shape,
-        NativeCursor? Native) : IDisposable
+        NativeCursor Native) : IDisposable
     {
-        public void Dispose() => Native?.Dispose();
+        public void Dispose() => Native.Dispose();
     }
 
     private readonly Dictionary<uint, (long Id, Point Location)> _touchContacts = [];
@@ -128,7 +126,36 @@ public sealed unsafe partial class RemoteScreenControl : UserControl, IInteracti
 
     internal double DisplayScale => FitScale(ViewSize) * _zoom;
 
-    internal Rect ImageRect => ComputeImageRect(new Rect(0, 0, ActualWidth, ActualHeight));
+    internal Rect ImageRect
+    {
+        get
+        {
+            var image = EffectiveImageSize;
+            var scale = DisplayScale;
+            var width = image.Width * scale;
+            var height = image.Height * scale;
+            var midX = ActualWidth * 0.5;
+            var midY = ActualHeight * 0.5;
+
+            double originX;
+            double originY;
+            if (_viewportCenter is { } center)
+            {
+                originX = midX - (center.X * scale);
+                originY = midY - (center.Y * scale);
+            }
+            else
+            {
+                originX = midX - (width * 0.5);
+                originY = midY - (height * 0.5);
+            }
+
+            var backing = BackingScale;
+            originX = Math.Round(originX * backing) / backing;
+            originY = Math.Round(originY * backing) / backing;
+            return new Rect(originX, originY, width, height);
+        }
+    }
 
     private double BackingScale
     {
@@ -412,7 +439,7 @@ public sealed unsafe partial class RemoteScreenControl : UserControl, IInteracti
 
         if (_controller.IsZoomModeOn)
         {
-            _ = Win32.SetCursor(Win32.LoadCursorW(0, _panStart is not null ? IdcSizeAll : Win32.IdcHand));
+            _ = Win32.SetCursor(Win32.LoadCursorW(0, _panStart is not null ? Win32.IdcSizeAll : Win32.IdcHand));
         }
         else if (!SystemShowsRemoteCursor)
         {
@@ -424,73 +451,61 @@ public sealed unsafe partial class RemoteScreenControl : UserControl, IInteracti
         }
         else
         {
-            _ = Win32.SetCursor(_remoteCursor?.Native?.Handle is { } handle and not 0 ? handle : Win32.LoadCursorW(0, Win32.IdcArrow));
+            _ = Win32.SetCursor(_remoteCursor?.Native.Handle ?? Win32.LoadCursorW(0, Win32.IdcArrow));
         }
         return true;
     }
 
     public void HandleRawMouseInput(nint lParam)
     {
-        if (!_isPointerLocked || lParam == 0)
+        if (!_isPointerLocked)
         {
             return;
         }
 
-        uint size = 0;
-        if (Win32.GetRawInputData(lParam, RidInput, null, ref size, (uint)sizeof(RawInputHeader)) == unchecked((uint)-1) ||
-            size < sizeof(RawInputHeader) + sizeof(RawMouse))
+        var size = (uint)(sizeof(RawInputHeader) + sizeof(RawMouse));
+        var buffer = stackalloc byte[(int)size];
+        if (Win32.GetRawInputData(lParam, RidInput, buffer, ref size, (uint)sizeof(RawInputHeader)) == uint.MaxValue)
         {
             return;
         }
 
-        Span<byte> buffer = size <= 256 ? stackalloc byte[(int)size] : new byte[size];
-        fixed (byte* pointer = buffer)
+        var mouse = *(RawMouse*)(buffer + sizeof(RawInputHeader));
+        double dx;
+        double dy;
+        if ((mouse.Flags & MouseMoveAbsolute) != 0)
         {
-            var copied = Win32.GetRawInputData(lParam, RidInput, pointer, ref size, (uint)sizeof(RawInputHeader));
-            if (copied == unchecked((uint)-1) ||
-                copied < sizeof(RawInputHeader) + sizeof(RawMouse) ||
-                ((RawInputHeader*)pointer)->Type != RimTypeMouse)
+            var virtualDesktop = (mouse.Flags & MouseVirtualDesktop) != 0;
+            var spanWidth = Win32.GetSystemMetrics(virtualDesktop ? SmCxVirtualScreen : SmCxScreen);
+            var spanHeight = Win32.GetSystemMetrics(virtualDesktop ? SmCyVirtualScreen : SmCyScreen);
+            var x = (int)Math.Round(mouse.LastX / 65535.0 * spanWidth);
+            var y = (int)Math.Round(mouse.LastY / 65535.0 * spanHeight);
+            var previous = _lastAbsoluteRaw;
+            _lastAbsoluteRaw = (x, y);
+            if (previous is not { } last)
             {
                 return;
             }
-
-            var mouse = *(RawMouse*)(pointer + sizeof(RawInputHeader));
-            double dx;
-            double dy;
-            if ((mouse.Flags & MouseMoveAbsolute) != 0)
-            {
-                var virtualDesktop = (mouse.Flags & MouseVirtualDesktop) != 0;
-                var spanWidth = Math.Max(1, Win32.GetSystemMetrics(virtualDesktop ? SmCxVirtualScreen : SmCxScreen));
-                var spanHeight = Math.Max(1, Win32.GetSystemMetrics(virtualDesktop ? SmCyVirtualScreen : SmCyScreen));
-                var x = (int)Math.Round(mouse.LastX / 65535.0 * spanWidth);
-                var y = (int)Math.Round(mouse.LastY / 65535.0 * spanHeight);
-                var previous = _lastAbsoluteRaw;
-                _lastAbsoluteRaw = (x, y);
-                if (previous is not { } last)
-                {
-                    return;
-                }
-                dx = x - last.X;
-                dy = y - last.Y;
-            }
-            else
-            {
-                _lastAbsoluteRaw = null;
-                dx = mouse.LastX;
-                dy = mouse.LastY;
-            }
-            if (dx == 0 && dy == 0)
-            {
-                return;
-            }
-
-            var backing = BackingScale;
-            var delta = ImageDelta(new Point(dx / backing, dy / backing));
-            var position = _controller.PointerPosition;
-            _controller.MovePointer(new Point(position.X + delta.X, position.Y + delta.Y));
-            KeepPointerVisible();
-            RecenterLockedSystemCursor();
+            dx = x - last.X;
+            dy = y - last.Y;
         }
+        else
+        {
+            _lastAbsoluteRaw = null;
+            dx = mouse.LastX;
+            dy = mouse.LastY;
+        }
+        if (dx == 0 && dy == 0)
+        {
+            return;
+        }
+
+        var backing = BackingScale;
+        var delta = ImageDelta(new Point(dx / backing, dy / backing));
+        var position = _controller.PointerPosition;
+        _controller.MovePointer(new Point(position.X + delta.X, position.Y + delta.Y));
+        KeepPointerVisible();
+        RecenterLockedSystemCursor();
     }
 
     internal CursorShape? DrawnCursor(CursorShape? shape, bool visible, double cursorScale)
@@ -727,34 +742,6 @@ public sealed unsafe partial class RemoteScreenControl : UserControl, IInteracti
         var scale = Math.Min(area.Width / image.Width, area.Height / image.Height);
         var devicePixels = scale * BackingScale;
         return devicePixels is >= 1.0 and < 1.01 ? 1.0 / BackingScale : scale;
-    }
-
-    private Rect ComputeImageRect(Rect area)
-    {
-        var image = EffectiveImageSize;
-        var scale = FitScale(new Size(area.Width, area.Height)) * _zoom;
-        var width = image.Width * scale;
-        var height = image.Height * scale;
-        var midX = area.X + (area.Width * 0.5);
-        var midY = area.Y + (area.Height * 0.5);
-
-        double originX;
-        double originY;
-        if (_viewportCenter is { } center)
-        {
-            originX = midX - (center.X * scale);
-            originY = midY - (center.Y * scale);
-        }
-        else
-        {
-            originX = midX - (width * 0.5);
-            originY = midY - (height * 0.5);
-        }
-
-        var backing = BackingScale;
-        originX = Math.Round(originX * backing) / backing;
-        originY = Math.Round(originY * backing) / backing;
-        return new Rect(originX, originY, width, height);
     }
 
     private Point ViewPoint(Point imagePoint)
@@ -1599,23 +1586,16 @@ public sealed unsafe partial class RemoteScreenControl : UserControl, IInteracti
         _controller.SendTouches(cancelled);
     }
 
-    private (double Distance, Point Midpoint)? PinchGeometry()
+    private (double Distance, Point Midpoint) PinchGeometry()
     {
         var points = _gestureTouches.Values.Take(2).ToArray();
-        if (points.Length < 2)
-        {
-            return null;
-        }
         var distance = Math.Max(1.0, double.Hypot(points[1].X - points[0].X, points[1].Y - points[0].Y));
         return (distance, new Point((points[0].X + points[1].X) * 0.5, (points[0].Y + points[1].Y) * 0.5));
     }
 
     private void BeginPinchGesture()
     {
-        if (PinchGeometry() is not { } geometry)
-        {
-            return;
-        }
+        var geometry = PinchGeometry();
         var toMac = MagnifiesRemotely;
         if (toMac)
         {
@@ -1632,10 +1612,7 @@ public sealed unsafe partial class RemoteScreenControl : UserControl, IInteracti
             BeginPinchGesture();
             return;
         }
-        if (PinchGeometry() is not { } geometry)
-        {
-            return;
-        }
+        var geometry = PinchGeometry();
         var ratio = geometry.Distance / previous.Distance;
         if (previous.SentBegan)
         {

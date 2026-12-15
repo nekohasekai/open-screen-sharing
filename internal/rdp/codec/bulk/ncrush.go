@@ -1,7 +1,6 @@
 package bulk
 
 import (
-	"encoding/binary"
 	"math/bits"
 
 	"github.com/nekohasekai/open-screen-sharing/internal/rdp/codec/internal/bitio"
@@ -112,13 +111,7 @@ func (n *ncrushDecompressor) decompress(data []byte, flags uint8) ([]byte, error
 	)
 	for {
 		if available < 56 {
-			if next+8 <= len(data) {
-				accumulator |= binary.LittleEndian.Uint64(data[next:]) << available
-				next += int((63 - available) >> 3)
-				available |= 56
-			} else {
-				next, accumulator, available = refillTailLSB(data, next, accumulator, available)
-			}
+			accumulator, available, next = bitio.RefillLSB(data, next, accumulator, available)
 		}
 		entry := lecTable[accumulator&0x1FFF]
 		consumed := uint(entry >> 12)
@@ -196,15 +189,4 @@ func (n *ncrushDecompressor) decompress(data []byte, flags uint8) ([]byte, error
 	}
 	n.offset = position
 	return history[start:position:position], nil
-}
-
-func refillTailLSB(data []byte, next int, accumulator uint64, available uint) (int, uint64, uint) {
-	for available <= 56 {
-		if next < len(data) {
-			accumulator |= uint64(data[next]) << available
-		}
-		next++
-		available += 8
-	}
-	return next, accumulator, available
 }

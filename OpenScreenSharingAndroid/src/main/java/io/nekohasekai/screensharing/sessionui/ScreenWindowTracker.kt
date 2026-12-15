@@ -11,6 +11,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
+import io.nekohasekai.screensharing.model.isTablet
 import java.util.WeakHashMap
 import kotlin.math.abs
 
@@ -61,28 +62,15 @@ class ScreenWindowTracker(
             return if (visible.isEmpty) null else visible
         }
 
-    fun windowDidChange() {
-        val newActivity = if (view.isAttachedToWindow) view.context.findActivity() else null
-        if (newActivity !== activity) {
-            detach()
-            activity = newActivity
-        }
+    fun attach() {
+        activity = view.context.findActivity()
         geometryDidChange()
     }
 
     fun geometryDidChange() {
-        val shape = DisplayShape.of(view)
-        obstructions = ScreenObstructions(
-            occlusions = shape?.cutouts.orEmpty(),
-            topLeft = shape?.topLeft ?: 0f,
-            topRight = shape?.topRight ?: 0f,
-            bottomLeft = shape?.bottomLeft ?: 0f,
-            bottomRight = shape?.bottomRight ?: 0f,
-            density = view.resources.displayMetrics.density,
-        )
+        obstructions = ScreenObstructions.of(view)
         val activity = activity ?: return
         val area = screenArea ?: return
-        if (area.width <= 0 || area.height <= 0) return
         updateOrientation(activity)
         val awaitsOrientation = isPhone && !followsDeviceOrientation && matchesWindow && preferredOrientation == null
         if (awaitsRotation || awaitsOrientation) {
@@ -154,7 +142,7 @@ class ScreenWindowTracker(
     }
 
     private val isPhone: Boolean
-        get() = view.resources.configuration.smallestScreenWidthDp < LARGE_SCREEN_WIDTH
+        get() = !view.resources.configuration.isTablet
 
     private fun windowCoversScreen(activity: Activity): Boolean {
         if (activity.isInMultiWindowMode) return false
@@ -184,7 +172,6 @@ class ScreenWindowTracker(
     }
 
     private companion object {
-        const val LARGE_SCREEN_WIDTH = 600
         const val RESIZE_SETTLE = 300L
         const val ROTATION_TIMEOUT = 1_500L
 

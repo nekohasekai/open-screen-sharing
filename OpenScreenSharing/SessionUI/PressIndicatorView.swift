@@ -38,7 +38,7 @@ final class PressIndicatorView: UIView {
     }
 
     required init?(coder: NSCoder) {
-        fatalError("init(coder:) has not been implemented")
+        fatalError()
     }
 
     func beginHold(delay: TimeInterval, duration: TimeInterval) {

@@ -114,10 +114,6 @@ public static class AppLanguage
     private static string NativeName(string code)
     {
         var name = new Language(code).NativeName;
-        if (name.Length == 0)
-        {
-            return code;
-        }
         return CultureInfo.GetCultureInfo(code).TextInfo.ToUpper(name[0]) + name[1..];
     }
 }

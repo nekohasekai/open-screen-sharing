@@ -111,7 +111,7 @@ struct DisplayShape {
 
     init?(screen: UIScreen, orientation: UIInterfaceOrientation) {
         guard let shape = Self.portraitShapes[DeviceModel.identifier] else { return nil }
-        if DeviceModel.identifier == "iPhone19,4" {
+        if DeviceModel.isDuo {
             let native = screen.nativeBounds.size
             guard Int(min(native.width, native.height).rounded()) == 1398,
                 Int(max(native.width, native.height).rounded()) == 2034

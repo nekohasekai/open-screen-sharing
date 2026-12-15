@@ -26,7 +26,6 @@ const (
 
 	dynvcVersion          = 3
 	dynvcChunkLength      = 1590
-	dynvcMaximumName      = 255
 	dynvcCreateOK         = 0
 	dynvcCreateNoListener = 0xc0000225
 
@@ -275,9 +274,6 @@ func (c *dynamicChannel) receive(command byte, lengthSize byte, r *reader) error
 			return E.Cause(err, "rdp: decompress ", c.listener.name, " data")
 		}
 	}
-	if len(payload) > maxChannelMessage {
-		return E.New("rdp: dynamic channel ", c.listener.name, " chunk of ", len(payload), " bytes exceeds ", maxChannelMessage, " bytes")
-	}
 	if first {
 		if f := c.fragment; f != nil {
 			return E.New("rdp: dynamic channel ", c.listener.name, " message interrupted at ", len(f.data), " of ", f.total, " bytes")
@@ -302,9 +298,6 @@ func (d *drdynvc) create(id uint32, idSize byte, nameData []byte, tunneled bool)
 	end := bytes.IndexByte(nameData, 0)
 	if end < 0 {
 		return E.New("rdp: dynamic channel name of ", len(nameData), " bytes has no terminator")
-	}
-	if end > dynvcMaximumName {
-		return E.New("rdp: dynamic channel name of ", end, " bytes exceeds ", dynvcMaximumName, " bytes")
 	}
 	name := string(nameData[:end])
 	listener := common.Find(d.listeners, func(listener *dynamicListener) bool { return listener.name == name })
@@ -354,9 +347,6 @@ func (d *drdynvc) fail(channel *dynamicChannel, err error) error {
 }
 
 func (d *drdynvc) sendData(channel *dynamicChannel, data []byte) error {
-	if len(data) > maxChannelMessage {
-		return E.New("rdp: dynamic channel ", channel.listener.name, " message of ", len(data), " bytes exceeds ", maxChannelMessage, " bytes")
-	}
 	d.access.Lock()
 	send := d.send
 	if channel.tunnel {

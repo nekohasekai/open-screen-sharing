@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using Io.Nekohasekai.ScreenSharing.Interop;
 using Vortice.Direct3D11;
 using Vortice.DXGI;
 using Box = Vortice.Mathematics.Box;
@@ -27,7 +28,7 @@ internal sealed class VideoTexturePool : IDisposable
 
     public bool IsDeviceLost => _device.DeviceRemovedReason.Failure;
 
-    public VideoImage CopyHardwareFrame(in SsavVideoFrame raw, VideoTransfer transfer, VideoPrimaries primaries)
+    public VideoImage CopyHardwareFrame(in SsavVideoFrame raw, bool isHdr)
     {
         Format format = (Format)raw.DxgiFormat;
         int width = raw.TextureWidth;
@@ -57,7 +58,7 @@ internal sealed class VideoTexturePool : IDisposable
         Marshal.AddRef(raw.D3D11Texture);
         using var source = new ID3D11Texture2D(raw.D3D11Texture);
         _context.CopySubresourceRegion(destination, 0, 0, 0, 0, source, raw.D3D11Subresource, new Box(0, 0, 0, width, height, 1));
-        return new VideoImage(in raw, transfer, primaries, this, destination, 0, []);
+        return new VideoImage(in raw, isHdr, this, destination, 0, []);
     }
 
     public void Recycle(ID3D11Texture2D texture, int width, int height, Format format)

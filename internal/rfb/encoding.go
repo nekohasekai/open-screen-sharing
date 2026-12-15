@@ -35,31 +35,31 @@ const (
 )
 
 var encodingNames = map[Encoding]string{
-	EncodingRaw:                 "raw",
-	EncodingCopyRect:            "copyrect",
-	EncodingHextile:             "hextile",
-	EncodingZlib:                "zlib",
-	EncodingZRLE:                "zrle",
-	EncodingAppleHalftone:       "apple-halftone",
-	EncodingAppleGray:           "apple-gray",
-	EncodingAppleThousands:      "apple-thousands",
-	EncodingMediaStream:         "media-stream",
-	EncodingMVS:                 "mvs",
-	EncodingCursorPosition:      "cursor-position",
-	EncodingDisplayInfo:         "display-info",
-	EncodingUserInfo:            "user-info",
-	EncodingRekey:               "rekey",
-	EncodingCursorImage:         "cursor-image",
-	EncodingDisplayLayout:       "display-layout",
-	EncodingVendorKeysyms:       "vendor-keysyms",
-	EncodingKeyboardSource:      "keyboard-source",
-	EncodingDeviceInfo:          "device-info",
-	EncodingRichCursor:          "rich-cursor",
-	EncodingPointerPosition:     "pointer-position",
-	EncodingLastRect:            "last-rect",
-	EncodingDesktopSize:         "desktop-size",
-	EncodingDesktopName:         "desktop-name",
-	EncodingExtendedDesktopSize: "extended-desktop-size",
+	EncodingRaw:                 "Raw",
+	EncodingCopyRect:            "CopyRect",
+	EncodingHextile:             "Hextile",
+	EncodingZlib:                "Zlib",
+	EncodingZRLE:                "ZRLE",
+	EncodingAppleHalftone:       "Halftone",
+	EncodingAppleGray:           "Gray",
+	EncodingAppleThousands:      "Thousands",
+	EncodingMediaStream:         "MediaStream",
+	EncodingMVS:                 "MVS",
+	EncodingCursorPosition:      "CursorPosition",
+	EncodingDisplayInfo:         "DisplayInfo",
+	EncodingUserInfo:            "UserInfo",
+	EncodingRekey:               "Rekey",
+	EncodingCursorImage:         "CursorImage",
+	EncodingDisplayLayout:       "DisplayLayout",
+	EncodingVendorKeysyms:       "VendorKeysyms",
+	EncodingKeyboardSource:      "KeyboardSource",
+	EncodingDeviceInfo:          "DeviceInfo",
+	EncodingRichCursor:          "RichCursor",
+	EncodingPointerPosition:     "PointerPosition",
+	EncodingLastRect:            "LastRect",
+	EncodingDesktopSize:         "DesktopSize",
+	EncodingDesktopName:         "DesktopName",
+	EncodingExtendedDesktopSize: "ExtendedDesktopSize",
 }
 
 func (e Encoding) String() string {
@@ -67,7 +67,7 @@ func (e Encoding) String() string {
 	if found {
 		return name
 	}
-	return fmt.Sprint("encoding(", int32(e), ")")
+	return fmt.Sprint("Encoding(", int32(e), ")")
 }
 
 func (e Encoding) carriesPixels() bool {
@@ -96,7 +96,6 @@ var standardMetadataEncodings = []Encoding{
 	EncodingPointerPosition,
 	EncodingDesktopSize,
 	EncodingExtendedDesktopSize,
-	EncodingDesktopName,
 	EncodingLastRect,
 }
 

@@ -2,7 +2,6 @@ package io.nekohasekai.screensharing.model
 
 import androidx.room.Dao
 import androidx.room.Database
-import androidx.room.Delete
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 import androidx.room.Query
@@ -14,6 +13,7 @@ import androidx.room.Upsert
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import io.nekohasekai.screensharing.App
+import io.nekohasekai.screensharing.demo.Demo
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.json.Json
 import java.util.UUID
@@ -47,9 +47,6 @@ interface PreferenceDao {
     @Upsert
     fun save(preference: Preference)
 
-    @Delete
-    fun delete(preference: Preference)
-
     @Query("DELETE FROM preferences WHERE name = :name")
     fun delete(name: String)
 }
@@ -71,7 +68,7 @@ class AppConverters {
     fun fromEndpoints(value: List<StoredEndpoint>): String = Json.encodeToString(value)
 
     @TypeConverter
-    fun toEndpoints(value: String): List<StoredEndpoint> = if (value.isBlank()) emptyList() else Json.decodeFromString(value)
+    fun toEndpoints(value: String): List<StoredEndpoint> = Json.decodeFromString(value)
 
     @TypeConverter
     fun fromNetworkQuality(value: NetworkQuality): String = value.name
@@ -83,13 +80,13 @@ class AppConverters {
     fun fromRemoteProtocol(value: RemoteProtocol): String = value.rawValue
 
     @TypeConverter
-    fun toRemoteProtocol(value: String): RemoteProtocol = RemoteProtocol.of(value) ?: RemoteProtocol.Vnc
+    fun toRemoteProtocol(value: String): RemoteProtocol = RemoteProtocol.entries.first { it.rawValue == value }
 
     @TypeConverter
     fun fromSessionQuality(value: SessionQuality): String = value.rawValue
 
     @TypeConverter
-    fun toSessionQuality(value: String): SessionQuality = SessionQuality.entries.firstOrNull { it.rawValue == value } ?: SessionQuality.Adaptive
+    fun toSessionQuality(value: String): SessionQuality = SessionQuality.entries.first { it.rawValue == value }
 }
 
 @Database(entities = [Computer::class, Preference::class], version = 4, exportSchema = false)
@@ -101,7 +98,7 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         val shared: AppDatabase by lazy {
-            io.nekohasekai.screensharing.demo.Demo.current?.database ?: Room.databaseBuilder(App.instance, AppDatabase::class.java, "Screen Sharing.sqlite")
+            Demo.current?.database ?: Room.databaseBuilder(App.instance, AppDatabase::class.java, "Screen Sharing.sqlite")
                 .allowMainThreadQueries()
                 .addMigrations(
                     object : Migration(1, 2) {

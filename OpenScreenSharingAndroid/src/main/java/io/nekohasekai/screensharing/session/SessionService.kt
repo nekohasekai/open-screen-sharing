@@ -15,8 +15,6 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.ServiceCompat
 import io.nekohasekai.screensharing.R
-import io.nekohasekai.screensharing.app.ContinuedTask
-import io.nekohasekai.screensharing.sessionui.SessionActivity
 import kotlin.math.max
 
 class SessionService : Service() {
@@ -79,11 +77,15 @@ class SessionService : Service() {
         }
         val (id, notification) = notifications.first()
         if (id != foregroundID) {
-            if (!enterForeground(id, notification)) {
+            try {
+                ServiceCompat.startForeground(this, id, notification, FOREGROUND_TYPE)
+            } catch (error: Exception) {
+                Log.w(TAG, "start the foreground service", error)
                 SessionActivityRegistry.foregroundFailed()
                 stop()
                 return
             }
+            foregroundID = id
         } else {
             notificationManager.notify(id, notification)
         }
@@ -94,17 +96,6 @@ class SessionService : Service() {
         val shown = notifications.mapTo(HashSet()) { it.first }
         (posted - shown).forEach { notificationManager.cancel(it) }
         posted = shown
-    }
-
-    private fun enterForeground(id: Int, notification: Notification): Boolean {
-        try {
-            ServiceCompat.startForeground(this, id, notification, FOREGROUND_TYPE)
-            foregroundID = id
-            return true
-        } catch (error: Exception) {
-            Log.w(TAG, "start the foreground service", error)
-            return false
-        }
     }
 
     internal fun stop() {
@@ -153,7 +144,7 @@ class SessionService : Service() {
 
     private fun sessionNotification(entry: SessionActivityRegistry.SessionEntry): Notification {
         val controller = entry.controller
-        val content = SessionActivity.intent(this, controller.route).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val content = controller.contentIntent
         return builder(SessionActivityRegistry.CHANNEL_SESSIONS)
             .setCategory(Notification.CATEGORY_SERVICE)
             .setContentTitle(controller.title)

@@ -1,9 +1,6 @@
 package io.nekohasekai.screensharing.sessionui
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
 import android.graphics.Paint
-import android.widget.Toast
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -45,6 +42,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -83,10 +81,13 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.core.net.toUri
 import androidx.window.core.layout.WindowSizeClass
 import io.nekohasekai.screensharing.R
+import io.nekohasekai.screensharing.app.AlertHost
+import io.nekohasekai.screensharing.app.AlertState
 import io.nekohasekai.screensharing.app.AppTheme
+import io.nekohasekai.screensharing.app.openSourceCode
+import io.nekohasekai.screensharing.demo.Demo
 import io.nekohasekai.screensharing.model.AppSettings
 import io.nekohasekai.screensharing.session.SessionMemory
 import kotlin.math.PI
@@ -94,8 +95,6 @@ import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
-
-private const val SOURCE_CODE = "https://github.com/nekohasekai/open-screen-sharing"
 
 enum class SessionTutorial(val rawValue: String) {
     PressToDrag("pressToDrag"),
@@ -106,7 +105,7 @@ enum class SessionTutorial(val rawValue: String) {
 
     companion object {
         fun unseen(): List<SessionTutorial> {
-            if (io.nekohasekai.screensharing.demo.Demo.current != null) return emptyList()
+            if (Demo.current != null) return emptyList()
             val seen = AppSettings.seenTutorials
             return entries.filter { it.rawValue !in seen }
         }
@@ -117,8 +116,8 @@ enum class SessionTutorial(val rawValue: String) {
 fun SessionTutorialView(pages: List<SessionTutorial>, onDone: () -> Unit) {
     if (pages.isEmpty()) return
     val context = LocalContext.current
-    var index by rememberSaveable { mutableIntStateOf(0) }
-    val current = index.coerceIn(0, pages.lastIndex)
+    var current by rememberSaveable { mutableIntStateOf(0) }
+    var alert by remember { mutableStateOf<AlertState?>(null) }
     val page = pages[current]
     val windowSizeClass = currentWindowAdaptiveInfo().windowSizeClass
     val stacked = !windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND) &&
@@ -129,13 +128,7 @@ fun SessionTutorialView(pages: List<SessionTutorial>, onDone: () -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (page == SessionTutorial.KnowYourRights) {
                 OutlinedButton(
-                    onClick = {
-                        try {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, SOURCE_CODE.toUri()))
-                        } catch (_: ActivityNotFoundException) {
-                            Toast.makeText(context, context.getString(R.string.settings_open_link_failed), Toast.LENGTH_SHORT).show()
-                        }
-                    },
+                    onClick = { alert = openSourceCode(context) },
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(stringResource(R.string.screen_open_github_repository))
@@ -144,7 +137,7 @@ fun SessionTutorialView(pages: List<SessionTutorial>, onDone: () -> Unit) {
             Button(
                 onClick = {
                     AppSettings.seenTutorials = AppSettings.seenTutorials + page.rawValue
-                    if (isLast) onDone() else index = current + 1
+                    if (isLast) onDone() else current += 1
                 },
                 modifier = Modifier.fillMaxWidth(),
             ) {
@@ -197,6 +190,7 @@ fun SessionTutorialView(pages: List<SessionTutorial>, onDone: () -> Unit) {
             }
         }
     }
+    AlertHost(alert) { alert = null }
 }
 
 @Composable
@@ -213,9 +207,9 @@ private fun TutorialIllustration(pages: List<SessionTutorial>, index: Int) {
         ) { page ->
             AppTheme(darkTheme = page != SessionTutorial.KnowYourRights || systemDark) {
                 when (page) {
-                    SessionTutorial.PressToDrag -> PressToDragIllustration()
+                    SessionTutorial.PressToDrag -> AnimatedIllustration(PRESS_PERIOD, 2.2f) { drawPressToDrag(it) }
                     SessionTutorial.CustomInput -> CustomInputIllustration()
-                    SessionTutorial.NativeTouch -> NativeTouchIllustration()
+                    SessionTutorial.NativeTouch -> AnimatedIllustration(NATIVE_TOUCH_PERIOD, 2.1f) { drawNativeTouch(it) }
                     SessionTutorial.KnowYourRights -> KnowYourRightsIllustration()
                 }
             }
@@ -307,23 +301,34 @@ private object TutorialPalette {
 }
 
 @Composable
-private fun PressToDragIllustration() {
+private fun AnimatedIllustration(
+    period: Double,
+    stillTime: Float,
+    draw: DrawScope.(Float) -> Unit,
+) {
     val reduceMotion = remember { !animatorsEnabled() }
-    var time by remember { mutableFloatStateOf(if (reduceMotion) 2.2f else 0f) }
+    var time by remember { mutableFloatStateOf(if (reduceMotion) stillTime else 0f) }
     if (!reduceMotion) {
         LaunchedEffect(Unit) {
             val start = withFrameNanos { it }
             while (true) {
-                withFrameNanos { now -> time = ((now - start) / 1e9 % PRESS_PERIOD).toFloat() }
+                withFrameNanos { now -> time = ((now - start) / 1e9 % period).toFloat() }
             }
         }
     }
     Canvas(Modifier.fillMaxSize()) {
         val t = time
         scale(size.width / ILLUSTRATION_WIDTH, pivot = Offset.Zero) {
-            drawPressToDrag(t)
+            draw(t)
         }
     }
+}
+
+private fun eased(x: Float): Float = if (x < 0.5f) 4 * x * x * x else 1 - (-2 * x + 2).pow(3) / 2
+
+private fun DrawScope.drawDesktop() {
+    drawRect(Brush.linearGradient(TutorialPalette.wallpaper, Offset.Zero, Offset(ILLUSTRATION_WIDTH, ILLUSTRATION_HEIGHT)), size = Size(ILLUSTRATION_WIDTH, ILLUSTRATION_HEIGHT))
+    drawRect(Color.White.copy(alpha = 0.2f), size = Size(ILLUSTRATION_WIDTH, 14f))
 }
 
 private const val PRESS_PERIOD = 5.2
@@ -334,7 +339,6 @@ private val pressPointerOffset = Offset(72f, 10f)
 
 private fun DrawScope.drawPressToDrag(t: Float) {
     fun progress(from: Float, to: Float): Float = ((t - from) / (to - from)).coerceIn(0f, 1f)
-    fun eased(x: Float): Float = if (x < 0.5f) 4 * x * x * x else 1 - (-2 * x + 2).pow(3) / 2
 
     val move = eased(progress(1.45f, 2.75f))
     val lift = progress(3.1f, 3.3f)
@@ -344,8 +348,7 @@ private fun DrawScope.drawPressToDrag(t: Float) {
     val offset = if (reset) Offset.Zero else Offset(pressTravel.x * move, pressTravel.y * move - 12 * sin(PI * move).toFloat())
     val bounds = Size(ILLUSTRATION_WIDTH, ILLUSTRATION_HEIGHT)
 
-    drawRect(Brush.linearGradient(TutorialPalette.wallpaper, Offset.Zero, Offset(bounds.width, bounds.height)), size = bounds)
-    drawRect(Color.White.copy(alpha = 0.2f), size = Size(bounds.width, 14f))
+    drawDesktop()
 
     val window = pressWindowOrigin + offset
     val frame = Rect(window, Size(132f, 88f))
@@ -408,26 +411,6 @@ private fun DrawScope.drawPressToDrag(t: Float) {
     }
 }
 
-@Composable
-private fun NativeTouchIllustration() {
-    val reduceMotion = remember { !animatorsEnabled() }
-    var time by remember { mutableFloatStateOf(if (reduceMotion) 2.1f else 0f) }
-    if (!reduceMotion) {
-        LaunchedEffect(Unit) {
-            val start = withFrameNanos { it }
-            while (true) {
-                withFrameNanos { now -> time = ((now - start) / 1e9 % NATIVE_TOUCH_PERIOD).toFloat() }
-            }
-        }
-    }
-    Canvas(Modifier.fillMaxSize()) {
-        val t = time
-        scale(size.width / ILLUSTRATION_WIDTH, pivot = Offset.Zero) {
-            drawNativeTouch(t)
-        }
-    }
-}
-
 private const val NATIVE_TOUCH_PERIOD = 4.6
 private val nativeTouchWindow = Rect(Offset(55f, 36f), Size(200f, 146f))
 private val nativeTouchFocus = Offset(155f, 125f)
@@ -441,17 +424,14 @@ private val nativeTouchHill = Color(0xFF5C9E6B)
 
 private fun DrawScope.drawNativeTouch(t: Float) {
     fun progress(from: Float, to: Float): Float = ((t - from) / (to - from)).coerceIn(0f, 1f)
-    fun eased(x: Float): Float = if (x < 0.5f) 4 * x * x * x else 1 - (-2 * x + 2).pow(3) / 2
 
     val reset = t >= 4f
     val pinch = if (reset) 0f else eased(progress(0.75f, 1.95f))
     val spread = NATIVE_TOUCH_SPREAD_FROM + (NATIVE_TOUCH_SPREAD_TO - NATIVE_TOUCH_SPREAD_FROM) * pinch
     val zoom = spread / NATIVE_TOUCH_SPREAD_FROM
     val fade = if (reset) progress(4f, 4.3f) else 1 - progress(3.7f, 4f)
-    val bounds = Size(ILLUSTRATION_WIDTH, ILLUSTRATION_HEIGHT)
 
-    drawRect(Brush.linearGradient(TutorialPalette.wallpaper, Offset.Zero, Offset(bounds.width, bounds.height)), size = bounds)
-    drawRect(Color.White.copy(alpha = 0.2f), size = Size(bounds.width, 14f))
+    drawDesktop()
 
     val frame = nativeTouchWindow
     val content = Rect(frame.left, frame.top + 19, frame.right, frame.bottom)

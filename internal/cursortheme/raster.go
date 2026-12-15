@@ -42,8 +42,8 @@ func (m matrix) invert() (matrix, bool) {
 	return inverse, true
 }
 
-func (m matrix) scaleFactor() float64 {
-	return max(math.Hypot(m.a, m.b), math.Hypot(m.c, m.d))
+func (m matrix) tolerance() float64 {
+	return 0.1 / max(math.Hypot(m.a, m.b), math.Hypot(m.c, m.d), 1e-9)
 }
 
 type contour struct {

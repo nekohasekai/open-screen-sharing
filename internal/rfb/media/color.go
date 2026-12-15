@@ -22,9 +22,6 @@ func (c Color) HDR() bool {
 
 func parseColor(codec Codec, sets [][]byte) (Color, error) {
 	for _, set := range sets {
-		if len(set) == 0 {
-			continue
-		}
 		switch {
 		case codec == CodecHEVC && len(set) > 2 && hevcNALType(set) == hevcNALSPS:
 			return parseHEVCColor(&bitReader{data: unescapeRBSP(set[2:])})
@@ -71,7 +68,7 @@ func (r *bitReader) bit() uint {
 
 func (r *bitReader) bits(count int) uint {
 	var value uint
-	for i := 0; i < count; i++ {
+	for range count {
 		value = value<<1 | r.bit()
 	}
 	return value
@@ -115,7 +112,7 @@ func parseHEVCColor(r *bitReader) (Color, error) {
 	r.unsignedGolomb()
 	r.unsignedGolomb()
 	if r.flag() {
-		for i := 0; i < 4; i++ {
+		for range 4 {
 			r.unsignedGolomb()
 		}
 	}
@@ -132,7 +129,7 @@ func parseHEVCColor(r *bitReader) (Color, error) {
 		r.unsignedGolomb()
 		r.unsignedGolomb()
 	}
-	for i := 0; i < 6; i++ {
+	for range 6 {
 		r.unsignedGolomb()
 	}
 	if r.flag() && r.flag() {
@@ -150,7 +147,7 @@ func parseHEVCColor(r *bitReader) (Color, error) {
 		return color, E.New("media: HEVC sequence parameter set has ", shortTermSets, " short-term reference picture sets, more than 64")
 	}
 	deltaPictureCounts := make([]int, shortTermSets)
-	for index := 0; index < shortTermSets; index++ {
+	for index := range shortTermSets {
 		deltaPictureCounts[index] = skipHEVCShortTermReferenceSet(r, index, deltaPictureCounts)
 		if r.overrun {
 			return color, E.New("media: truncated or malformed HEVC short-term reference picture set ", index, " in a sequence parameter set with ", len(r.data), " payload bytes")
@@ -180,7 +177,7 @@ func skipHEVCProfileTierLevel(r *bitReader, maxSubLayersMinus1 int) {
 	r.bits(8)
 	profilePresent := make([]bool, maxSubLayersMinus1)
 	levelPresent := make([]bool, maxSubLayersMinus1)
-	for i := 0; i < maxSubLayersMinus1; i++ {
+	for i := range maxSubLayersMinus1 {
 		profilePresent[i] = r.flag()
 		levelPresent[i] = r.flag()
 	}
@@ -189,7 +186,7 @@ func skipHEVCProfileTierLevel(r *bitReader, maxSubLayersMinus1 int) {
 			r.bits(2)
 		}
 	}
-	for i := 0; i < maxSubLayersMinus1; i++ {
+	for i := range maxSubLayersMinus1 {
 		if profilePresent[i] {
 			r.bits(88)
 		}
@@ -200,7 +197,7 @@ func skipHEVCProfileTierLevel(r *bitReader, maxSubLayersMinus1 int) {
 }
 
 func skipHEVCScalingListData(r *bitReader) {
-	for sizeID := 0; sizeID < 4; sizeID++ {
+	for sizeID := range 4 {
 		step := 1
 		if sizeID == 3 {
 			step = 3
@@ -214,7 +211,7 @@ func skipHEVCScalingListData(r *bitReader) {
 			if sizeID > 1 {
 				r.signedGolomb()
 			}
-			for i := 0; i < coefficients; i++ {
+			for range coefficients {
 				r.signedGolomb()
 			}
 		}
@@ -267,7 +264,7 @@ func parseH264Color(r *bitReader) (Color, error) {
 			if color.ChromaFormat == 3 {
 				lists = 12
 			}
-			for i := 0; i < lists; i++ {
+			for i := range lists {
 				if !r.flag() {
 					continue
 				}
@@ -276,7 +273,7 @@ func parseH264Color(r *bitReader) (Color, error) {
 					size = 64
 				}
 				last, next := 8, 8
-				for j := 0; j < size; j++ {
+				for range size {
 					if next != 0 {
 						next = (last + r.signedGolomb() + 256) % 256
 					}
@@ -299,7 +296,7 @@ func parseH264Color(r *bitReader) (Color, error) {
 		if cycle > 255 {
 			return color, E.New("media: H.264 sequence parameter set has ", cycle, " reference frames in the picture order count cycle, more than 255")
 		}
-		for i := 0; i < cycle; i++ {
+		for range cycle {
 			r.signedGolomb()
 		}
 	}
@@ -312,7 +309,7 @@ func parseH264Color(r *bitReader) (Color, error) {
 	}
 	r.bits(1)
 	if r.flag() {
-		for i := 0; i < 4; i++ {
+		for range 4 {
 			r.unsignedGolomb()
 		}
 	}

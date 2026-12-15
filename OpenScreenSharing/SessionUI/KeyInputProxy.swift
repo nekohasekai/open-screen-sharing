@@ -172,7 +172,7 @@ final class KeyInputProxy: UIView, UITextInput {
     private lazy var emptyInputView = UIView(frame: .zero)
 
     var embeddedKeyboardType: UIViewController.Type? {
-        !isSystemInput && DeviceModel.identifier == "iPhone19,4" && GCKeyboard.coalesced == nil ? DuoKeyboard.availableType : nil
+        !isSystemInput && DeviceModel.isDuo && GCKeyboard.coalesced == nil ? DuoKeyboard.availableType : nil
     }
 
     override var inputView: UIView? {
@@ -196,18 +196,15 @@ final class KeyInputProxy: UIView, UITextInput {
     }
 
 
-    private var document = ""
-    private var markedRange: NSRange? {
+    private var composition = TypedComposition() {
         didSet {
             #if DEBUG
-            if !isSystemInput, (oldValue == nil) != (markedRange == nil) {
-                controller?.isComposing = markedRange != nil
+            if !isSystemInput, (oldValue.markedRange == nil) != (composition.markedRange == nil) {
+                controller?.isComposing = composition.markedRange != nil
             }
             #endif
         }
     }
-    private var selection = NSRange(location: 0, length: 0)
-    private var typedText = ""
 
     weak var inputDelegate: UITextInputDelegate?
     var markedTextStyle: [NSAttributedString.Key: Any]?
@@ -219,73 +216,69 @@ final class KeyInputProxy: UIView, UITextInput {
     var hasText: Bool { true }
 
     func insertText(_ text: String) {
-        let range = markedRange ?? selection
-        document = (document as NSString).replacingCharacters(in: range, with: text)
-        markedRange = nil
-        selection = NSRange(location: range.location + (text as NSString).length, length: 0)
-        documentDidChange()
+        let range = composition.markedRange ?? composition.selection
+        composition.replaceCharacters(in: range, with: text)
+        composition.markedRange = nil
+        composition.selection = NSRange(location: range.location + (text as NSString).length, length: 0)
+        compositionDidChange()
     }
 
     func deleteBackward() {
-        var deleted = selection
+        var deleted = composition.selection
         if deleted.length == 0 {
             guard deleted.location > 0 else {
-                if markedRange == nil { deleteBeforeDocument() }
+                if composition.markedRange == nil, controller?.replaceText(deleting: composition.typed.count + 1, with: composition.typed) != true {
+                    composition.dropTyped()
+                }
                 return
             }
-            deleted = (document as NSString).rangeOfComposedCharacterSequence(at: deleted.location - 1)
+            deleted = (composition.text as NSString).rangeOfComposedCharacterSequence(at: deleted.location - 1)
         }
-        if let marked = markedRange {
+        if let marked = composition.markedRange {
             deleted = NSIntersectionRange(deleted, marked)
             guard deleted.length > 0 else { return }
-            markedRange = marked.length > deleted.length ? NSRange(location: marked.location, length: marked.length - deleted.length) : nil
+            composition.markedRange = marked.length > deleted.length ? NSRange(location: marked.location, length: marked.length - deleted.length) : nil
         }
-        document = (document as NSString).replacingCharacters(in: deleted, with: "")
-        selection = NSRange(location: deleted.location, length: 0)
-        documentDidChange()
-    }
-
-    private func deleteBeforeDocument() {
-        if controller?.replaceText(deleting: typedText.count + 1, with: typedText) != true {
-            dropTypedText()
-        }
+        composition.replaceCharacters(in: deleted, with: "")
+        composition.selection = NSRange(location: deleted.location, length: 0)
+        compositionDidChange()
     }
 
     func setMarkedText(_ markedText: String?, selectedRange: NSRange) {
         let text = markedText ?? ""
-        let range = markedRange ?? selection
+        let range = composition.markedRange ?? composition.selection
         let length = (text as NSString).length
-        document = (document as NSString).replacingCharacters(in: range, with: text)
-        markedRange = length > 0 ? NSRange(location: range.location, length: length) : nil
+        composition.replaceCharacters(in: range, with: text)
+        composition.markedRange = length > 0 ? NSRange(location: range.location, length: length) : nil
         let location = min(max(selectedRange.location, 0), length)
-        selection = NSRange(location: range.location + location, length: min(max(selectedRange.length, 0), length - location))
-        documentDidChange()
+        composition.selection = NSRange(location: range.location + location, length: min(max(selectedRange.length, 0), length - location))
+        compositionDidChange()
     }
 
     func unmarkText() {
-        guard markedRange != nil else { return }
-        markedRange = nil
-        documentDidChange()
+        guard composition.markedRange != nil else { return }
+        composition.markedRange = nil
+        compositionDidChange()
     }
 
     func replace(_ range: UITextRange, withText text: String) {
         guard let range = nsRange(range) else { return }
-        if markedRange == nil, selection == NSRange(location: NSMaxRange(range), length: 0),
-           (document as NSString).substring(with: range) == " ", text == "." || text == "。" {
+        if composition.markedRange == nil, composition.selection == NSRange(location: NSMaxRange(range), length: 0),
+           composition.substring(with: range) == " ", text == "." || text == "。" {
             return
         }
         let length = (text as NSString).length
-        document = (document as NSString).replacingCharacters(in: range, with: text)
-        markedRange = nil
-        if NSMaxRange(range) <= selection.location {
-            selection.location += length - range.length
-        } else if range.location < NSMaxRange(selection) {
-            selection = NSRange(location: range.location + length, length: 0)
+        composition.replaceCharacters(in: range, with: text)
+        composition.markedRange = nil
+        if NSMaxRange(range) <= composition.selection.location {
+            composition.selection.location += length - range.length
+        } else if range.location < NSMaxRange(composition.selection) {
+            composition.selection = NSRange(location: range.location + length, length: 0)
         }
-        documentDidChange()
+        compositionDidChange()
     }
 
-    private func documentDidChange() {
+    private func compositionDidChange() {
         if case .dictationEnding = systemInput {
             endSystemInputSoon()
         }
@@ -301,58 +294,40 @@ final class KeyInputProxy: UIView, UITextInput {
 
     private func sendTypedText() {
         pendingTypedText = nil
-        let text = markedRange.map { (document as NSString).replacingCharacters(in: $0, with: "") } ?? document
-        if text != typedText {
-            let kept = zip(typedText, text).prefix { $0 == $1 }.count
-            let deleting = typedText.count - kept
-            typedText = text
-            if controller?.replaceText(deleting: deleting, with: String(text.dropFirst(kept))) != true {
-                dropTypedText()
-            }
+        if let edit = composition.takeEdit(), controller?.replaceText(deleting: edit.deleting, with: edit.inserting) != true {
+            composition.dropTyped()
         }
     }
 
     func forgetTypedText() {
-        guard !typedText.isEmpty else { return }
-        guard markedRange == nil else {
-            dropTypedText()
+        guard !composition.typed.isEmpty else { return }
+        guard composition.markedRange == nil else {
+            composition.dropTyped()
             return
         }
         inputDelegate?.selectionWillChange(self)
         inputDelegate?.textWillChange(self)
-        dropTypedText()
+        composition.dropTyped()
         inputDelegate?.textDidChange(self)
         inputDelegate?.selectionDidChange(self)
     }
 
-    private func dropTypedText() {
-        typedText = ""
-        guard let marked = markedRange else {
-            document = ""
-            selection = NSRange(location: 0, length: 0)
-            return
-        }
-        document = (document as NSString).substring(with: marked)
-        markedRange = NSRange(location: 0, length: marked.length)
-        selection = clamped(NSRange(location: selection.location - marked.location, length: selection.length))
-    }
-
     func text(in range: UITextRange) -> String? {
-        nsRange(range).map { (document as NSString).substring(with: $0) }
+        nsRange(range).map { composition.substring(with: $0) }
     }
 
     var markedTextRange: UITextRange? {
-        markedRange.map(ComposingTextRange.init)
+        composition.markedRange.map(ComposingTextRange.init)
     }
 
     var selectedTextRange: UITextRange? {
-        get { ComposingTextRange(selection) }
-        set { if let range = newValue.flatMap(nsRange) { selection = range } }
+        get { ComposingTextRange(composition.selection) }
+        set { if let range = newValue.flatMap(nsRange) { composition.selection = range } }
     }
 
     var beginningOfDocument: UITextPosition { ComposingTextPosition(0) }
 
-    var endOfDocument: UITextPosition { ComposingTextPosition(documentLength) }
+    var endOfDocument: UITextPosition { ComposingTextPosition(composition.length) }
 
     func textRange(from fromPosition: UITextPosition, to toPosition: UITextPosition) -> UITextRange? {
         guard let from = fromPosition as? ComposingTextPosition, let to = toPosition as? ComposingTextPosition else { return nil }
@@ -362,7 +337,7 @@ final class KeyInputProxy: UIView, UITextInput {
     func position(from position: UITextPosition, offset: Int) -> UITextPosition? {
         guard let position = position as? ComposingTextPosition else { return nil }
         let offset = position.offset + offset
-        return (0...documentLength).contains(offset) ? ComposingTextPosition(offset) : nil
+        return (0...composition.length).contains(offset) ? ComposingTextPosition(offset) : nil
     }
 
     func position(from position: UITextPosition, in direction: UITextLayoutDirection, offset: Int) -> UITextPosition? {
@@ -434,18 +409,9 @@ final class KeyInputProxy: UIView, UITextInput {
         return CGRect(x: point.x, y: point.y - height / 2, width: 2, height: height)
     }
 
-    private var documentLength: Int {
-        (document as NSString).length
-    }
-
-    private func clamped(_ range: NSRange) -> NSRange {
-        let location = min(max(range.location, 0), documentLength)
-        return NSRange(location: location, length: min(max(range.length, 0), documentLength - location))
-    }
-
     private func nsRange(_ range: UITextRange) -> NSRange? {
         guard let range = range as? ComposingTextRange else { return nil }
-        return clamped(range.range)
+        return composition.clamped(range.range)
     }
 
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
@@ -488,7 +454,7 @@ final class KeyInputProxy: UIView, UITextInput {
         let resigned = super.resignFirstResponder()
         if resigned {
             acceptsFocus = false
-            dropTypedText()
+            composition.dropTyped()
             if isSystemInput {
                 systemInput = nil
                 systemInputEnd?.cancel()

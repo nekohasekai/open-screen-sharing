@@ -1,10 +1,6 @@
 import Perception
 import SwiftUI
 
-final class HomeActions {
-    var newConnection: () -> Void = {}
-}
-
 @Perceptible
 final class HomeRequest {
     enum Pending: Equatable {
@@ -13,8 +9,10 @@ final class HomeRequest {
         case connect(SessionRoute)
     }
 
+    #if os(macOS)
     static let shared = HomeRequest()
-    var pending: Pending?
+    #endif
+    var pending = Demo.current?.route.map(Pending.connect)
 }
 
 enum HomeTab: Hashable {
@@ -39,16 +37,23 @@ struct HomeView: View {
     @State private var pendingRoute: SessionRoute?
     @State private var activeSession: SessionController?
     @State private var alert: AlertState?
-    @State private var actions = HomeActions()
     @State private var isWatchingConnections = false
     @State private var linkLookup: LinkLookup?
     #if os(iOS)
     @State private var tutorials = SessionTutorial.unseen
     @State private var tabs = SessionTabs()
+    @State private var request = HomeRequest()
+    #else
+    private let request = HomeRequest.shared
     #endif
-    private let homeRequest = HomeRequest.shared
 
     var body: some View {
+        WithPerceptionTracking {
+            content
+        }
+    }
+
+    private var content: some View {
         layout
             .overlay {
                 if let lookup = linkLookup {
@@ -108,7 +113,7 @@ struct HomeView: View {
                 }
             }
             .onOpenURL(perform: open)
-            .onAppear(perform: appear)
+            .onAppear(perform: watchConnections)
             .onDisappear {
                 linkLookup?.task.cancel()
                 linkLookup = nil
@@ -127,13 +132,13 @@ struct HomeView: View {
                 linkLookup = nil
                 watchConnections()
             }
-            .focusedSceneValue(\.homeActions, actions)
+            .focusedSceneValue(\.homeRequest, request)
             #if os(macOS)
             .modifier(UpdatePresentation())
             #endif
-            .onChangeCompat(of: homeRequest.pending, initial: true) { pending in
+            .onChangeCompat(of: request.pending, initial: true) { pending in
                 guard let pending else { return }
-                homeRequest.pending = nil
+                request.pending = nil
                 switch pending {
                 case .newConnection: newConnection()
                 case .settings: selection = .settings
@@ -209,11 +214,6 @@ struct HomeView: View {
             edit: { computer in editing = computer },
             newConnection: newConnection
         )
-    }
-
-    private func appear() {
-        watchConnections()
-        actions.newConnection = newConnection
     }
 
     private func watchConnections() {

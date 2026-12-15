@@ -45,7 +45,7 @@ public sealed partial class CrashReportPage : SettingsPage
         }
         catch (Exception error)
         {
-            _ = Dialogs.ShowAlertAsync(AlertState.Failure(L.Tr("Load Failed"), error.Message, onClose: Frame.GoBack), XamlRoot);
+            _ = Dialogs.ShowAlertAsync(AlertState.Failure(L.Tr("Load Failed"), error.Message, onClose: Frame.GoBack));
         }
     }
 
@@ -73,7 +73,7 @@ public sealed partial class CrashReportPage : SettingsPage
         }
         catch (Exception error)
         {
-            _ = Dialogs.ShowAlertAsync(AlertState.Failure(L.Tr("Save Failed"), error), XamlRoot);
+            _ = Dialogs.ShowAlertAsync(AlertState.Failure(L.Tr("Save Failed"), error));
         }
         finally
         {

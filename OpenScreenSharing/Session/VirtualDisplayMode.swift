@@ -57,7 +57,7 @@ nonisolated struct VirtualDisplayMode: Hashable, Sendable {
             }
         }
         // CoreSimulator iPhone Duo.simdevicetype capabilities.plist displays[1]: 2007×2853 at 3x.
-        if DeviceModel.identifier == "iPhone19,4" {
+        if DeviceModel.isDuo {
             displays.append((CGSize(width: 669, height: 951), 3))
         }
         #else

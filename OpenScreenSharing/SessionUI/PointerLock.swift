@@ -42,10 +42,6 @@ enum PointerLock {
 
     private static let mice = ConnectedMice()
 
-    private static func prefersLock(_ scene: UIWindowScene) -> Bool {
-        requests.contains(scene) && !GCMouse.mice().isEmpty
-    }
-
     private static func update(_ scene: UIWindowScene) {
         for window in scene.windows {
             var controller = window.rootViewController
@@ -64,7 +60,7 @@ enum PointerLock {
             typealias Getter = @convention(c) (UIViewController, Selector) -> Bool
             let original = unsafeBitCast(method_getImplementation(method), to: Getter.self)
             let getter: @convention(block) (UIViewController) -> Bool = { controller in
-                if let scene = controller.viewIfLoaded?.window?.windowScene, prefersLock(scene) { return true }
+                if mice.isConnected, let scene = controller.viewIfLoaded?.window?.windowScene, requests.contains(scene) { return true }
                 return original(controller, selector)
             }
             method_setImplementation(method, imp_implementationWithBlock(getter))

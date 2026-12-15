@@ -165,8 +165,7 @@ data class SessionConfiguration(
     val remoteProtocol: RemoteProtocol,
     val platform: RemotePlatform?,
     val trustedFingerprint: String,
-    val allowsUnverifiedLogin: Boolean = false,
-    val keyboardLayout: Int,
+    val allowsUnverifiedLogin: Boolean,
     val clientName: String,
     val credentials: SessionCredentials,
     val quality: SessionQuality,
@@ -176,10 +175,10 @@ data class SessionConfiguration(
     val sendsAudio: Boolean,
     val updateRate: Int,
     val awaitsVirtualDisplay: Boolean,
-    val networkConfiguration: NetworkConfiguration = NetworkConfiguration(),
-    val keepsAlive: Boolean = false,
-    val disablesUDP: Boolean = false,
-    val cacheName: String = "",
+    val networkConfiguration: NetworkConfiguration,
+    val keepsAlive: Boolean,
+    val disablesUDP: Boolean,
+    val cacheName: String,
 )
 
 data class SessionInfo(
@@ -353,7 +352,6 @@ interface RemoteSession {
     fun selectDisplay(selection: DisplaySelection)
     fun setQuality(quality: SessionQuality)
     fun startHighPerformance()
-    fun startHighPerformanceWithConnection()
     fun uploadFile(localFile: File, remoteFolder: String): Long
     fun downloadFile(remotePath: String, localFolder: File): Long
     fun downloadFiles(remotePaths: List<String>, localFolder: File)

@@ -6,11 +6,9 @@ public abstract record CredentialPromptForm
     {
     }
 
-    public sealed record AccountForm(bool AllowsRequest) : CredentialPromptForm;
-    public sealed record PasswordForm : CredentialPromptForm;
+    public sealed record Account(bool AllowsRequest) : CredentialPromptForm;
 
-    public static CredentialPromptForm Account(bool allowsRequest) => new AccountForm(allowsRequest);
-    public static CredentialPromptForm Password { get; } = new PasswordForm();
+    public sealed record Password : CredentialPromptForm;
 }
 
 public sealed record CredentialPrompt(
@@ -21,5 +19,5 @@ public sealed record CredentialPrompt(
     bool Failed,
     string ErrorMessage,
     ProbedServer Server,
-    Guid ComputerID,
+    Guid ComputerId,
     bool AllowsUnverifiedLogin);

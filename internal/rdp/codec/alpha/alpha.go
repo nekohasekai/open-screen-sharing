@@ -31,9 +31,6 @@ func Decode(src []byte, width, height int, dst *bgra.Image) error {
 		if len(data)/width < height {
 			return E.New("alpha: uncompressed ", width, "x", height, " plane of ", len(data), " bytes")
 		}
-		if outWidth <= 0 {
-			return nil
-		}
 		for y := range outHeight {
 			row := data[y*width:][:outWidth]
 			out := dst.Pix[y*dst.Stride:][:outWidth*4]

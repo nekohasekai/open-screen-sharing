@@ -45,14 +45,10 @@ nonisolated enum ServerProber {
     static func probe(
         host: String, port: Int?, remoteProtocol: RemoteProtocol?, checksOwnScreen: Bool = false
     ) async -> Result<ProbedServer, SessionFailure> {
-        LibsharingLog.installed
         let probe: ServerProbe
         do {
-            switch remoteProtocol {
-            case .vnc: probe = try await probeServer(host, Int32(port ?? RemoteProtocol.vnc.defaultPort), checksOwnScreen)
-            case .rdp: probe = try await probeRDPServer(host, Int32(port ?? RemoteProtocol.rdp.defaultPort), checksOwnScreen)
-            case nil: probe = try await probeProtocol(host, Int32(port ?? 0), checksOwnScreen)
-            }
+            probe = try await probeServer(
+                remoteProtocol?.libsharingValue ?? ProtocolAutomatic, host, Int32(port ?? remoteProtocol?.defaultPort ?? 0), checksOwnScreen)
         } catch {
             return .failure(SessionFailure(.other, message: error.localizedDescription))
         }
@@ -71,9 +67,8 @@ nonisolated enum ServerProber {
     static func checkLogin(
         _ server: ProbedServer, credentials: SessionCredentials, allowsUnverifiedLogin: Bool = false
     ) async -> Result<LoginCheck, SessionFailure> {
-        LibsharingLog.installed
         let options = newSessionOptions()!
-        options.protocol = server.remoteProtocol == .rdp ? ProtocolRDP : ProtocolRFB
+        options.protocol = server.remoteProtocol.libsharingValue
         options.host = server.address.host
         options.port = Int32(server.address.port)
         options.trustedFingerprint = server.fingerprint
@@ -96,17 +91,14 @@ nonisolated enum ServerProber {
     }
 
     static func resolveRoute(
-        endpoints: [ComputerEndpoint], remoteProtocol: RemoteProtocol, trustedFingerprint: String, checksOwnScreen: Bool = false
+        endpoints: [ComputerEndpoint], remoteProtocol: RemoteProtocol, trustedFingerprint: String
     ) async -> Result<ResolvedRoute, SessionFailure> {
-        guard !endpoints.isEmpty else { return .failure(SessionFailure(.hostNotFound)) }
-        LibsharingLog.installed
         let targets = endpoints.map { endpoint in
             let host = endpoint.address.host.contains(":") ? "[\(endpoint.address.host)]" : endpoint.address.host
             return "\(host):\(endpoint.address.port)"
         }
-        let protocolValue = remoteProtocol == .rdp ? ProtocolRDP : ProtocolRFB
         do {
-            let resolved = try await Libsharing.resolveRoute(protocolValue, targets, trustedFingerprint, checksOwnScreen)
+            let resolved = try await Libsharing.resolveRoute(remoteProtocol.libsharingValue, targets, trustedFingerprint, false)
             let probe = resolved.probe
             guard probe.errorCode == ErrorNone else {
                 return .failure(failure(code: probe.errorCode, message: probe.errorMessage, fingerprint: probe.fingerprint))
@@ -130,10 +122,9 @@ nonisolated enum ServerProber {
         sshHost: String?,
         credentials: SessionCredentials?
     ) async -> [ComputerAddress] {
-        LibsharingLog.installed
         let account = credentials?.account
         let hosts = try? await Libsharing.suggestTailscaleAddresses(
-            remoteProtocol == .rdp ? ProtocolRDP : ProtocolRFB,
+            remoteProtocol.libsharingValue,
             Int32(remoteProtocol.defaultPort),
             name,
             endpoints.map(\.address.host),

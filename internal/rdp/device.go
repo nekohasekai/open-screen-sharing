@@ -16,8 +16,6 @@ const (
 	deviceListAnnounce     = 0x4441
 	deviceServerCapability = 0x5350
 	deviceClientCapability = 0x4350
-	deviceUserLoggedOn     = 0x554c
-	maxDeviceMessage       = 64 << 10
 
 	deviceVersionMajor          = 1
 	deviceVersionMinimum        = 2
@@ -39,7 +37,6 @@ const (
 type deviceChannel struct {
 	send         func([]byte) error
 	clientName   []byte
-	announced    bool
 	confirmed    bool
 	capabilities bool
 	devicesSent  bool
@@ -49,7 +46,7 @@ type deviceChannel struct {
 func newDeviceChannel(clientName string) *deviceChannel {
 	var units []uint16
 	for _, character := range clientName {
-		if character == 0 || len(units)+utf16.RuneLen(character) > deviceNameMaximumUnits {
+		if len(units)+utf16.RuneLen(character) > deviceNameMaximumUnits {
 			break
 		}
 		units = utf16.AppendRune(units, character)
@@ -75,9 +72,6 @@ func (d *deviceChannel) OnClose() {
 }
 
 func (d *deviceChannel) OnData(data []byte) error {
-	if len(data) > maxDeviceMessage {
-		return E.New("rdp: device channel message of ", len(data), " bytes exceeds ", maxDeviceMessage, " bytes")
-	}
 	r := &reader{data: data}
 	component, kind := r.u16(), r.u16()
 	if r.err != nil {
@@ -92,15 +86,15 @@ func (d *deviceChannel) OnData(data []byte) error {
 		if r.err != nil {
 			return r.err
 		}
-		if r.remaining() != 0 || major != deviceVersionMajor || minor < deviceVersionMinimum {
-			return E.New("rdp: invalid device Server Announce: version ", major, ".", minor, ", ", r.remaining(), " trailing bytes")
+		if major != deviceVersionMajor || minor < deviceVersionMinimum {
+			return E.New("rdp: unsupported device redirection version ", major, ".", minor)
 		}
 		if minor < deviceVersionServerClientID {
 			var random [4]byte
 			_, _ = rand.Read(random[:])
 			id = binary.LittleEndian.Uint32(random[:])
 		}
-		d.announced, d.confirmed, d.capabilities, d.devicesSent = false, false, false, false
+		d.confirmed, d.capabilities, d.devicesSent = false, false, false
 		d.minor = min(minor, deviceVersionMaximum)
 		body := binary.LittleEndian.AppendUint16(binary.LittleEndian.AppendUint16(nil, deviceVersionMajor), d.minor)
 		err := d.send(devicePDU(deviceClientIDConfirm, binary.LittleEndian.AppendUint32(body, id)))
@@ -110,16 +104,8 @@ func (d *deviceChannel) OnData(data []byte) error {
 		body = binary.LittleEndian.AppendUint32(nil, deviceNameUnicode)
 		body = binary.LittleEndian.AppendUint32(body, 0)
 		body = binary.LittleEndian.AppendUint32(body, uint32(len(d.clientName)))
-		err = d.send(devicePDU(deviceClientName, append(body, d.clientName...)))
-		if err != nil {
-			return err
-		}
-		d.announced = true
-		return nil
+		return d.send(devicePDU(deviceClientName, append(body, d.clientName...)))
 	case deviceServerCapability:
-		if !d.announced {
-			return E.New("rdp: device capabilities before announce")
-		}
 		version, err := deviceCapabilityVersion(r)
 		if err != nil {
 			return err
@@ -151,20 +137,12 @@ func (d *deviceChannel) OnData(data []byte) error {
 		if r.err != nil {
 			return r.err
 		}
-		if !d.announced {
-			return E.New("rdp: device Client ID Confirm before announce")
-		}
-		if r.remaining() != 0 || major != deviceVersionMajor || minor < deviceVersionMinimum {
-			return E.New("rdp: invalid device Client ID Confirm: version ", major, ".", minor, ", ", r.remaining(), " trailing bytes")
+		if major != deviceVersionMajor || minor < deviceVersionMinimum {
+			return E.New("rdp: unsupported device redirection version ", major, ".", minor)
 		}
 		d.minor = min(minor, deviceVersionMaximum)
 		d.confirmed = true
 		return d.announceEmptyDevices()
-	case deviceUserLoggedOn:
-		if r.remaining() != 0 {
-			return E.New("rdp: device User Logged On notification has ", r.remaining(), " trailing bytes")
-		}
-		return nil
 	default:
 		return nil
 	}
@@ -176,11 +154,7 @@ func deviceCapabilityVersion(r *reader) (uint32, error) {
 	if r.err != nil {
 		return 0, r.err
 	}
-	if count > r.remaining()/deviceCapabilityHeader {
-		return 0, E.New("rdp: ", count, " device capabilities do not fit in ", r.remaining(), " bytes")
-	}
 	version := uint32(deviceGeneralVersion1)
-	general := false
 	for range count {
 		kind, size, offeredVersion := r.u16(), int(r.u16()), r.u32()
 		if r.err != nil {
@@ -193,20 +167,9 @@ func deviceCapabilityVersion(r *reader) (uint32, error) {
 		if r.err != nil {
 			return 0, r.err
 		}
-		if kind == deviceCapabilityGeneral {
-			if general {
-				return 0, E.New("rdp: duplicate device general capability")
-			}
-			if (offeredVersion != deviceGeneralVersion1 && offeredVersion != deviceGeneralVersion2) ||
-				(offeredVersion == deviceGeneralVersion1 && size != deviceGeneralLength1) ||
-				(offeredVersion == deviceGeneralVersion2 && size != deviceGeneralLength2) {
-				return 0, E.New("rdp: invalid device general capability: version ", offeredVersion, ", ", size, " bytes")
-			}
-			general, version = true, offeredVersion
+		if kind == deviceCapabilityGeneral && offeredVersion == deviceGeneralVersion2 {
+			version = deviceGeneralVersion2
 		}
-	}
-	if r.remaining() != 0 {
-		return 0, E.New("rdp: device capabilities have ", r.remaining(), " trailing bytes")
 	}
 	return version, nil
 }

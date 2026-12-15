@@ -5,10 +5,10 @@ import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
 import android.os.Build
-import android.os.Looper
 import android.util.Log
 import android.view.Surface
 import io.nekohasekai.screensharing.app.MessageError
+import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
@@ -131,9 +131,6 @@ class VideoDecoder(
         bands = format.bands
         isHDR = format.isHDR
         try {
-            if ((bands != 1 && bands != 4) || (bands != 1 && canvasHeight <= 0)) {
-                throw MessageError("the video stream has an invalid band layout")
-            }
             sequence = SequenceParameterSet.parse(format.codec, format.parameterSets)
             formatDescription = makeFormatDescription(format)
         } catch (e: Exception) {
@@ -157,11 +154,9 @@ class VideoDecoder(
         val newFrame: Boolean
         load.withLock {
             newFrame = unit.frameID != lastQueuedFrameID
-            if (Looper.myLooper() != handler.looper) {
-                var remaining = CAPACITY_WAIT
-                while (remaining > 0 && (queuedUnits + inFlightCount >= MAX_IN_FLIGHT || (newFrame && queuedFrames + pendingCount >= MAX_PENDING_FRAMES))) {
-                    remaining = loadChanged.awaitNanos(remaining)
-                }
+            var remaining = CAPACITY_WAIT
+            while (remaining > 0 && (queuedUnits + inFlightCount >= MAX_IN_FLIGHT || (newFrame && queuedFrames + pendingCount >= MAX_PENDING_FRAMES))) {
+                remaining = loadChanged.awaitNanos(remaining)
             }
             queuedUnits += 1
             if (newFrame) queuedFrames += 1
@@ -194,23 +189,19 @@ class VideoDecoder(
             if (unit.discontinuity) failure()
             return
         }
-        if (formatDescription == null) return
-        val fullMask = (1 shl bands) - 1
-        if (unit.bands != bands || unit.band < 0 || unit.band >= bands || unit.frameID <= 0 || unit.changedBands <= 0 ||
-            unit.changedBands and fullMask.inv() != 0 || unit.changedBands and (1 shl unit.band) == 0
-        ) {
+        val formatDescription = formatDescription ?: return
+        if (unit.bands != bands) {
             recover()
             return
         }
         if (session == null) {
             try {
-                createSession()
+                session = createSession(formatDescription)
             } catch (e: Exception) {
                 reportUnsupported(e)
                 return
             }
         }
-        if (session == null) return
         if (inFlight.size >= MAX_IN_FLIGHT || (lastSubmittedFrameID != unit.frameID && pending.size >= MAX_PENDING_FRAMES)) {
             recover()
             return
@@ -222,23 +213,18 @@ class VideoDecoder(
         }
         if (lastSubmittedFrameID != unit.frameID) {
             val previous = lastSubmittedFrameID
-            if (previous != null && (!lastSubmissionEnded || previous == Long.MAX_VALUE || unit.frameID != previous + 1)) {
-                recover()
-                return
-            }
-            if (pending.size >= MAX_PENDING_FRAMES) {
+            if (previous != null && (!lastSubmissionEnded || unit.frameID != previous + 1)) {
                 recover()
                 return
             }
             pending.addLast(PendingFrame(unit.frameID, unit.arrivalNanos, unit.presentationTimeNanos, unit.composedNanos, bands))
             lastSubmittedFrameID = unit.frameID
             lastSubmissionEnded = false
-        }
-        val frame = pending.lastOrNull()
-        if (lastSubmissionEnded || frame == null || frame.id != unit.frameID) {
+        } else if (lastSubmissionEnded) {
             recover()
             return
         }
+        val frame = pending.last()
         frame.submittedMask = frame.submittedMask or (1 shl unit.band)
         frame.arrival = max(frame.arrival, unit.arrivalNanos)
         if (unit.changedBands != frame.submittedMask) {
@@ -267,7 +253,7 @@ class VideoDecoder(
             val index = freeInputs.removeFirst()
             val input = inputs.removeFirst()
             try {
-                val buffer = session.getInputBuffer(index) ?: throw MessageError("MediaCodec returned no input buffer $index")
+                val buffer = session.getInputBuffer(index)!!
                 buffer.clear()
                 if (input.data.size > buffer.remaining()) {
                     throw MessageError("a ${input.data.size}-byte access unit is larger than the ${buffer.remaining()}-byte decoder input buffer")
@@ -292,10 +278,6 @@ class VideoDecoder(
 
         override fun onOutputBufferAvailable(codec: MediaCodec, index: Int, info: MediaCodec.BufferInfo) {
             if (!current(codec)) return
-            if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0 && info.size == 0) {
-                runCatching { codec.releaseOutputBuffer(index, false) }
-                return
-            }
             outputs.addLast(Output(index, info.presentationTimeUs, info.size > 0, outputFormat))
             renderNext()
             publishLoad()
@@ -374,20 +356,22 @@ class VideoDecoder(
         val format = current.format
         var transfer = format.transfer
         var primaries = format.primaries
-        val dataSpace = context.latchedDataSpace()
-        if (Build.VERSION.SDK_INT >= 33 && dataSpace != DataSpace.DATASPACE_UNKNOWN) {
-            when (DataSpace.getTransfer(dataSpace)) {
-                DataSpace.TRANSFER_ST2084 -> transfer = VideoTransfer.Pq
-                DataSpace.TRANSFER_HLG -> transfer = VideoTransfer.Hlg
-                DataSpace.TRANSFER_UNSPECIFIED -> Unit
-                else -> transfer = VideoTransfer.Srgb
-            }
-            when (DataSpace.getStandard(dataSpace)) {
-                DataSpace.STANDARD_BT2020, DataSpace.STANDARD_BT2020_CONSTANT_LUMINANCE -> primaries = VideoPrimaries.Bt2020
-                DataSpace.STANDARD_DCI_P3 -> primaries = VideoPrimaries.DisplayP3
-                DataSpace.STANDARD_BT709, DataSpace.STANDARD_BT601_625, DataSpace.STANDARD_BT601_625_UNADJUSTED,
-                DataSpace.STANDARD_BT601_525, DataSpace.STANDARD_BT601_525_UNADJUSTED,
-                -> primaries = VideoPrimaries.Srgb
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val dataSpace = context.latchedDataSpace()
+            if (dataSpace != DataSpace.DATASPACE_UNKNOWN) {
+                when (DataSpace.getTransfer(dataSpace)) {
+                    DataSpace.TRANSFER_ST2084 -> transfer = VideoTransfer.Pq
+                    DataSpace.TRANSFER_HLG -> transfer = VideoTransfer.Hlg
+                    DataSpace.TRANSFER_UNSPECIFIED -> Unit
+                    else -> transfer = VideoTransfer.Srgb
+                }
+                when (DataSpace.getStandard(dataSpace)) {
+                    DataSpace.STANDARD_BT2020, DataSpace.STANDARD_BT2020_CONSTANT_LUMINANCE -> primaries = VideoPrimaries.Bt2020
+                    DataSpace.STANDARD_DCI_P3 -> primaries = VideoPrimaries.DisplayP3
+                    DataSpace.STANDARD_BT709, DataSpace.STANDARD_BT601_625, DataSpace.STANDARD_BT601_625_UNADJUSTED,
+                    DataSpace.STANDARD_BT601_525, DataSpace.STANDARD_BT601_525_UNADJUSTED,
+                    -> primaries = VideoPrimaries.Srgb
+                }
             }
         }
         completed(current.ticket, context.copy(format.width, format.height, transfer, primaries))
@@ -401,12 +385,11 @@ class VideoDecoder(
             image?.release()
             return
         }
-        val frame = pending.firstOrNull { it.id == submission.frameID }
-        if (image == null || frame == null) {
-            image?.release()
+        if (image == null) {
             recover()
             return
         }
+        val frame = pending.first { it.id == submission.frameID }
         rejections = 0
         frame.remaining -= 1
         if (frame.latestTickets[submission.band] == ticket) {
@@ -424,25 +407,13 @@ class VideoDecoder(
             if (!first.ended || first.remaining != 0) return
             for (band in 0 until bands) {
                 if (first.submittedMask and (1 shl band) == 0) continue
-                val strip = first.strips[band]
-                if (strip == null) {
-                    recover()
-                    return
-                }
                 base[band]?.release()
-                base[band] = strip
+                base[band] = first.strips[band]
                 first.strips[band] = null
             }
             pending.removeFirst()
-            first.release()
             val strips = base.filterNotNull()
             if (strips.size == bands) {
-                val width = strips[0].width
-                val height = strips[0].height
-                if (width <= 0 || height <= 0 || strips.any { it.width != width || it.height != height }) {
-                    recover()
-                    return
-                }
                 val frame = DecodedVideoFrame(
                     pixelBuffer = if (bands == 1) strips[0].retain() else null,
                     strips = if (bands == 1) emptyList() else strips.map { it.retain() },
@@ -493,10 +464,10 @@ class VideoDecoder(
         publishLoad()
     }
 
-    private fun createSession() {
-        val formatDescription = formatDescription ?: return
-        val codec = codec ?: return
-        val surface = context.surface ?: throw context.failure ?: MessageError("the video surface is unavailable")
+    private fun createSession(formatDescription: MediaFormat): MediaCodec {
+        context.failure?.let { throw it }
+        val surface = context.surface!!
+        val codec = codec!!
         val sequence = sequence
         val name = DecoderCapabilities.current.decoderName(
             codec,
@@ -510,7 +481,7 @@ class VideoDecoder(
             if (isHDR) VideoPrimaries.DisplayP3 else VideoPrimaries.Srgb,
         )
         context.frameAvailable = ::frameAvailable
-        session = try {
+        return try {
             configured(name, formatDescription, surface, lowLatency = true)
         } catch (e: Exception) {
             Log.w(TAG, "configure $name for low latency", e)
@@ -531,7 +502,7 @@ class VideoDecoder(
             }
             if (lowLatency) {
                 val capabilities = created.codecInfo.getCapabilitiesForType(description.getString(MediaFormat.KEY_MIME)!!)
-                if (Build.VERSION.SDK_INT >= 30 && capabilities.isFeatureSupported(MediaCodecInfo.CodecCapabilities.FEATURE_LowLatency)) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && capabilities.isFeatureSupported(MediaCodecInfo.CodecCapabilities.FEATURE_LowLatency)) {
                     format.setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
                 }
                 format.setInteger(MediaFormat.KEY_PRIORITY, 0)
@@ -663,7 +634,7 @@ class VideoDecoder(
         private var position = 0
 
         init {
-            val unescaped = java.io.ByteArrayOutputStream(source.size)
+            val unescaped = ByteArrayOutputStream(source.size)
             var zeros = 0
             for (index in offset until source.size) {
                 val value = source[index].toInt() and 0xff

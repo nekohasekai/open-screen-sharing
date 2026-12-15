@@ -67,7 +67,7 @@ func (d *Decoder) Decode(src []byte, width, height, bpp int, palette *[256]uint3
 	outWidth, outHeight := min(width, dst.Width), min(height, dst.Height)
 	return decodeRLE(src, d.rows[:2*width], width, height, size, func(line int, row []uint32) {
 		y := height - 1 - line
-		if y >= outHeight || outWidth <= 0 {
+		if y >= outHeight {
 			return
 		}
 		row = row[:outWidth]
@@ -103,9 +103,6 @@ func DecodeUncompressed(src []byte, width, height, bpp int, palette *[256]uint32
 		return E.New("interleaved: truncated bitmap: ", len(src), " of ", rowSize*(height-1)+width*size, " bytes")
 	}
 	outWidth, outHeight := min(width, dst.Width), min(height, dst.Height)
-	if outWidth <= 0 {
-		return nil
-	}
 	for y := range outHeight {
 		row := src[(height-1-y)*rowSize:][:outWidth*size]
 		out := dst.Pix[y*dst.Stride:][:outWidth*4]

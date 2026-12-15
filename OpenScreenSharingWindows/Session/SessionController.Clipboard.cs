@@ -72,7 +72,7 @@ public sealed partial class SessionController
     {
         var changeCount = ClipboardAccess.ChangeCount;
         if (!_clipboardSharing ||
-            _phase is not SessionPhase.ConnectedPhase ||
+            _phase is not SessionPhase.Connected ||
             !_capabilities.HasFlag(SessionCapabilities.Clipboard) ||
             _readingClipboard ||
             _writingClipboard > 0 ||
@@ -107,7 +107,7 @@ public sealed partial class SessionController
                 completion?.Invoke(false);
                 return;
             }
-            completion?.Invoke(_phase is SessionPhase.ConnectedPhase && SendClipboard(read.Content, read.ChangeCount));
+            completion?.Invoke(_phase is SessionPhase.Connected && SendClipboard(read.Content, read.ChangeCount));
         }
     }
 
@@ -115,7 +115,7 @@ public sealed partial class SessionController
     {
         if (_session is not { } session)
         {
-            CurrentAlert = new AlertState(L.Tr("Clipboard Sync Failed"), L.Tr("Not connected."));
+            Alert = new AlertState(L.Tr("Clipboard Sync Failed"), L.Tr("Not connected."));
             return false;
         }
         try
@@ -127,7 +127,7 @@ public sealed partial class SessionController
         }
         catch (Exception ex)
         {
-            CurrentAlert = AlertState.Failure(L.Tr("Clipboard Sync Failed"), ex);
+            Alert = AlertState.Failure(L.Tr("Clipboard Sync Failed"), ex);
             return false;
         }
     }
@@ -137,7 +137,7 @@ public sealed partial class SessionController
         _lastRemoteClipboard = null;
         if (_session is not { } session)
         {
-            CurrentAlert = new AlertState(L.Tr("Clipboard Sync Failed"), L.Tr("Not connected."));
+            Alert = new AlertState(L.Tr("Clipboard Sync Failed"), L.Tr("Not connected."));
             return;
         }
         try
@@ -146,7 +146,7 @@ public sealed partial class SessionController
         }
         catch (Exception ex)
         {
-            CurrentAlert = AlertState.Failure(L.Tr("Clipboard Sync Failed"), ex);
+            Alert = AlertState.Failure(L.Tr("Clipboard Sync Failed"), ex);
         }
     }
 }

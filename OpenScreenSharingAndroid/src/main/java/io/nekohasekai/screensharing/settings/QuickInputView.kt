@@ -22,6 +22,8 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.dropUnlessResumed
 import io.nekohasekai.screensharing.R
+import io.nekohasekai.screensharing.app.CloseButton
+import io.nekohasekai.screensharing.app.FieldModifier
 import io.nekohasekai.screensharing.app.FormButton
 import io.nekohasekai.screensharing.app.FormDialog
 import io.nekohasekai.screensharing.app.ListGroup
@@ -29,7 +31,6 @@ import io.nekohasekai.screensharing.app.PageScaffold
 import io.nekohasekai.screensharing.app.SectionFooter
 import io.nekohasekai.screensharing.app.SectionHeader
 import io.nekohasekai.screensharing.app.groupItemColors
-import io.nekohasekai.screensharing.home.FieldModifier
 import io.nekohasekai.screensharing.model.MappingTarget
 import io.nekohasekai.screensharing.model.QuickInput
 import io.nekohasekai.screensharing.model.QuickInputs
@@ -43,7 +44,7 @@ fun QuickInputView(onClose: () -> Unit) {
     }
     editing?.let { (input, isNew) ->
         FormDialog(onDismissRequest = { editing = null }) {
-            QuickInputEditor(input, isNew, navigationIcon = { CloseButton { editing = null } }) { editing = null }
+            QuickInputEditor(input, isNew, navigationIcon = { CloseButton(onClick = { editing = null }) }) { editing = null }
         }
     }
 }
@@ -55,7 +56,6 @@ internal fun QuickInputPage(navigationIcon: @Composable () -> Unit, onEdit: (Qui
             for (input in QuickInputs.inputs) {
                 key(input.id) {
                     EditableListItem(
-                        deleteLabel = stringResource(R.string.settings_delete_quick_input),
                         onEdit = { onEdit(input) },
                         onDelete = { QuickInputs.remove(input.id) },
                     ) {
@@ -147,7 +147,7 @@ internal fun QuickInputEditor(input: QuickInput, isNew: Boolean, navigationIcon:
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text(stringResource(R.string.settings_name)) },
+                    label = { Text(stringResource(R.string.name)) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                     modifier = FieldModifier,

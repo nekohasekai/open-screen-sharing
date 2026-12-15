@@ -14,10 +14,11 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/nekohasekai/open-screen-sharing/internal/gss"
-	"github.com/nekohasekai/open-screen-sharing/internal/outbox"
 	"github.com/sagernet/sing/common"
 	E "github.com/sagernet/sing/common/exceptions"
+
+	"github.com/nekohasekai/open-screen-sharing/internal/gss"
+	"github.com/nekohasekai/open-screen-sharing/internal/outbox"
 )
 
 var ErrAuthenticationFailed = E.New("rfb: authentication failed")
@@ -42,7 +43,6 @@ type ServerInfo struct {
 	Dialect       Dialect
 	SecurityTypes []SecurityType
 	SecurityType  SecurityType
-	Name          string
 	Width         int
 	Height        int
 	PixelFormat   PixelFormat
@@ -65,10 +65,6 @@ func (s *ServerInfo) Accepts(messageType uint8) bool {
 		return false
 	}
 	return s.Commands[index]&(0x80>>(messageType%8)) != 0
-}
-
-func (s *ServerInfo) MaximumVirtualDisplays() int {
-	return int(s.Flags >> 5)
 }
 
 type handshake struct {
@@ -99,7 +95,7 @@ const loginCheckRemoval = time.Second
 
 var loginCheckClosed atomic.Int64
 
-func connect(ctx context.Context, options *Options, logger *slog.Logger, attempt func(h *handshake) error) error {
+func connect(ctx context.Context, options *Options, attempt func(h *handshake) error) error {
 	select {
 	case <-time.After(time.Until(time.Unix(0, loginCheckClosed.Load()).Add(loginCheckRemoval))):
 	case <-ctx.Done():
@@ -122,7 +118,7 @@ func connect(ctx context.Context, options *Options, logger *slog.Logger, attempt
 		stop := context.AfterFunc(ctx, func() {
 			conn.Close()
 		})
-		err = attempt(&handshake{ctx: ctx, conn: conn, stream: newStream(conn), writer: outbox.NewWriter(conn), options: options, logger: logger, fallback: &fallback})
+		err = attempt(&handshake{ctx: ctx, conn: conn, stream: newStream(conn), writer: outbox.NewWriter(conn), options: options, logger: options.Logger, fallback: &fallback})
 		if !stop() {
 			err = E.Errors(ctx.Err(), err)
 		}
@@ -133,7 +129,7 @@ func connect(ctx context.Context, options *Options, logger *slog.Logger, attempt
 		if !errors.Is(err, errSecurityFallback) || ctx.Err() != nil {
 			return err
 		}
-		logger.Debug("retry with another security type", "error", err)
+		options.Logger.Debug("retry with another security type", "error", err)
 	}
 }
 
@@ -316,8 +312,7 @@ func (h *handshake) initialize() error {
 		copy(h.info.Commands[:], name[6:22])
 		name = name[22:]
 	}
-	h.info.Name = decodeName(name)
-	h.logger.Debug("server init", "name", h.info.Name, "width", h.info.Width, "height", h.info.Height,
+	h.logger.Debug("server init", "name", decodeName(name), "width", h.info.Width, "height", h.info.Height,
 		"flags", fmt.Sprintf("%#x", h.info.Flags), "commands", fmt.Sprintf("%x", h.info.Commands))
 	return nil
 }

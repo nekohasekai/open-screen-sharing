@@ -22,9 +22,7 @@ typedef struct {
 	uint8_t *luma;
 	uint8_t *chroma;
 	size_t lumaStride;
-	size_t lumaHeight;
 	size_t chromaStride;
-	size_t chromaHeight;
 	size_t width;
 	size_t height;
 } vt_planes;
@@ -176,15 +174,9 @@ static int vt_lock(void *buffer, vt_planes *planes) {
 	planes->luma = CVPixelBufferGetBaseAddressOfPlane(buffer, 0);
 	planes->chroma = CVPixelBufferGetBaseAddressOfPlane(buffer, 1);
 	planes->lumaStride = CVPixelBufferGetBytesPerRowOfPlane(buffer, 0);
-	planes->lumaHeight = CVPixelBufferGetHeightOfPlane(buffer, 0);
 	planes->chromaStride = CVPixelBufferGetBytesPerRowOfPlane(buffer, 1);
-	planes->chromaHeight = CVPixelBufferGetHeightOfPlane(buffer, 1);
 	planes->width = CVPixelBufferGetWidthOfPlane(buffer, 0);
 	planes->height = CVPixelBufferGetHeightOfPlane(buffer, 0);
-	if (planes->luma == NULL || planes->chroma == NULL) {
-		CVPixelBufferUnlockBaseAddress(buffer, kCVPixelBufferLock_ReadOnly);
-		return -1;
-	}
 	return 0;
 }
 
@@ -240,9 +232,6 @@ func (s *videoSession) decode(units [][]byte, width, height int) (picture, bool,
 	}
 	if s.decoder == nil {
 		s.decoder = (*C.vt_decoder)(C.calloc(1, C.size_t(unsafe.Sizeof(C.vt_decoder{}))))
-		if s.decoder == nil {
-			return picture{}, false, E.New("h264: allocate VideoToolbox decoder: out of memory")
-		}
 	}
 	if len(sequenceSets) > 0 && !slices.EqualFunc(sequenceSets, s.sequenceSets, bytes.Equal) {
 		s.sequenceSets = common.Map(sequenceSets, bytes.Clone)
@@ -308,25 +297,16 @@ func (s *videoSession) decode(units [][]byte, width, height int) (picture, bool,
 		C.CVPixelBufferRelease((*C.struct___CVBuffer)(buffer))
 		return picture{}, false, E.New("h264: unexpected VideoToolbox picture format")
 	}
-	pictureWidth, pictureHeight := uint64(planes.width), uint64(planes.height)
-	chromaHeight := (pictureHeight + 1) / 2
-	maxInt := uint64(^uint(0) >> 1)
-	if pictureWidth == 0 || pictureHeight == 0 ||
-		uint64(planes.lumaStride) < pictureWidth || uint64(planes.chromaStride) < (pictureWidth+1)&^1 ||
-		uint64(planes.lumaHeight) < pictureHeight || uint64(planes.chromaHeight) < chromaHeight ||
-		uint64(planes.lumaStride) > maxInt/pictureHeight || uint64(planes.chromaStride) > maxInt/chromaHeight {
-		C.vt_unlock(buffer)
-		return picture{}, false, E.New("h264: invalid VideoToolbox planes for a ", pictureWidth, "x", pictureHeight, " picture: luma ", uint64(planes.lumaStride), " bytes by ", uint64(planes.lumaHeight), " rows, chroma ", uint64(planes.chromaStride), " bytes by ", uint64(planes.chromaHeight), " rows")
-	}
 	s.locked = append(s.locked, buffer)
+	pictureWidth, pictureHeight := int(planes.width), int(planes.height)
 	lumaStride, chromaStride := int(planes.lumaStride), int(planes.chromaStride)
 	return picture{
-		luma:         unsafe.Slice((*byte)(unsafe.Pointer(planes.luma)), lumaStride*int(pictureHeight)),
-		chroma:       unsafe.Slice((*byte)(unsafe.Pointer(planes.chroma)), chromaStride*int(chromaHeight)),
+		luma:         unsafe.Slice((*byte)(unsafe.Pointer(planes.luma)), lumaStride*pictureHeight),
+		chroma:       unsafe.Slice((*byte)(unsafe.Pointer(planes.chroma)), chromaStride*((pictureHeight+1)/2)),
 		lumaStride:   lumaStride,
 		chromaStride: chromaStride,
-		width:        int(pictureWidth),
-		height:       int(pictureHeight),
+		width:        pictureWidth,
+		height:       pictureHeight,
 	}, true, nil
 }
 
@@ -334,7 +314,6 @@ func (s *videoSession) release() {
 	for _, buffer := range s.locked {
 		C.vt_unlock(buffer)
 	}
-	clear(s.locked)
 	s.locked = s.locked[:0]
 }
 

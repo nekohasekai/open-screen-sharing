@@ -60,12 +60,14 @@ public sealed partial class ShortcutRow : INotifyPropertyChanged
 
 public sealed partial class ShortcutGroupSettingsPage : SettingsPage
 {
-    private ShortcutRecorder? _recorder;
-    private ShortcutGroup _group;
+    private readonly ShortcutRecorder _recorder;
+    private ShortcutGroup? _group;
 
     public ShortcutGroupSettingsPage()
     {
         InitializeComponent();
+        _recorder = new ShortcutRecorder(this, OnShortcutPressed, target => ((ShortcutRow)target).Action is null);
+        _recorder.RecordingChanged += (_, _) => UpdateRows();
     }
 
     public ObservableCollection<ShortcutRow> Rows { get; } = [];
@@ -74,12 +76,12 @@ public sealed partial class ShortcutGroupSettingsPage : SettingsPage
     {
         base.OnNavigatedTo(e);
         var group = (ShortcutGroup)e.Parameter;
-        if (Rows.Count == 0 || _group != group)
+        if (_group != group)
         {
             _group = group;
             PageHeader.SetTitle(this, group.Title());
             Rows.Clear();
-            foreach (var action in _group.Actions())
+            foreach (var action in group.Actions())
             {
                 Rows.Add(new ShortcutRow(action, action.Title(), this));
                 if (action == ShortcutAction.PointerLock)
@@ -91,21 +93,18 @@ public sealed partial class ShortcutGroupSettingsPage : SettingsPage
         UpdateRows();
     }
 
-    internal void SetRecording(ShortcutRow? row) => _recorder?.Recording = row;
+    internal void SetRecording(ShortcutRow? row) => _recorder.Recording = row;
 
     protected override void OnAttached()
     {
         KeyShortcuts.Shared.PropertyChanged += OnShortcutsChanged;
-        _recorder = new ShortcutRecorder(this, OnShortcutPressed, target => ((ShortcutRow)target).Action is null);
-        _recorder.RecordingChanged += (_, _) => UpdateRows();
         UpdateRows();
     }
 
     protected override void OnDetached()
     {
         KeyShortcuts.Shared.PropertyChanged -= OnShortcutsChanged;
-        _recorder?.Dispose();
-        _recorder = null;
+        _recorder.Recording = null;
     }
 
     private void OnShortcutsChanged(object? sender, PropertyChangedEventArgs e)
@@ -123,7 +122,7 @@ public sealed partial class ShortcutGroupSettingsPage : SettingsPage
             var shortcut = row.Action is { } action
                 ? KeyShortcuts.Shared.Shortcut(action)?.LocalDisplayName
                 : KeyShortcuts.Shared.PointerRelease.LocalDisplayName;
-            row.Update(shortcut, ReferenceEquals(_recorder?.Recording, row));
+            row.Update(shortcut, ReferenceEquals(_recorder.Recording, row));
         }
     }
 
@@ -138,7 +137,7 @@ public sealed partial class ShortcutGroupSettingsPage : SettingsPage
             case ShortcutPress.KeyShortcutPress { Shortcut: { IsValidTrigger: true } shortcut } when action is { } assigned:
                 if (KeyShortcuts.Shared.ConflictAlert(shortcut, assigned, null, () => KeyShortcuts.Shared.Set(shortcut, assigned)) is { } alert)
                 {
-                    _ = Dialogs.ShowAlertAsync(alert, XamlRoot);
+                    _ = Dialogs.ShowAlertAsync(alert);
                 }
                 else
                 {

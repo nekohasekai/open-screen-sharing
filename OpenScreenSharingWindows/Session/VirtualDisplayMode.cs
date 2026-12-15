@@ -26,7 +26,7 @@ public readonly record struct VirtualDisplayMode(int Width, int Height, int Dens
     // ScreenSharing's -[SSSessionView setDynamicSize:] requests two pixels per point (ScreenSharing 776.27,
     // macOS 27.0.1 26A434, UUID EC0B2C20-F816-3FCE-822D-F9403C09EB50, -[SSSessionView setDynamicSize:]
     // 0x1cc0a3788..0x1cc0a37f0).
-    public static VirtualDisplayMode? Matching(Size area, double screenScale, double resolutionScale = 1.0)
+    public static VirtualDisplayMode? Matching(Size area, double screenScale, double resolutionScale)
     {
         if (area.Width < 1 || area.Height < 1)
         {
@@ -53,10 +53,6 @@ public readonly record struct VirtualDisplayMode(int Width, int Height, int Dens
 
     public VirtualDisplayMode AlignedToWidthMultiple(int multiple)
     {
-        if (multiple <= 1)
-        {
-            return this;
-        }
         var width = Width;
         while (width > 1 && (width * Density) % multiple != 0)
         {
@@ -82,7 +78,7 @@ public sealed class VirtualDisplayRequests
     public void Reset(int widthMultiple = 1, bool sizedByConnection = false, Action<VirtualDisplayMode>? sender = null)
     {
         _send = sender;
-        _widthMultiple = Math.Max(1, widthMultiple);
+        _widthMultiple = widthMultiple;
         _sizedByConnection = sizedByConnection;
         _framebufferSize = null;
         _sent = null;

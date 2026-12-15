@@ -2,19 +2,6 @@ package io.nekohasekai.screensharing.home
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -25,18 +12,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.withFrameNanos
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.unit.dp
-import io.nekohasekai.screensharing.App
 import io.nekohasekai.screensharing.R
 import io.nekohasekai.screensharing.app.AlertHost
 import io.nekohasekai.screensharing.app.AlertState
+import io.nekohasekai.screensharing.app.BackButton
 import io.nekohasekai.screensharing.app.FormButton
 import io.nekohasekai.screensharing.app.PageScaffold
 import io.nekohasekai.screensharing.app.slideTransition
@@ -45,7 +26,6 @@ import io.nekohasekai.screensharing.model.Computer
 import io.nekohasekai.screensharing.model.ComputerEndpoint
 import io.nekohasekai.screensharing.model.NetworkConfiguration
 import io.nekohasekai.screensharing.model.RemoteLink
-import io.nekohasekai.screensharing.model.RemoteProtocol
 import io.nekohasekai.screensharing.session.LoginCheck
 import io.nekohasekai.screensharing.session.ProbeResult
 import io.nekohasekai.screensharing.session.ProbedServer
@@ -56,8 +36,9 @@ import io.nekohasekai.screensharing.session.SessionFailure
 import io.nekohasekai.screensharing.session.SessionMemory
 import io.nekohasekai.screensharing.session.SessionRoute
 import io.nekohasekai.screensharing.sessionui.OtherConnectionSection
+import io.nekohasekai.screensharing.sessionui.SetupProblem
+import io.nekohasekai.screensharing.sessionui.SignInFields
 import io.nekohasekai.screensharing.sessionui.alert
-import io.nekohasekai.screensharing.sessionui.presentation
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -175,7 +156,6 @@ private fun SetupSignInView(computer: NewComputer, next: (SignedInComputer, NewC
     var problem by remember { mutableStateOf<SetupProblem?>(null) }
     var alert by remember { mutableStateOf<AlertState?>(null) }
     val scope = rememberCoroutineScope()
-    val usernameFocus = remember { FocusRequester() }
     val passwordFocus = remember { FocusRequester() }
     var focusesPassword by remember { mutableIntStateOf(0) }
 
@@ -184,7 +164,6 @@ private fun SetupSignInView(computer: NewComputer, next: (SignedInComputer, NewC
     val isValid = if (asksForUsername) trimmedUsername.isNotEmpty() else password.isNotEmpty()
 
     fun attempt(attempted: SessionCredentials, onFailure: (SessionFailure) -> Unit) {
-        if (task != null) return
         problem = null
         val typed = computer.copy(username = username, password = password)
         task = scope.launch {
@@ -218,86 +197,34 @@ private fun SetupSignInView(computer: NewComputer, next: (SignedInComputer, NewC
         if (focusesPassword > 0) passwordFocus.requestFocus()
     }
 
-    LaunchedEffect(Unit) {
-        withFrameNanos {}
-        if (asksForUsername && trimmedUsername.isEmpty()) usernameFocus.requestFocus() else passwordFocus.requestFocus()
-    }
-
     PageScaffold(
         title = computer.name,
         navigationIcon = {
-            IconButton(onClick = back) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.home_back))
-            }
+            BackButton(onClick = back)
         },
     ) {
-        if (asksForUsername) {
-            OutlinedTextField(
-                value = username,
-                onValueChange = {
-                    username = it
-                    problem = null
-                },
-                modifier = FieldModifier.focusRequester(usernameFocus),
-                enabled = task == null,
-                label = { Text(stringResource(R.string.home_user_name)) },
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Next),
-                keyboardActions = KeyboardActions(onAny = { passwordFocus.requestFocus() }),
-                singleLine = true,
-            )
-        }
-        PasswordField(
-            value = password,
-            onValueChange = {
+        SignInFields(
+            computerName = computer.name,
+            asksForUsername = asksForUsername,
+            username = username,
+            onUsernameChange = {
+                username = it
+                problem = null
+            },
+            password = password,
+            onPasswordChange = {
                 password = it
                 problem = null
             },
-            label = stringResource(R.string.home_password),
-            focusRequester = passwordFocus,
-            imeAction = ImeAction.Go,
-            onImeAction = ::signIn,
-            enabled = task == null,
+            signingIn = task != null,
+            problem = problem,
+            signIn = ::signIn,
+            passwordFocus = passwordFocus,
         )
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            val shownProblem = problem
-            when {
-                task != null -> InlineProgress(stringResource(R.string.home_signing_in))
-                shownProblem != null -> SetupProblemView(shownProblem)
-                else -> Text(
-                    stringResource(if (asksForUsername) R.string.home_sign_in_account else R.string.home_sign_in_password, computer.name),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
         FormButton(stringResource(R.string.home_next), enabled = task == null && isValid, onClick = ::signIn)
         if (asksForUsername) {
             OtherConnectionSection(computerID = null, signIn = ::signInWith, enabled = task == null)
         }
     }
     AlertHost(alert) { alert = null }
-}
-
-data class SetupProblem(val summary: String, val error: String = "") {
-    companion object {
-        operator fun invoke(failure: SessionFailure, computerName: String, remoteProtocol: RemoteProtocol, asksForUsername: Boolean): SetupProblem {
-            if (failure.kind == SessionFailure.Kind.AuthenticationFailed) {
-                return SetupProblem(App.instance.getString(if (asksForUsername) R.string.home_wrong_account else R.string.home_wrong_password), failure.message)
-            }
-            val reason = failure.presentation(computerName, remoteProtocol).second
-            return if (reason != null) SetupProblem(reason) else SetupProblem(App.instance.getString(R.string.home_connection_failed), failure.message)
-        }
-    }
-}
-
-@Composable
-fun SetupProblemView(problem: SetupProblem, modifier: Modifier = Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(problem.summary, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
-        if (problem.error.isNotEmpty()) {
-            SelectionContainer {
-                Text(problem.error, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-    }
 }

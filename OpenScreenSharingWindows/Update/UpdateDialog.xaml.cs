@@ -5,7 +5,7 @@ using Windows.System;
 
 namespace Io.Nekohasekai.ScreenSharing.Update;
 
-public sealed partial class UpdateDialog : ContentDialog, IDisposable
+public sealed partial class UpdateDialog : ContentDialog, IQueuedDialog, IDisposable
 {
     private readonly AvailableUpdate _update;
 
@@ -46,9 +46,9 @@ public sealed partial class UpdateDialog : ContentDialog, IDisposable
 
     private void OnCancelClick(object sender, RoutedEventArgs e) => DialogQueue.Close(this);
 
-    private void OnClosing(ContentDialog sender, ContentDialogClosingEventArgs args)
+    public void OnClosing(ContentDialogClosingEventArgs args)
     {
-        if (!DialogQueue.IsSuspended(this) && UpdateManager.Shared.Phase != UpdatePhase.Idle)
+        if (UpdateManager.Shared.Phase != UpdatePhase.Idle)
         {
             args.Cancel = true;
         }

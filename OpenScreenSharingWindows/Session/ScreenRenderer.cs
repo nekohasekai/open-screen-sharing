@@ -340,7 +340,7 @@ public sealed class ScreenRenderer : IDisposable
         CompileShader("MaskedCursorPS", "ps_5_0"),
         CompileShader("CursorInversionPS", "ps_5_0")));
 
-    private static readonly Matrix4x4 XyzToSrgb = Invert(Primaries(0.4124564f, 0.3575761f, 0.1804375f, 0.2126729f, 0.7151522f, 0.0721750f, 0.0193339f, 0.1191920f, 0.9503041f));
+    private static readonly Matrix4x4 XyzToSrgb = Primaries(3.2404542f, -1.5371385f, -0.4985314f, -0.9692660f, 1.8760108f, 0.0415560f, 0.0556434f, -0.2040259f, 1.0572252f);
     private static readonly Matrix4x4 DisplayP3ToSrgb = XyzToSrgb * Primaries(0.4865709f, 0.2656677f, 0.1982173f, 0.2289746f, 0.6917385f, 0.0792869f, 0.0f, 0.0451134f, 1.0439444f);
     private static readonly Matrix4x4 Bt2020ToSrgb = XyzToSrgb * Primaries(0.6369580f, 0.1446169f, 0.1688810f, 0.2627002f, 0.6779981f, 0.0593017f, 0.0f, 0.0280727f, 1.0609851f);
 
@@ -423,6 +423,7 @@ public sealed class ScreenRenderer : IDisposable
             ReleaseDeviceResourcesLocked();
             throw;
         }
+        deviceChanged(_device);
         _presentationTimer = new Timer(_ =>
         {
             lock (_renderLock)
@@ -434,8 +435,6 @@ public sealed class ScreenRenderer : IDisposable
             }
         });
     }
-
-    public ID3D11Device? Device => _deviceLost ? null : _device;
 
     private bool IsHdr => _swapChainFormat == Format.R16G16B16A16_Float;
 
@@ -775,11 +774,7 @@ public sealed class ScreenRenderer : IDisposable
         }
 
         VideoImage[] strips = image.Strips;
-        int stripHeight = strips.Length > 0 ? strips[0].Height : 0;
-        if (stripHeight <= 0 || image.Height <= 0 || image.Height > stripHeight * strips.Length)
-        {
-            return false;
-        }
+        int stripHeight = strips[0].Height;
         double height = image.Height;
         for (int band = 0; band < strips.Length; band++)
         {
@@ -790,7 +785,7 @@ public sealed class ScreenRenderer : IDisposable
                 continue;
             }
             Rect bandRect = new(rect.X, rect.Y + rect.Height * (top / height), rect.Width, rect.Height * (visible / height));
-            if (!PrepareVideoImageLocked(strips[band], band, Math.Min(visible, strips[band].Height), bandRect, output))
+            if (!PrepareVideoImageLocked(strips[band], band, visible, bandRect, output))
             {
                 return false;
             }
@@ -800,11 +795,6 @@ public sealed class ScreenRenderer : IDisposable
 
     private bool PrepareVideoImageLocked(VideoImage image, int band, int visibleHeight, Rect rect, OutputSpace output)
     {
-        if (image.Width <= 0 || visibleHeight <= 0)
-        {
-            return false;
-        }
-
         if (image.Texture is { } texture)
         {
             if (image.DevicePointer != _device.NativePointer || LayoutOf(image.DxgiFormat) is not { } layout)
@@ -828,10 +818,6 @@ public sealed class ScreenRenderer : IDisposable
 
         nint data = image.SoftwareBaseAddress;
         VideoImage.PlaneLayout[] planes = image.Planes;
-        if (data == 0 || planes.Length != 3)
-        {
-            return false;
-        }
         bool wide = image.BitDepth > 8;
         int planarDepth = wide ? Math.Clamp(image.BitDepth, 10, 16) : 8;
         Format format = wide ? Format.R16_UNorm : Format.R8_UNorm;
@@ -1150,13 +1136,7 @@ public sealed class ScreenRenderer : IDisposable
                 swapChain.Dispose();
                 return false;
             }
-            try
-            {
-                swapChain.MaximumFrameLatency = 1;
-            }
-            catch (SharpGenException)
-            {
-            }
+            swapChain.MaximumFrameLatency = 1;
             _frameLatencyWaitable = swapChain.FrameLatencyWaitableObject;
             _frameLatencyAcquired = false;
             _swapChain = swapChain;
@@ -1204,20 +1184,12 @@ public sealed class ScreenRenderer : IDisposable
 
     private static bool BindSwapChain(SwapChainPanel panel, nint swapChain)
     {
-        nint unknown = ((IWinRTObject)panel).NativeObject.ThisPtr;
-        if (unknown == 0)
-        {
-            return false;
-        }
-        ISwapChainPanelNative? panelNative = null;
+        var panelNative = (ISwapChainPanelNative)Win32.ComWrappers.GetOrCreateObjectForComInstance(
+            ((IWinRTObject)panel).NativeObject.ThisPtr,
+            CreateObjectFlags.UniqueInstance);
         try
         {
-            panelNative = (ISwapChainPanelNative)Win32.ComWrappers.GetOrCreateObjectForComInstance(unknown, CreateObjectFlags.UniqueInstance);
             return panelNative.SetSwapChain(swapChain) >= 0;
-        }
-        catch (InvalidCastException)
-        {
-            return false;
         }
         finally
         {
@@ -1299,7 +1271,7 @@ public sealed class ScreenRenderer : IDisposable
             constants.UvOffset = -128.0f / 224.0f;
         }
 
-        if (image.ColorMatrix == NativeAv.ColorMatrixRgb)
+        if (image.Matrix == VideoMatrix.Rgb)
         {
             if (image.IsFullRange)
             {
@@ -1316,14 +1288,13 @@ public sealed class ScreenRenderer : IDisposable
             return constants;
         }
 
-        var (kr, kb) = image.ColorMatrix switch
+        var (kr, kb) = image.Matrix switch
         {
-            NativeAv.ColorMatrixBt709 => (0.2126f, 0.0722f),
-            NativeAv.ColorMatrixBt2020Ncl or NativeAv.ColorMatrixBt2020Cl => (0.2627f, 0.0593f),
-            NativeAv.ColorMatrixBt470Bg or NativeAv.ColorMatrixSmpte170M => (0.299f, 0.114f),
-            NativeAv.ColorMatrixFcc => (0.30f, 0.11f),
-            NativeAv.ColorMatrixSmpte240M => (0.212f, 0.087f),
-            _ => image.Transfer != VideoTransfer.Srgb || image.Primaries == VideoPrimaries.Bt2020 ? (0.2627f, 0.0593f) : (0.2126f, 0.0722f),
+            VideoMatrix.Bt2020 => (0.2627f, 0.0593f),
+            VideoMatrix.Bt601 => (0.299f, 0.114f),
+            VideoMatrix.Fcc => (0.30f, 0.11f),
+            VideoMatrix.Smpte240M => (0.212f, 0.087f),
+            _ => (0.2126f, 0.0722f),
         };
         float kg = 1.0f - kr - kb;
         constants.YuvRow0 = new Vector4(1f, 0f, 2.0f * (1.0f - kr), 0f);
@@ -1339,9 +1310,6 @@ public sealed class ScreenRenderer : IDisposable
 
     private static Matrix4x4 Primaries(float m11, float m12, float m13, float m21, float m22, float m23, float m31, float m32, float m33) =>
         new(m11, m12, m13, 0f, m21, m22, m23, 0f, m31, m32, m33, 0f, 0f, 0f, 0f, 1f);
-
-    private static Matrix4x4 Invert(Matrix4x4 matrix) =>
-        Matrix4x4.Invert(matrix, out Matrix4x4 inverted) ? inverted : throw new InvalidOperationException("invert the primaries matrix");
 
     private ID3D11SamplerState SelectSampler(float pixelsPerTexel) =>
         pixelsPerTexel >= 2.0f || MathF.Abs(pixelsPerTexel - 1.0f) < 0.001f ? _nearestSampler : _linearSampler;
@@ -1496,9 +1464,9 @@ public sealed class ScreenRenderer : IDisposable
         {
             return videoDevice;
         }
-        if (D3D11.D3D11CreateDevice(null, DriverType.Hardware, DeviceCreationFlags.BgraSupport, FeatureLevels, out ID3D11Device? hardwareDevice).Success && hardwareDevice != null)
+        if (D3D11.D3D11CreateDevice(null, DriverType.Hardware, DeviceCreationFlags.BgraSupport, FeatureLevels, out ID3D11Device? hardwareDevice).Success)
         {
-            return hardwareDevice;
+            return hardwareDevice!;
         }
         D3D11.D3D11CreateDevice(null, DriverType.Warp, DeviceCreationFlags.BgraSupport, FeatureLevels, out ID3D11Device? warpDevice).CheckError();
         return warpDevice!;

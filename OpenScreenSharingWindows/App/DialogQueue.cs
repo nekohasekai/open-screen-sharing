@@ -6,25 +6,34 @@ using Microsoft.UI.Xaml.Media;
 
 namespace Io.Nekohasekai.ScreenSharing.App;
 
-public sealed class DialogQueue
+public interface IQueuedDialog
+{
+    void OnClosing(ContentDialogClosingEventArgs args);
+
+    void OnSuspending()
+    {
+    }
+}
+
+public sealed class DialogQueue(FrameworkElement host)
 {
     private const double InlineButtonLabelWidth = 136;
 
-    private static readonly SemaphoreSlim Transition = new(1, 1);
-    private static readonly List<DialogEntry> Suspended = [];
     private static readonly ConditionalWeakTable<ContentDialog, DialogEntry> Entries = new();
-    private static DialogEntry? _active;
-    private static int _pendingCount;
 
+    private readonly SemaphoreSlim _transition = new(1, 1);
+    private readonly List<DialogEntry> _suspended = [];
+    private DialogEntry? _active;
+    private int _pendingCount;
     private int _openCount;
 
     public bool IsOpen => _openCount > 0;
 
-    public static DialogQueue? For(ContentDialog dialog) =>
-        Entries.TryGetValue(dialog, out var entry) ? entry.Owner : null;
-
-    public static bool IsSuspended(ContentDialog dialog) =>
-        Entries.TryGetValue(dialog, out var entry) && entry.IsSuspended;
+    public static DialogQueue For(ContentDialog dialog)
+    {
+        Entries.TryGetValue(dialog, out var entry);
+        return entry!.Owner;
+    }
 
     public static void Close(ContentDialog dialog)
     {
@@ -36,7 +45,7 @@ public sealed class DialogQueue
         entry.IsCloseRequested = true;
         if (entry.IsSuspended)
         {
-            if (Suspended.Remove(entry))
+            if (entry.Owner._suspended.Remove(entry))
             {
                 entry.ResumeRequested!.TrySetResult();
             }
@@ -83,26 +92,14 @@ public sealed class DialogQueue
         dialog.Unloaded += (_, _) => Detach();
     }
 
-    public async Task<ContentDialogResult> ShowAsync(
-        ContentDialog dialog,
-        XamlRoot? xamlRoot,
-        Action<ContentDialogResult>? closed = null)
+    public async Task<ContentDialogResult> ShowAsync(ContentDialog dialog, Action<ContentDialogResult>? closed = null)
     {
-        if (xamlRoot is null)
-        {
-            (dialog as IDisposable)?.Dispose();
-            closed?.Invoke(ContentDialogResult.None);
-            return ContentDialogResult.None;
-        }
-
+        var xamlRoot = host.XamlRoot;
         var entry = new DialogEntry(this, dialog, xamlRoot);
         Entries.AddOrUpdate(dialog, entry);
         dialog.XamlRoot = xamlRoot;
         dialog.FlowDirection = AppLanguage.FlowDirection;
-        if (AppTheme.Style("DefaultContentDialogStyle") is { } defaultStyle && dialog.Style is null)
-        {
-            dialog.Style = defaultStyle;
-        }
+        dialog.Style ??= AppTheme.Style("DefaultContentDialogStyle");
 
         using var accentFix = new PrimaryAccentFix(dialog);
 
@@ -124,8 +121,13 @@ public sealed class DialogQueue
                 {
                     suspendCompleted.TrySetResult(false);
                 }
+                else
+                {
+                    (dialog as IQueuedDialog)?.OnSuspending();
+                }
                 return;
             }
+            (dialog as IQueuedDialog)?.OnClosing(args);
             if (!args.Cancel)
             {
                 entry.IsClosing = true;
@@ -152,7 +154,7 @@ public sealed class DialogQueue
         {
             while (!entry.IsCloseRequested)
             {
-                await Transition.WaitAsync();
+                await _transition.WaitAsync();
                 DialogEntry? blocking = null;
                 try
                 {
@@ -183,21 +185,13 @@ public sealed class DialogQueue
                         isPending = false;
                         activated = true;
                         _active = entry;
-                        try
-                        {
-                            entry.ShowTask = dialog.ShowAsync().AsTask();
-                        }
-                        catch
-                        {
-                            entry.IsClosing = true;
-                            entry.ShowTask = Task.FromResult(ContentDialogResult.None);
-                        }
+                        entry.ShowTask = dialog.ShowAsync().AsTask();
                         break;
                     }
                 }
                 finally
                 {
-                    Transition.Release();
+                    _transition.Release();
                 }
 
                 if (blocking is not null)
@@ -252,17 +246,7 @@ public sealed class DialogQueue
                 entry.IsResuming = true;
                 entry.Opened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 _active = entry;
-                try
-                {
-                    entry.ShowTask = dialog.ShowAsync().AsTask();
-                }
-                catch
-                {
-                    entry.Opened.TrySetResult();
-                    entry.ResumeStarted?.TrySetResult();
-                    result = ContentDialogResult.None;
-                    break;
-                }
+                entry.ShowTask = dialog.ShowAsync().AsTask();
                 entry.ResumeStarted?.TrySetResult();
             }
 
@@ -307,7 +291,7 @@ public sealed class DialogQueue
         }
     }
 
-    public async Task ShowAlertAsync(AlertState alert, XamlRoot? xamlRoot, Action? afterDismiss = null)
+    public async Task ShowAlertAsync(AlertState alert, Action? afterDismiss = null)
     {
         try
         {
@@ -436,14 +420,15 @@ public sealed class DialogQueue
             {
                 dialog.Closing += (sender, args) =>
                 {
-                    if (args.Result == ContentDialogResult.None && chosen is null && !IsSuspended(sender))
+                    if (args.Result == ContentDialogResult.None && chosen is null &&
+                        !(Entries.TryGetValue(sender, out var entry) && entry.IsSuspended))
                     {
                         args.Cancel = true;
                     }
                 };
             }
 
-            await ShowAsync(dialog, xamlRoot, result =>
+            await ShowAsync(dialog, result =>
             {
                 var action = chosen ?? result switch
                 {
@@ -484,7 +469,7 @@ public sealed class DialogQueue
         return text.DesiredSize.Width;
     }
 
-    private static async Task<bool> TrySuspendActiveAsync(DialogEntry current)
+    private async Task<bool> TrySuspendActiveAsync(DialogEntry current)
     {
         current.SavedFocus = FocusManager.GetFocusedElement(current.XamlRoot) as DependencyObject;
         current.IsSuspended = true;
@@ -492,19 +477,7 @@ public sealed class DialogQueue
         current.SuspendCompleted = suspendCompleted;
         current.ResumeRequested = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        try
-        {
-            current.Dialog.Hide();
-        }
-        catch
-        {
-            current.IsSuspended = false;
-            current.SavedFocus = null;
-            current.SuspendCompleted = null;
-            current.ResumeRequested = null;
-            return false;
-        }
-
+        current.Dialog.Hide();
         if (await suspendCompleted.Task)
         {
             _active = null;
@@ -514,7 +487,7 @@ public sealed class DialogQueue
             }
             else
             {
-                Suspended.Add(current);
+                _suspended.Add(current);
             }
             return true;
         }
@@ -526,19 +499,19 @@ public sealed class DialogQueue
         return false;
     }
 
-    private static async Task FinishAsync(DialogEntry? entry)
+    private async Task FinishAsync(DialogEntry? entry)
     {
-        await Transition.WaitAsync();
+        await _transition.WaitAsync();
         try
         {
             if (entry is not null && ReferenceEquals(_active, entry))
             {
                 _active = null;
             }
-            if (_active is null && _pendingCount == 0 && Suspended.Count > 0)
+            if (_active is null && _pendingCount == 0 && _suspended.Count > 0)
             {
-                var previous = Suspended[^1];
-                Suspended.RemoveAt(Suspended.Count - 1);
+                var previous = _suspended[^1];
+                _suspended.RemoveAt(_suspended.Count - 1);
                 previous.ResumeStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
                 previous.ResumeRequested!.TrySetResult();
                 await previous.ResumeStarted.Task;
@@ -547,7 +520,7 @@ public sealed class DialogQueue
         }
         finally
         {
-            Transition.Release();
+            _transition.Release();
         }
     }
 
@@ -589,9 +562,8 @@ public sealed class DialogQueue
     private sealed class PrimaryAccentFix : IDisposable
     {
         private readonly ContentDialog _dialog;
-        private readonly Style? _accentStyle;
+        private readonly Style _accentStyle;
         private readonly bool _hasCustomPrimaryStyle;
-        private readonly long _enabledToken;
         private readonly long _defaultButtonToken;
 
         public PrimaryAccentFix(ContentDialog dialog)
@@ -599,19 +571,13 @@ public sealed class DialogQueue
             _dialog = dialog;
             _accentStyle = AppTheme.Style("AccentButtonStyle");
             _hasCustomPrimaryStyle = dialog.PrimaryButtonStyle is not null && !ReferenceEquals(dialog.PrimaryButtonStyle, _accentStyle);
-            _enabledToken = dialog.RegisterPropertyChangedCallback(ContentDialog.IsPrimaryButtonEnabledProperty, OnPropertyChanged);
-            _defaultButtonToken = dialog.RegisterPropertyChangedCallback(ContentDialog.DefaultButtonProperty, OnPropertyChanged);
-            dialog.Opened += OnOpened;
+            _defaultButtonToken = dialog.RegisterPropertyChangedCallback(ContentDialog.DefaultButtonProperty, (_, _) => Sync());
             Sync();
         }
 
-        private void OnOpened(ContentDialog sender, ContentDialogOpenedEventArgs args) => Sync();
-
-        private void OnPropertyChanged(DependencyObject sender, DependencyProperty dp) => Sync();
-
         private void Sync()
         {
-            if (_hasCustomPrimaryStyle || _accentStyle is null)
+            if (_hasCustomPrimaryStyle)
             {
                 return;
             }
@@ -628,11 +594,6 @@ public sealed class DialogQueue
             }
         }
 
-        public void Dispose()
-        {
-            _dialog.Opened -= OnOpened;
-            _dialog.UnregisterPropertyChangedCallback(ContentDialog.IsPrimaryButtonEnabledProperty, _enabledToken);
-            _dialog.UnregisterPropertyChangedCallback(ContentDialog.DefaultButtonProperty, _defaultButtonToken);
-        }
+        public void Dispose() => _dialog.UnregisterPropertyChangedCallback(ContentDialog.DefaultButtonProperty, _defaultButtonToken);
     }
 }

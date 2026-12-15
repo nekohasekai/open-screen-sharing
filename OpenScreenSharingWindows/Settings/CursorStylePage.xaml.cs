@@ -106,11 +106,8 @@ public sealed partial class CursorStylePage : SettingsPage, INotifyPropertyChang
     {
         AppSettings.Shared.PropertyChanged -= OnSettingsChanged;
         CursorThemeStore.Shared.PropertyChanged -= OnStoreChanged;
-        if (_root is not null)
-        {
-            _root.Changed -= OnRootChanged;
-            _root = null;
-        }
+        _root!.Changed -= OnRootChanged;
+        _root = null;
     }
 
     private void OnSettingsChanged(object? sender, PropertyChangedEventArgs e)
@@ -153,13 +150,10 @@ public sealed partial class CursorStylePage : SettingsPage, INotifyPropertyChang
 
     private async void RefreshPreviews()
     {
-        if (_root is not { } root)
-        {
-            return;
-        }
         var style = AppSettings.Shared.CursorStyle;
         var theme = style is CursorStyle.ThemeCursor selected ? CursorThemeStore.Shared.Theme(selected.Id) : null;
-        var source = (style, root.RasterizationScale, theme);
+        var scale = _root!.RasterizationScale;
+        var source = (style, scale, theme);
         if (_previewSource == source)
         {
             return;
@@ -169,11 +163,11 @@ public sealed partial class CursorStylePage : SettingsPage, INotifyPropertyChang
         IReadOnlyList<(PixelBitmap Image, double Scale)> previews = style switch
         {
             CursorStyle.SystemCursor => SystemPreviews
-                .Select(cursor => cursor.SystemShape(source.RasterizationScale))
+                .Select(cursor => cursor.SystemShape(scale))
                 .OfType<CursorShape>()
                 .Select(shape => (Flattened(shape), shape.Scale))
                 .ToList(),
-            CursorStyle.ThemeCursor when theme is not null => await theme.LoadPreviewsAsync(source.RasterizationScale),
+            CursorStyle.ThemeCursor when theme is not null => await theme.LoadPreviewsAsync(scale),
             _ => [],
         };
         if (_previewSource != source)
@@ -220,7 +214,7 @@ public sealed partial class CursorStylePage : SettingsPage, INotifyPropertyChang
         }
         catch (Exception error)
         {
-            _ = Dialogs.ShowAlertAsync(AlertState.Failure(L.Tr("Delete Failed"), error), XamlRoot);
+            _ = Dialogs.ShowAlertAsync(AlertState.Failure(L.Tr("Delete Failed"), error));
         }
     }
 
@@ -245,7 +239,7 @@ public sealed partial class CursorStylePage : SettingsPage, INotifyPropertyChang
         }
         if (failure is { } failed)
         {
-            _ = Dialogs.ShowAlertAsync(AlertState.Failure(L.Tr("Import Failed"), failed.Name, failed.Error), XamlRoot);
+            _ = Dialogs.ShowAlertAsync(AlertState.Failure(L.Tr("Import Failed"), failed.Name, failed.Error));
         }
     }
 
@@ -265,7 +259,7 @@ public sealed partial class CursorStylePage : SettingsPage, INotifyPropertyChang
         }
         catch (Exception error)
         {
-            _ = Dialogs.ShowAlertAsync(AlertState.Failure(L.Tr("Import Failed"), folder.Name, error), XamlRoot);
+            _ = Dialogs.ShowAlertAsync(AlertState.Failure(L.Tr("Import Failed"), folder.Name, error));
         }
     }
 }

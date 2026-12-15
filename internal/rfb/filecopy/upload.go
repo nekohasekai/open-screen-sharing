@@ -41,7 +41,7 @@ type plannedItem struct {
 }
 
 type remoteResult struct {
-	status int16
+	status RemoteStatus
 	name   string
 }
 
@@ -56,7 +56,7 @@ type upload struct {
 }
 
 func (m *Manager) Upload(ctx context.Context, source Source, destination string, onProgress func(Progress)) (*Transfer, error) {
-	if destination == "" || !(strings.HasPrefix(destination, "/") || strings.HasPrefix(destination, "~")) {
+	if !strings.HasPrefix(destination, "/") && !strings.HasPrefix(destination, "~") {
 		return nil, E.New("filecopy: destination ", strconv.Quote(destination), " is not an absolute path")
 	}
 	job := &upload{source: source, destination: destination, remote: make(chan remoteResult, 1)}
@@ -64,7 +64,7 @@ func (m *Manager) Upload(ctx context.Context, source Source, destination string,
 	if err != nil {
 		return nil, err
 	}
-	transfer := newTransfer(m, ToMac, onProgress)
+	transfer := newTransfer(m, toMac, onProgress)
 	transfer.handler = job
 	transfer.progress.Total = int64(job.info.logical)
 	job.transfer = transfer
@@ -268,13 +268,11 @@ func (u *upload) sendContents(item *plannedItem) error {
 }
 
 func (u *upload) checkpoint() error {
-	err := u.transfer.waitWhilePaused()
-	if err != nil {
-		return err
-	}
 	select {
+	case <-u.transfer.stop:
+		return u.transfer.stopError
 	case remote := <-u.remote:
-		_, err = remote.result()
+		_, err := remote.result()
 		if err == nil {
 			err = E.New("filecopy: the Mac finished before the upload did")
 		}
@@ -285,8 +283,9 @@ func (u *upload) checkpoint() error {
 }
 
 func (u *upload) fail(err error) error {
-	u.transfer.manager.conn.SendMessage(endMessage(u.transfer.session, 1))
-	return err
+	return E.Append(err, u.transfer.manager.conn.SendMessage(endMessage(u.transfer.session, 1)), func(err error) error {
+		return E.Cause(err, "send end")
+	})
 }
 
 func (r remoteResult) result() (Result, error) {

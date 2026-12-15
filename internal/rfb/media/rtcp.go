@@ -134,23 +134,18 @@ func appendReferenceAcknowledgment(out []byte, sender uint32, order uint16) []by
 	return binary.BigEndian.AppendUint32(out, uint32(order))
 }
 
-func rtcpPackets(compound []byte, fn func(packet []byte)) {
+func senderReports(compound []byte, fn func(ssrc uint32, ntpMiddle uint32, timestamp uint32)) {
 	for len(compound) >= 8 {
 		length := 4 * (int(binary.BigEndian.Uint16(compound[2:])) + 1)
 		if length > len(compound) {
 			return
 		}
-		fn(compound[:length])
+		packet := compound[:length]
 		compound = compound[length:]
-	}
-}
-
-func senderReports(compound []byte, fn func(ssrc uint32, ntpMiddle uint32, timestamp uint32)) {
-	rtcpPackets(compound, func(packet []byte) {
-		if packet[1] == rtcpSenderReport && len(packet) >= 28 {
+		if packet[1] == rtcpSenderReport && length >= 28 {
 			fn(binary.BigEndian.Uint32(packet[4:]), binary.BigEndian.Uint32(packet[10:]), binary.BigEndian.Uint32(packet[16:]))
 		}
-	})
+	}
 }
 
 type senderClock struct {

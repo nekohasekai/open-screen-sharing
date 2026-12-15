@@ -24,10 +24,6 @@ public static unsafe class Formatting
 
     public static string ByteSize(long bytes)
     {
-        if (bytes <= 0)
-        {
-            return "0 B";
-        }
         string[] units = ["B", "KB", "MB", "GB", "TB"];
         double value = bytes;
         var unit = 0;
@@ -41,21 +37,8 @@ public static unsafe class Formatting
             : string.Create(CultureInfo.CurrentCulture, $"{value:0.#} {units[unit]}");
     }
 
-    public static int CompareNatural(string? a, string? b)
-    {
-        if (ReferenceEquals(a, b))
-        {
-            return 0;
-        }
-        if (a is null)
-        {
-            return -1;
-        }
-        if (b is null)
-        {
-            return 1;
-        }
-        return Win32.CompareStringEx(
+    public static int CompareNatural(string a, string b) =>
+        Win32.CompareStringEx(
             CultureInfo.CurrentCulture.Name,
             LinguisticIgnoreCase | SortDigitsAsNumbers,
             a,
@@ -65,7 +48,6 @@ public static unsafe class Formatting
             0,
             0,
             0) - 2;
-    }
 
     public static string RelativeDate(DateTimeOffset timestamp)
     {

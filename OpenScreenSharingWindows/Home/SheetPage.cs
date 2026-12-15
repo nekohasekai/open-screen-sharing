@@ -143,7 +143,7 @@ public partial class SheetPage : Page, INotifyPropertyChanged
         }
     }
 
-    protected void CancelTask()
+    private void CancelTask()
     {
         if (_task is not { } task)
         {

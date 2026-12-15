@@ -165,7 +165,7 @@ public sealed class DebugInfoMonitor : INotifyPropertyChanged
 
     public void PicturePresented(int picture, double time, int run)
     {
-        if (!_isRunning || !double.IsFinite(time) || time <= 0)
+        if (!_isRunning)
         {
             return;
         }

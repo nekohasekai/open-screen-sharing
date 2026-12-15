@@ -38,17 +38,6 @@ func audioMagicCookie(specificConfig []byte) []byte {
 	return append(cookie, decoderConfig...)
 }
 
-func audioFormat() AudioFormat {
-	return AudioFormat{
-		FormatID:            audioFormatAACELD,
-		SampleRate:          audioSampleRate,
-		Channels:            audioChannels,
-		FramesPerPacket:     audioFramesPerPacket,
-		AudioSpecificConfig: append([]byte(nil), audioSpecificConfig...),
-		MagicCookie:         audioMagicCookie(audioSpecificConfig),
-	}
-}
-
 type audioReceiver struct {
 	sink         Sink
 	announced    bool
@@ -77,7 +66,14 @@ func (r *audioReceiver) push(packet rtpPacket, arrival time.Time) {
 	}
 	if !r.announced {
 		r.announced = true
-		r.sink.AudioFormat(audioFormat())
+		r.sink.AudioFormat(AudioFormat{
+			FormatID:            audioFormatAACELD,
+			SampleRate:          audioSampleRate,
+			Channels:            audioChannels,
+			FramesPerPacket:     audioFramesPerPacket,
+			AudioSpecificConfig: audioSpecificConfig,
+			MagicCookie:         audioMagicCookie(audioSpecificConfig),
+		})
 	}
 	if !r.haveSequence {
 		r.haveSequence = true
@@ -115,14 +111,7 @@ func (r *audioReceiver) tick(now time.Time) {
 
 func (r *audioReceiver) skip(now time.Time, all bool) {
 	for len(r.held) > 0 {
-		var lowest uint16
-		first := true
-		for sequence := range r.held {
-			if first || sequenceNewer(lowest, sequence) {
-				lowest = sequence
-				first = false
-			}
-		}
+		lowest := oldestSequence(r.held)
 		held := r.held[lowest]
 		delete(r.held, lowest)
 		r.deliver(held, int(lowest-r.next))

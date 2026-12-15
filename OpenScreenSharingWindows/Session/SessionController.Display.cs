@@ -9,7 +9,7 @@ public sealed partial class SessionController
     private readonly VirtualDisplayRequests _virtualDisplayRequests = new();
 
     private IReadOnlyList<RemoteDisplay> _displays = [];
-    private DisplaySelection _displaySelection = new DisplaySelection.SingleDisplay(1);
+    private DisplaySelection _displaySelection = new DisplaySelection.Display(1);
     private bool _usesHighPerformance;
     private SessionQuality _quality = SessionQuality.Adaptive;
     private Size _imageSize;
@@ -108,7 +108,7 @@ public sealed partial class SessionController
     {
         if (!_highPerformanceStartPending ||
             !_usesHighPerformance ||
-            _phase is not SessionPhase.ConnectedPhase ||
+            _phase is not SessionPhase.Connected ||
             !_virtualDisplayRequests.IsIdle)
         {
             return;
@@ -199,8 +199,8 @@ public sealed partial class SessionController
         _restoresDisplay = false;
         var available = chosen switch
         {
-            DisplaySelection.AllDisplays => displays.Count > 1,
-            DisplaySelection.SingleDisplay single => displays.Any(d => d.Id == single.Id && !d.IsVirtual),
+            DisplaySelection.All => displays.Count > 1,
+            DisplaySelection.Display single => displays.Any(d => d.Id == single.Id && !d.IsVirtual),
             _ => false,
         };
         if (available && chosen != selection)
@@ -220,19 +220,19 @@ public sealed partial class SessionController
         var started = _picture.Kind != ScreenPictureKind.None;
         ReleaseAllKeys();
         Teardown();
-        Phase = SessionPhase.Failed(new SessionFailure(
+        Phase = new SessionPhase.Failed(new SessionFailure(
             SessionFailureKind.HighPerformance,
             failure.Message,
             MediaKind: failure.Kind,
             MediaStarted: started));
     }
 
-    public void DrawingFailed(Exception? error = null)
+    public void DrawingFailed(Exception error)
     {
-        CurrentCredentialPrompt = null;
+        CredentialPrompt = null;
         ReleaseAllKeys();
         Teardown();
-        Phase = SessionPhase.Failed(new SessionFailure(SessionFailureKind.DrawingFailed, error?.Message ?? ""));
+        Phase = new SessionPhase.Failed(new SessionFailure(SessionFailureKind.DrawingFailed, error.Message));
     }
 
     public void SelectDisplay(DisplaySelection selection)
@@ -281,7 +281,7 @@ public sealed partial class SessionController
         Notify(nameof(HdrEnabled));
         _session?.SetHdr(false);
         RememberState();
-        CurrentAlert = AlertState.Failure(L.Tr("HDR Turned Off"), error);
+        Alert = AlertState.Failure(L.Tr("HDR Turned Off"), error);
     }
 
     public void SetResolutionScale(double scale)
@@ -356,14 +356,14 @@ public sealed partial class SessionController
     private void RequestVirtualDisplay(bool holdingPicture = false)
     {
         if ((!_virtualDisplayRequests.IsOpening &&
-             (_phase is not SessionPhase.ConnectedPhase || !_capabilities.HasFlag(SessionCapabilities.VirtualDisplay))) ||
+             (_phase is not SessionPhase.Connected || !_capabilities.HasFlag(SessionCapabilities.VirtualDisplay))) ||
             !WantsVirtualDisplay ||
             VirtualDisplayMode.Matching(_displayArea, _displayScale, _resolutionScale) is not { } mode)
         {
             return;
         }
         _virtualDisplayRequests.Request(mode);
-        if (holdingPicture && _phase is SessionPhase.ConnectedPhase && !_virtualDisplayRequests.IsIdle)
+        if (holdingPicture && _phase is SessionPhase.Connected && !_virtualDisplayRequests.IsIdle)
         {
             SetAwaitsResolutionChange(true);
         }

@@ -3,8 +3,9 @@ package rfb
 import (
 	"slices"
 
-	"github.com/nekohasekai/open-screen-sharing/internal/rfb/media"
 	E "github.com/sagernet/sing/common/exceptions"
+
+	"github.com/nekohasekai/open-screen-sharing/internal/rfb/media"
 )
 
 type virtualDisplayRequest struct {
@@ -19,12 +20,12 @@ type virtualDisplayRequest struct {
 // GetHEVCDecoderMaxSupportedFrameRate and falls back to 60 Hz on failure
 // (ScreenSharing 776.27, macOS 27.0.1 26A434, UUID EC0B2C20-F816-3FCE-822D-F9403C09EB50,
 // -[SSSession stConfigureVirtualDisplaysWithDimensions:] 0x1cc0d9888..0x1cc0d997c).
-func (c *Client) displayConfiguration(request virtualDisplayRequest, hdr bool) ([]byte, error) {
+func (c *Client) displayConfiguration(request virtualDisplayRequest, hdr bool) []byte {
 	refreshRate := 60.0
 	rate := c.options.DecoderMaxPixelRate
 	pixelWidth := int(float64(request.width) * request.density)
 	pixelHeight := int(float64(request.height) * request.density)
-	if c.options.MaximumFrameRate == 30 || rate > 0 && !media.Supports60FPS(rate, pixelWidth, pixelHeight) {
+	if rate > 0 && !media.Supports60FPS(rate, pixelWidth, pixelHeight) {
 		refreshRate = 30
 	}
 	return virtualDisplayMessage(request.width, request.height, request.density, request.maximumWidth, request.maximumHeight, refreshRate, hdr)
@@ -33,20 +34,13 @@ func (c *Client) displayConfiguration(request virtualDisplayRequest, hdr bool) (
 func (c *Client) SetVirtualDisplay(width, height int, density float64, maximumWidth, maximumHeight int) error {
 	request := virtualDisplayRequest{width: width, height: height, density: density, maximumWidth: maximumWidth, maximumHeight: maximumHeight}
 	c.access.Lock()
-	hdr := c.hdr
-	c.access.Unlock()
-	message, err := c.displayConfiguration(request, hdr)
-	if err != nil {
-		return err
-	}
-	c.access.Lock()
 	defer c.access.Unlock()
 	c.virtualDisplay = &request
-	return c.sendDisplayChangeLocked(message, false)
+	return c.reconfigureVirtualDisplayLocked()
 }
 
 func (c *Client) SetHDR(enabled bool) error {
-	if !c.info.Accepts(0x1d) {
+	if !c.info.Accepts(ClientMessageVirtualDisplay) {
 		return E.New("rfb: HDR needs a Mac that offers virtual displays")
 	}
 	c.access.Lock()
@@ -62,11 +56,7 @@ func (c *Client) reconfigureVirtualDisplayLocked() error {
 	if c.virtualDisplay == nil {
 		return nil
 	}
-	message, err := c.displayConfiguration(*c.virtualDisplay, c.hdr)
-	if err != nil {
-		return err
-	}
-	return c.sendDisplayChangeLocked(message, false)
+	return c.sendDisplayChangeLocked(c.displayConfiguration(*c.virtualDisplay, c.hdr), false)
 }
 
 type heldDisplayChange struct {
@@ -104,7 +94,7 @@ func (c *Client) sendDisplayChangeLocked(message []byte, selection bool) error {
 		c.media.reconfiguring = true
 		c.media.stream.ExpectRestart()
 	}
-	return c.send(message)
+	return c.outbox.Push(message, false)
 }
 
 func (c *Client) releaseDisplayChangesLocked() error {
@@ -115,7 +105,7 @@ func (c *Client) releaseDisplayChangesLocked() error {
 			c.media.reconfiguring = true
 			c.media.stream.ExpectRestart()
 		}
-		err := c.send(change.message)
+		err := c.outbox.Push(change.message, false)
 		if err != nil {
 			return err
 		}

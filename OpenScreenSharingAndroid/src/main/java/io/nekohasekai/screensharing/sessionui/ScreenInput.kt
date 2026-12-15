@@ -8,12 +8,12 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.PointerIcon
 import android.view.VelocityTracker
-import android.view.View
 import android.view.ViewConfiguration
-import android.view.ViewTreeObserver
+import androidx.annotation.RequiresApi
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.core.view.ViewConfigurationCompat
+import io.nekohasekai.screensharing.app.InputDevices
 import io.nekohasekai.screensharing.model.AppSettings
 import io.nekohasekai.screensharing.model.CursorStyle
 import io.nekohasekai.screensharing.session.CursorShape
@@ -54,7 +54,7 @@ class ScreenInput(
         }
 
         fun velocity(time: Long): Offset {
-            val (oldest, oldestTime) = samples.firstOrNull() ?: return Offset.Zero
+            val (oldest, oldestTime) = samples.first()
             val (newest, newestTime) = samples.last()
             if (time - newestTime >= VELOCITY_STALE || newestTime - oldestTime <= VELOCITY_MINIMUM_SPAN) return Offset.Zero
             return (newest - oldest) / ((newestTime - oldestTime) / 1000f)
@@ -108,10 +108,8 @@ class ScreenInput(
     private val pressIndicator = PressIndicatorView(view.context)
     private val windowLocation = IntArray(2)
     private val nullIcon by lazy { PointerIcon.getSystemIcon(view.context, PointerIcon.TYPE_NULL) }
-    private val pointerLockReceiver = Runnable { updatePointerCapture() }
-    private val windowFocusListener = ViewTreeObserver.OnWindowFocusChangeListener { updatePointerCapture() }
-    private var observedTree: ViewTreeObserver? = null
-    private var detached = false
+    private val mouseReceiver = Runnable { updatePointerCapture() }
+    private var attached = false
 
     private val locations = HashMap<Int, Offset>()
     private var velocityTracker: VelocityTracker? = null
@@ -178,49 +176,28 @@ class ScreenInput(
 
     init {
         view.addView(pressIndicator)
-        view.surface.delegate = object : RemoteScreenSurface.Delegate {
-            override fun cursorDidRender(rect: Rect?) {
-                pressIndicator.center = rect?.center ?: view.surface.viewPoint(controller.pointerPosition)
-            }
-        }
-        view.addOnAttachStateChangeListener(
-            object : View.OnAttachStateChangeListener {
-                override fun onViewAttachedToWindow(v: View) = windowDidChange()
-
-                override fun onViewDetachedFromWindow(v: View) = windowDidChange()
-            },
-        )
     }
 
     private val isPointerLocked: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && view.hasPointerCapture()
 
-    fun windowDidChange() {
-        if (detached) return
-        val attached = view.isAttachedToWindow
-        if (attached && observedTree == null) {
-            observedTree = view.viewTreeObserver.also { it.addOnWindowFocusChangeListener(windowFocusListener) }
-            PointerLock.addReceiver(pointerLockReceiver)
-        } else if (!attached && observedTree != null) {
-            observedTree?.takeIf { it.isAlive }?.removeOnWindowFocusChangeListener(windowFocusListener)
-            observedTree = null
-            PointerLock.removeReceiver(pointerLockReceiver)
+    fun attachmentDidChange(attached: Boolean) {
+        this.attached = attached
+        if (attached) {
+            InputDevices.addReceiver(mouseReceiver)
+        } else {
+            InputDevices.removeReceiver(mouseReceiver)
             cancelHold()
             finger = null
+            for (tracker in listOfNotNull(velocityTracker, padTracker, swipeTracker)) tracker.recycle()
+            velocityTracker = null
+            padTracker = null
+            swipeTracker = null
         }
         updatePointerCapture()
     }
 
-    fun detach() {
-        detached = true
-        observedTree?.takeIf { it.isAlive }?.removeOnWindowFocusChangeListener(windowFocusListener)
-        observedTree = null
-        PointerLock.removeReceiver(pointerLockReceiver)
-        cancelHold()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && view.hasPointerCapture()) view.releasePointerCapture()
-        for (tracker in listOfNotNull(velocityTracker, padTracker, swipeTracker)) tracker.recycle()
-        velocityTracker = null
-        padTracker = null
-        swipeTracker = null
+    fun cursorDidRender(rect: Rect?) {
+        pressIndicator.center = rect?.center ?: view.surface.viewPoint(controller.pointerPosition)
     }
 
     fun setLocksPointer(locks: Boolean) {
@@ -229,9 +206,9 @@ class ScreenInput(
         updatePointerCapture()
     }
 
-    private fun updatePointerCapture() {
+    fun updatePointerCapture() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
-        val wants = locksPointer && !detached && PointerLock.hasMouse && view.isAttachedToWindow && view.hasWindowFocus()
+        val wants = locksPointer && attached && InputDevices.hasMouse && view.hasWindowFocus()
         if (wants == view.hasPointerCapture()) return
         if (wants) {
             view.takeKeyFocus()
@@ -242,7 +219,7 @@ class ScreenInput(
     }
 
     fun onTouchEvent(event: MotionEvent): Boolean {
-        if (Build.VERSION.SDK_INT >= 34) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             when (event.classification) {
                 MotionEvent.CLASSIFICATION_TWO_FINGER_SWIPE -> {
                     touchpadSwiped(event)
@@ -275,7 +252,7 @@ class ScreenInput(
             }
             MotionEvent.ACTION_MOVE -> touchesMoved(event)
             MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_UP -> {
-                val cancelled = Build.VERSION.SDK_INT >= 33 && event.flags and MotionEvent.FLAG_CANCELED != 0
+                val cancelled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && event.flags and MotionEvent.FLAG_CANCELED != 0
                 touchesEnded(event, event.actionIndex, cancelled)
             }
             MotionEvent.ACTION_CANCEL -> for (index in 0 until event.pointerCount) touchesEnded(event, index, cancelled = true)
@@ -364,12 +341,12 @@ class ScreenInput(
                 if (!cancelled && controller.toolbarHandleFrame?.contains(windowPoint(location)) == true) controller.tapToolbarHandle()
             }
             id in claimedTouches -> Unit
-            else -> fingerEnded(id, location, time, cancelled)
+            else -> fingerEnded(id, time, cancelled)
         }
         twoFingerLifted(event, id, cancelled)
     }
 
-    private fun nativeTouch(id: Int, phase: TouchPhase, location: Offset): RemoteTouch = RemoteTouch(nativeTouches[id] ?: 0L, phase, view.surface.imagePoint(location))
+    private fun nativeTouch(id: Int, phase: TouchPhase, location: Offset): RemoteTouch = RemoteTouch(nativeTouches.getValue(id), phase, view.surface.imagePoint(location))
 
     private fun zoomTouchBegan(id: Int, location: Offset, time: Long) {
         zoomTouches[id] = location
@@ -453,7 +430,7 @@ class ScreenInput(
         if (finger.phase == Phase.Dragging) drag.begin(ScreenDrag.TouchKey(event.downTime, id), location, relative = true)
     }
 
-    private fun fingerEnded(id: Int, location: Offset, time: Long, cancelled: Boolean) {
+    private fun fingerEnded(id: Int, time: Long, cancelled: Boolean) {
         fingers.remove(id)
         val finger = finger?.takeIf { it.id == id } ?: return
         end(finger, if (cancelled) null else time)
@@ -488,7 +465,6 @@ class ScreenInput(
     fun movePointer(delta: Offset, speed: Float) {
         val gain = 1.2f + min(speed / density / 1200f, 1.8f)
         val scale = view.surface.displayScale
-        if (scale <= 0f) return
         val position = controller.pointerPosition
         controller.movePointer(Offset(position.x + delta.x * gain / scale, position.y + delta.y * gain / scale))
         view.surface.keepPointerVisible()
@@ -514,7 +490,7 @@ class ScreenInput(
         }
         if (fingers.size != 2 || twoFingerUsed) return
         val ids = fingers.toIntArray()
-        val starts = Array(2) { locations[ids[it]] ?: Offset.Zero }
+        val starts = Array(2) { locations.getValue(ids[it]) }
         twoFinger = TwoFinger(ids, starts, event.downTime)
         twoFingerUsed = true
     }
@@ -565,7 +541,7 @@ class ScreenInput(
         for (id in gesture.ids) {
             if (id !in fingers) continue
             claimedTouches.add(id)
-            fingerEnded(id, locations[id] ?: Offset.Zero, time, cancelled = true)
+            fingerEnded(id, time, cancelled = true)
         }
     }
 
@@ -611,7 +587,6 @@ class ScreenInput(
 
     private fun scroll(stream: ScrollStream, delta: Offset) {
         val scale = view.surface.displayScale
-        if (scale <= 0f) return
         if (stream.usesPhases) {
             controller.scroll(delta / scale, if (stream.started) GesturePhase.Changed else GesturePhase.Began)
             stream.started = true
@@ -629,10 +604,7 @@ class ScreenInput(
         if (!stream.started) return
         stream.started = false
         controller.scroll(Offset.Zero, if (cancelled) GesturePhase.Cancelled else GesturePhase.Ended)
-        if (!cancelled) {
-            val scale = view.surface.displayScale
-            if (scale > 0f) controller.startScrollMomentum(velocity / scale)
-        }
+        if (!cancelled) controller.startScrollMomentum(velocity / view.surface.displayScale)
     }
 
     private fun handleTwoFingerPan(phase: GesturePhase, translation: Offset, velocity: Offset) {
@@ -755,6 +727,7 @@ class ScreenInput(
         }
     }
 
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     private fun touchpadSwiped(event: MotionEvent) {
         val location = point(event, 0)
         val action = event.actionMasked
@@ -795,6 +768,7 @@ class ScreenInput(
         }
     }
 
+    @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
     private fun touchpadPinched(event: MotionEvent) {
         val location = centroid((0 until event.pointerCount).map { point(event, it) })
         when (event.actionMasked) {
@@ -808,7 +782,7 @@ class ScreenInput(
                     touchpadPinchState = true
                     handlePinch(GesturePhase.Began, touchpadPinchScale, location, 0)
                 }
-                if (event.actionMasked == MotionEvent.ACTION_MOVE && Build.VERSION.SDK_INT >= 34) {
+                if (event.actionMasked == MotionEvent.ACTION_MOVE) {
                     val factor = event.getAxisValue(MotionEvent.AXIS_GESTURE_PINCH_SCALE_FACTOR)
                     if (factor > 0f) touchpadPinchScale *= factor
                     handlePinch(GesturePhase.Changed, touchpadPinchScale, location, 0)
@@ -997,18 +971,13 @@ class ScreenInput(
                         x += event.getHistoricalX(index)
                         y += event.getHistoricalY(index)
                     }
-                    lockedMouseMoved(Offset(x, y))
+                    lockedPointerMoved(Offset(x, y) * (density / MOUSE_COUNTS_PER_POINT))
                 }
                 MotionEvent.ACTION_SCROLL -> handleWheel(event, view.surface.viewPoint(controller.pointerPosition))
             }
         }
         updateLockedButtons(event.buttonState)
         return true
-    }
-
-    private fun lockedMouseMoved(counts: Offset) {
-        if (!isPointerLocked || !counts.x.isFinite() || !counts.y.isFinite()) return
-        lockedPointerMoved(counts * (density / MOUSE_COUNTS_PER_POINT))
     }
 
     private fun lockedPointerMoved(delta: Offset) {
@@ -1023,20 +992,16 @@ class ScreenInput(
         val buttons = mouseButtons(state)
         for (button in listOf(PointerButtons.Primary, PointerButtons.Secondary, PointerButtons.Middle)) {
             val pressed = button in buttons
-            if (pressed != (button in lockedButtons)) lockedMouseButton(button, pressed)
-        }
-    }
-
-    private fun lockedMouseButton(button: PointerButtons, pressed: Boolean) {
-        if (!isPointerLocked) return
-        if (pressed) {
-            controller.stopScrollMomentum()
-            view.takeKeyFocus()
-            lockedButtons += button
-            controller.press(button)
-        } else if (button in lockedButtons) {
-            lockedButtons -= button
-            controller.release(button)
+            if (pressed == (button in lockedButtons)) continue
+            if (pressed) {
+                controller.stopScrollMomentum()
+                view.takeKeyFocus()
+                lockedButtons += button
+                controller.press(button)
+            } else {
+                lockedButtons -= button
+                controller.release(button)
+            }
         }
     }
 
@@ -1108,29 +1073,22 @@ class ScreenInput(
         }
         padTouches.clear()
         padTranslation = Offset.Zero
-        val location = systemPointerLocation
-        if (hasCapture && location != null) {
+        if (hasCapture) {
+            val location = systemPointerLocation
             systemPointerLocation = null
             controller.updateSystemPointerHover(null)
-            view.getLocationInWindow(windowLocation)
-            controller.movePointer(view.surface.imagePoint(Offset(location.x - windowLocation[0], location.y - windowLocation[1])))
-            view.surface.keepPointerVisible()
-        } else if (hasCapture) {
-            controller.updateSystemPointerHover(null)
+            if (location != null) {
+                view.getLocationInWindow(windowLocation)
+                controller.movePointer(view.surface.imagePoint(Offset(location.x - windowLocation[0], location.y - windowLocation[1])))
+                view.surface.keepPointerVisible()
+            }
         }
         view.pointerIcon = pointerIcon ?: nullIcon
     }
 
     private fun isSuppressedHover(location: Offset, fromPointer: Boolean): Boolean {
-        if (!fromPointer) {
-            suppressedHoverLocation = null
-            return false
-        }
-        val window = windowPoint(location)
         val suppressed = suppressedHoverLocation
-        if (suppressed != null && (window - suppressed).getDistance() < density) {
-            return true
-        }
+        if (fromPointer && suppressed != null && (windowPoint(location) - suppressed).getDistance() < density) return true
         suppressedHoverLocation = null
         return false
     }
@@ -1150,13 +1108,8 @@ class ScreenInput(
 
     private fun windowTouchBegan(event: MotionEvent, index: Int) {
         if (!event.isFromSource(InputDevice.SOURCE_MOUSE)) {
-            val location = systemPointerLocation ?: controller.lastSystemPointerLocation
-            if (location != null) {
-                suppressedHoverLocation = location
-            }
-            if (systemPointerOverPicture && controller.touchesNatively) {
-                controller.hidePointerForTouch()
-            }
+            (systemPointerLocation ?: controller.lastSystemPointerLocation)?.let { suppressedHoverLocation = it }
+            if (systemPointerOverPicture && controller.touchesNatively) controller.hidePointerForTouch()
             systemPointerLocation = null
             systemPointerOverPicture = false
         } else {
@@ -1177,8 +1130,14 @@ class ScreenInput(
         return pointerIcon ?: nullIcon
     }
 
-    fun showsCursorAsPointer(shape: CursorShape?, visible: Boolean, scale: Float): Boolean {
-        if (!PointerLock.hasMouse || !systemPointerOverPicture || controller.isZoomModeOn) return false
+    fun drawnCursor(shape: CursorShape?, visible: Boolean, scale: Float): DrawnCursor? {
+        val shownBySystem = showsCursorAsPointer(shape, visible, scale)
+        shape ?: return null
+        return DrawnCursor(localPointer(shape, scale) ?: shape, shownBySystem)
+    }
+
+    private fun showsCursorAsPointer(shape: CursorShape?, visible: Boolean, scale: Float): Boolean {
+        if (!InputDevices.hasMouse || !systemPointerOverPicture || controller.isZoomModeOn) return false
         val style = AppSettings.cursorStyle
         val iconScale = 2f.pow(round(log2(scale) * POINTER_ICON_SCALE_STEPS) / POINTER_ICON_SCALE_STEPS)
         val cursor = when {
@@ -1200,8 +1159,7 @@ class ScreenInput(
         return pointerIcon != null && !isPointerLocked && controller.isControlling
     }
 
-    fun localPointer(shape: CursorShape?, scale: Float): CursorShape? {
-        if (shape == null || scale <= 0f) return null
+    private fun localPointer(shape: CursorShape, scale: Float): CursorShape? {
         val style = AppSettings.cursorStyle as? CursorStyle.Theme ?: return null
         val kind = shape.kind ?: return null
         val drawn = CursorThemeStore.theme(style.id)?.image(kind, density) ?: return null
