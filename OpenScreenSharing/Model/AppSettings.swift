@@ -14,6 +14,7 @@ final class AppSettings {
         static let showsDebugInfo = "showsDebugInfo"
         static let cursorStyle = "cursorStyle"
         static let pinchZooms = "pinchZooms"
+        static let threeFingerSwipesOnPhone = "threeFingerSwipesOnPhone"
         static let pictureFillsScreen = "pictureFillsScreen"
         static let usesTabBar = "usesTabBar"
         static let floatingToolbarAnchor = "floatingToolbarAnchor"
@@ -42,6 +43,10 @@ final class AppSettings {
     }
 
     #if os(iOS)
+    var threeFingerSwipesOnPhone: Bool {
+        didSet { store.set(threeFingerSwipesOnPhone, for: Key.threeFingerSwipesOnPhone) }
+    }
+
     var pinchZooms: Bool {
         didSet { store.set(pinchZooms, for: Key.pinchZooms) }
     }
@@ -92,6 +97,7 @@ final class AppSettings {
         cursorStyle = store.value(CursorStyle.self, for: Key.cursorStyle) ?? .system
         pictureFillsScreen = store.value(Bool.self, for: Key.pictureFillsScreen) ?? true
         #if os(iOS)
+        threeFingerSwipesOnPhone = store.value(Bool.self, for: Key.threeFingerSwipesOnPhone) ?? false
         pinchZooms = store.value(Bool.self, for: Key.pinchZooms) ?? (UIDevice.current.userInterfaceIdiom == .phone && !DeviceModel.isDuo)
         usesTabBar = store.value(Bool.self, for: Key.usesTabBar) ?? false
         #else

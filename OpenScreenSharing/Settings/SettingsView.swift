@@ -91,6 +91,14 @@ private struct ControlSettingsView: View {
                     Toggle(isOn: Binding(get: { settings.pinchZooms }, set: { settings.pinchZooms = $0 })) {
                         Label("Pinch to Zoom", systemImage: "arrow.up.left.and.down.right.magnifyingglass")
                     }
+                    if UIDevice.current.userInterfaceIdiom == .phone {
+                        Toggle(isOn: Binding(get: { settings.threeFingerSwipesOnPhone }, set: { settings.threeFingerSwipesOnPhone = $0 })) {
+                            Label("Three-Finger Mac Gestures", systemImage: "hand.draw")
+                        }
+                        Text("Swipe three fingers to switch Mac desktops or show windows. This may conflict with iPhone text-editing gestures.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 #endif
             }
