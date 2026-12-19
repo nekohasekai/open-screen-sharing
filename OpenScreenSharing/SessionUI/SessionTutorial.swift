@@ -2,6 +2,7 @@ import SwiftUI
 
 enum SessionTutorial: String, CaseIterable, Codable, Identifiable {
     case pressToDrag
+    case threeFingerSwipe
     case pointerLock
     case dictation
     case customInput
@@ -18,7 +19,7 @@ enum SessionTutorial: String, CaseIterable, Codable, Identifiable {
             guard !AppSettings.shared.seenTutorials.contains(tutorial) else { return false }
             switch tutorial {
             case .pressToDrag, .customInput, .nativeTouch, .knowYourRights: return true
-            case .pointerLock, .dictation: return isPad
+            case .threeFingerSwipe, .pointerLock, .dictation: return isPad
             }
         }
     }
@@ -92,6 +93,7 @@ struct SessionTutorialView: View {
             Group {
                 switch page {
                 case .pressToDrag: PressToDragIllustration()
+                case .threeFingerSwipe: ThreeFingerSwipeIllustration()
                 case .pointerLock: PointerLockIllustration()
                 case .dictation: DictationIllustration()
                 case .customInput: CustomInputIllustration()
@@ -119,6 +121,12 @@ struct SessionTutorialView: View {
     private func text(_ page: SessionTutorial) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             switch page {
+            case .threeFingerSwipe:
+                Text("Three-Finger Gestures")
+                    .font(.title2.bold())
+                Text("Swipe three fingers left or right to switch Mac desktops. Swipe up for Mission Control, or down to see the current app’s windows. Lift all three fingers to trigger the action. Desktop switching uses the Mac’s Control–arrow shortcuts.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
             case .pressToDrag:
                 Text("Press Gesture")
                     .font(.title2.bold())
@@ -238,6 +246,25 @@ private enum TutorialPalette {
         let circle = Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
         context.fill(circle, with: .color(.white.opacity(0.35)))
         context.stroke(circle, with: .color(.white.opacity(0.9)), lineWidth: 1.5)
+    }
+}
+
+private struct ThreeFingerSwipeIllustration: View {
+    var body: some View {
+        ZStack {
+            Rectangle().fill(LinearGradient(gradient: TutorialPalette.wallpaper, startPoint: .topLeading, endPoint: .bottomTrailing))
+            Image(systemName: "arrow.up.and.down.and.arrow.left.and.right")
+                .font(.system(size: 120, weight: .ultraLight))
+                .foregroundStyle(.white.opacity(0.65))
+            HStack(spacing: 10) {
+                ForEach(0..<3) { _ in
+                    Circle().fill(.white.opacity(0.35))
+                        .overlay(Circle().stroke(.white.opacity(0.9), lineWidth: 1.5))
+                        .frame(width: 24, height: 24)
+                }
+            }
+            .offset(y: 34)
+        }
     }
 }
 

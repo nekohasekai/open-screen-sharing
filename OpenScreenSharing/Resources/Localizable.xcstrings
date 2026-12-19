@@ -87586,6 +87586,50 @@
         }
       }
     },
+    "Swipe three fingers left or right to switch Mac desktops. Swipe up for Mission Control, or down to see the current app’s windows. Lift all three fingers to trigger the action. Desktop switching uses the Mac’s Control–arrow shortcuts." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swipe three fingers left or right to switch Mac desktops. Swipe up for Mission Control, or down to see the current app’s windows. Lift all three fingers to trigger the action. Desktop switching uses the Mac’s Control–arrow shortcuts."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "三指左右滑动可切换 Mac 桌面，上滑可打开调度中心，下滑可查看当前应用的窗口。三根手指全部抬起后触发操作。切换桌面使用 Mac 的 Control＋方向键快捷键。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "三指左右滑動可切換 Mac 桌面，上滑可開啟指揮中心，下滑可查看目前 App 的視窗。三根手指全部抬起後觸發操作。切換桌面使用 Mac 的 Control＋方向鍵快速鍵。"
+          }
+        }
+      }
+    },
+    "Swipe three fingers to switch Mac desktops or show windows. This may conflict with iPhone text-editing gestures." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Swipe three fingers to switch Mac desktops or show windows. This may conflict with iPhone text-editing gestures."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "三指滑动可切换 Mac 桌面或显示窗口。这可能与 iPhone 文本编辑手势冲突。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "三指滑動可切換 Mac 桌面或顯示視窗。這可能與 iPhone 文字編輯手勢衝突。"
+          }
+        }
+      }
+    },
     "Symbols" : {
       "localizations" : {
         "ar" : {
@@ -92750,6 +92794,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此帳號不允許遠端登入「%@」。"
+          }
+        }
+      }
+    },
+    "Three-Finger Gestures" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Three-Finger Gestures"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "三指手势"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "三指手勢"
+          }
+        }
+      }
+    },
+    "Three-Finger Mac Gestures" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Three-Finger Mac Gestures"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 三指手势"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac 三指手勢"
           }
         }
       }

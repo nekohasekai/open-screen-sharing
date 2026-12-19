@@ -22,6 +22,9 @@ final class ScreenInput: NSObject, UIGestureRecognizerDelegate, UIPointerInterac
     private var pointerInteraction: UIPointerInteraction!
     private var drag: ScreenDrag!
     private var drop: ScreenDrop!
+    private var secondaryTapGesture: UITapGestureRecognizer?
+    private var twoFingerPanGesture: UIPanGestureRecognizer?
+    private var threeFingerSwipeGesture: ThreeFingerSwipeRecognizer!
     private var pinchGesture: UIPinchGestureRecognizer!
     private var rotationGesture: UIRotationGestureRecognizer!
 
@@ -32,6 +35,7 @@ final class ScreenInput: NSObject, UIGestureRecognizerDelegate, UIPointerInterac
         }
     }
     private var holdTask: Task<Void, Never>?
+    private var ignoredTouches: Set<UITouch> = []
     private var nativeTouches: [UITouch: Int64] = [:]
     private var nativeTap: (start: CGPoint, time: TimeInterval)?
     private var nextNativeTouchID: Int64 = 0
@@ -110,6 +114,13 @@ final class ScreenInput: NSObject, UIGestureRecognizerDelegate, UIPointerInterac
 
         var recognizers: [UIGestureRecognizer] = [secondaryTapGesture, twoFingerPanGesture]
         if surface === view {
+            self.secondaryTapGesture = secondaryTapGesture
+            self.twoFingerPanGesture = twoFingerPanGesture
+
+            threeFingerSwipeGesture = ThreeFingerSwipeRecognizer(target: self, action: #selector(handleThreeFingerSwipe(_:)))
+            threeFingerSwipeGesture.onCapture = { [weak self] in self?.beginThreeFingerSwipe() }
+            threeFingerSwipeGesture.onReset = { [weak self] in self?.setThreeFingerCompetitorsEnabled(true) }
+
             pinchGesture = UIPinchGestureRecognizer(target: self, action: #selector(handlePinch(_:)))
             rotationGesture = UIRotationGestureRecognizer(target: self, action: #selector(handleRotation(_:)))
 
@@ -123,7 +134,7 @@ final class ScreenInput: NSObject, UIGestureRecognizerDelegate, UIPointerInterac
 
             let hoverGesture = UIHoverGestureRecognizer(target: self, action: #selector(handleHover(_:)))
 
-            recognizers += [pinchGesture, rotationGesture, scrollGesture, wheelGesture, hoverGesture]
+            recognizers += [threeFingerSwipeGesture, pinchGesture, rotationGesture, scrollGesture, wheelGesture, hoverGesture]
         }
         for recognizer in recognizers {
             recognizer.delegate = self
@@ -134,11 +145,21 @@ final class ScreenInput: NSObject, UIGestureRecognizerDelegate, UIPointerInterac
 
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
         if gestureRecognizer === systemPointerHover || other === systemPointerHover { return true }
+        // Let the third contact take over even if a two-finger gesture has already begun.
+        // The capture callback cancels those competitors before any command is sent.
+        if gestureRecognizer === threeFingerSwipeGesture || other === threeFingerSwipeGesture { return true }
         let transforms: Set<UIGestureRecognizer> = [pinchGesture, rotationGesture]
         return transforms.contains(gestureRecognizer) && transforms.contains(other)
     }
 
     func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+        if gestureRecognizer === threeFingerSwipeGesture {
+            return controller.canUseThreeFingerSwipes && !drag.isDragging
+                && view.imageRect.contains(threeFingerSwipeGesture.startLocation)
+        }
+        if !(gestureRecognizer is UIHoverGestureRecognizer), threeFingerSwipeGesture.isCapturing || !ignoredTouches.isEmpty {
+            return false
+        }
         if drag.isDragging, !(gestureRecognizer is UIHoverGestureRecognizer) {
             return false
         }
@@ -171,13 +192,31 @@ final class ScreenInput: NSObject, UIGestureRecognizerDelegate, UIPointerInterac
         guard !drag.isDragging else { return }
         controller.stopScrollMomentum()
         view.takeKeyFocus()
+        // UIKit may omit terminal callbacks after a scene/window transition. Keep only
+        // suppressed contacts still present in this event, so a fresh sequence can start.
+        let activeTouches = (event?.allTouches ?? touches).filter { $0.phase != .ended && $0.phase != .cancelled }
+        ignoredTouches.formIntersection(activeTouches)
+        if threeFingerSwipeGesture.isCapturing {
+            ignoredTouches.formUnion(touches)
+            return
+        }
         if onTrackpad {
             if let tap = view.lastNativeTap { controller.movePointer(to: tap) }
-            for touch in touches { fingerBegan(touch) }
+            for touch in touches {
+                if !ignoredTouches.isEmpty {
+                    ignoredTouches.insert(touch)
+                    continue
+                }
+                fingerBegan(touch)
+            }
             return
         }
         var began: [RemoteTouch] = []
         for touch in touches {
+            if !ignoredTouches.isEmpty {
+                ignoredTouches.insert(touch)
+                continue
+            }
             switch touch.type {
             case .indirectPointer where isPointerLocked:
                 break
@@ -202,6 +241,7 @@ final class ScreenInput: NSObject, UIGestureRecognizerDelegate, UIPointerInterac
     }
 
     func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
+        let touches = touches.subtracting(ignoredTouches)
         zoomTouchesMoved(touches)
         controller.sendTouches(touches.filter { nativeTouches[$0] != nil }.map { nativeTouch($0, phase: .moved) })
         for touch in touches where zoomTouches[touch] == nil && nativeTouches[touch] == nil {
@@ -214,6 +254,9 @@ final class ScreenInput: NSObject, UIGestureRecognizerDelegate, UIPointerInterac
     }
 
     func touchesEnded(_ touches: Set<UITouch>, cancelled: Bool) {
+        let active = touches.subtracting(ignoredTouches)
+        ignoredTouches.subtract(touches)
+        let touches = active
         let native = touches.filter { nativeTouches[$0] != nil }
         liftNativeTouches(native, phase: cancelled ? .cancelled : .ended)
         for touch in touches.subtracting(native) {
@@ -445,6 +488,31 @@ final class ScreenInput: NSObject, UIGestureRecognizerDelegate, UIPointerInterac
         view.keepPointerVisible()
     }
 
+
+    private func setThreeFingerCompetitorsEnabled(_ enabled: Bool) {
+        for gesture in [secondaryTapGesture, twoFingerPanGesture, pinchGesture, rotationGesture] {
+            gesture?.isEnabled = enabled
+        }
+    }
+
+    private func beginThreeFingerSwipe() {
+        holdTask?.cancel()
+        holdTask = nil
+        if let finger { end(finger, liftedAt: nil) }
+        ignoredTouches.formUnion(fingers)
+        fingers.removeAll()
+        ignoredTouches.formUnion(nativeTouches.keys)
+        liftNativeTouches(Set(nativeTouches.keys), phase: .cancelled)
+        twoFingerPan.stream.end(velocity: .zero, cancelled: true, scale: view.displayScale, on: controller)
+        controller.stopScrollMomentum()
+        view.pressIndicator.dismiss()
+        setThreeFingerCompetitorsEnabled(false)
+    }
+
+    @objc private func handleThreeFingerSwipe(_ gesture: ThreeFingerSwipeRecognizer) {
+        guard gesture.state == .ended, let direction = gesture.direction else { return }
+        controller.performThreeFingerSwipe(direction)
+    }
 
     @objc private func handleSecondaryTap(_ gesture: UITapGestureRecognizer) {
         controller.click(.secondary)

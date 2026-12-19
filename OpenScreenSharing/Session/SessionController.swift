@@ -2024,6 +2024,26 @@ final class SessionController: Identifiable {
         session?.stopScrollMomentum()
     }
 
+    var canUseThreeFingerSwipes: Bool {
+        #if os(iOS)
+        info.platform == .mac && isControlling && !isToolbarVisible && !isZoomModeOn
+            && (UIDevice.current.userInterfaceIdiom == .pad
+                || (UIDevice.current.userInterfaceIdiom == .phone && AppSettings.shared.threeFingerSwipesOnPhone))
+        #else
+        false
+        #endif
+    }
+
+    func performThreeFingerSwipe(_ direction: ThreeFingerSwipe.Direction) {
+        guard canUseThreeFingerSwipes else { return }
+        switch direction.action {
+        case .previousDesktop: sendChord(KeyChord(modifiers: [.control], key: .left))
+        case .nextDesktop: sendChord(KeyChord(modifiers: [.control], key: .right))
+        case .missionControl: perform(.missionControl)
+        case .appWindows: perform(.appWindows)
+        }
+    }
+
     func canPerform(_ command: SystemCommand) -> Bool {
         capabilities.contains(command.capability) || info.platform != .pc && command.fallbackChord != nil
     }
