@@ -3,7 +3,7 @@ import UIKit
 
 final class ScreenWindowTracker {
     private unowned let view: UIView
-    private let report: (_ area: CGSize, _ scale: CGFloat, _ screen: CGSize) -> Void
+    private let report: (_ area: CGSize, _ scale: CGFloat) -> Void
     private weak var scene: UIWindowScene?
     private var geometryObservation: NSKeyValueObservation?
     private var reportTask: Task<Void, Never>?
@@ -14,7 +14,7 @@ final class ScreenWindowTracker {
     private(set) var obstructions = ScreenObstructions()
     private var replacedMinimumSize: CGSize?
 
-    init(view: UIView, report: @escaping (_ area: CGSize, _ scale: CGFloat, _ screen: CGSize) -> Void) {
+    init(view: UIView, report: @escaping (_ area: CGSize, _ scale: CGFloat) -> Void) {
         self.view = view
         self.report = report
         if #available(iOS 26, *) {
@@ -151,7 +151,7 @@ final class ScreenWindowTracker {
         guard area != reportedArea || scale != reportedScale else { return }
         reportedArea = area
         reportedScale = scale
-        report(area, scale, scene.screen.bounds.size)
+        report(area, scale)
     }
 
     private func applySizeRestriction() {

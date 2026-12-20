@@ -42,7 +42,7 @@ nonisolated protocol RemoteSession: AnyObject, Sendable {
     func requestRefresh()
     func requestKeyframe()
     func statistics() -> SessionStatistics?
-    func setVirtualDisplay(_ mode: VirtualDisplayMode, largestSide: Int)
+    func setVirtualDisplay(_ mode: VirtualDisplayMode)
     func setVisible(_ visible: Bool)
     func setKeepsAwake(_ enabled: Bool)
     func setHDR(_ enabled: Bool)

@@ -669,7 +669,7 @@ final class ScreenPresenter {
         else { return false }
         let imageRect = screen.imageRect
         let scale = screen.displayScale
-        let resolutionScale = controller.pictureMatchesWindow ? controller.resolutionScale : 1
+        let resolutionScale = controller.pictureMatchesWindow ? controller.resolutions?.selected.scale ?? 1 : 1
         let cursorScale = max(
             scale * controller.info.framebufferPixelsPerCursorPixel, 1 / (controller.info.cursorPixelsPerPoint * resolutionScale))
         let cursor = screen.drawnCursor(snapshot.cursor, visible: snapshot.cursorVisible, scale: cursorScale)

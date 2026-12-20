@@ -66,71 +66,86 @@ struct QualityPicker: View {
     }
 }
 
+private extension VirtualDisplayResolutions.Option {
+    var title: String {
+        let value = percent.formatted(.percent)
+        return percent == 100 ? String(localized: "Native \(value)") : value
+    }
+}
+
 struct ResolutionOptions: View {
     let controller: SessionController
 
     var body: some View {
-        ForEach(VirtualDisplayMode.resolutionScales, id: \.self) { scale in
-            WithPerceptionTracking {
-                Toggle(
-                    resolutionScaleTitle(scale),
-                    isOn: Binding(get: { controller.resolutionScale == scale }, set: { _ in controller.setResolutionScale(scale) }))
+        WithPerceptionTracking {
+            if let resolutions = controller.resolutions {
+                ForEach(resolutions.options.indices, id: \.self) { index in
+                    Toggle(
+                        resolutions.options[index].title,
+                        isOn: Binding(get: { index == resolutions.selectedIndex }, set: { _ in controller.selectResolution(at: index) }))
+                }
             }
         }
     }
 }
 
-func resolutionScaleTitle(_ scale: Double) -> String {
-    scale == 1 ? String(localized: "Native") : String(localized: "\(scale.formatted(.number.precision(.fractionLength(0...2))))×")
-}
-
 struct ResolutionPanel: View {
     let controller: SessionController
 
-    @State private var draggedScale: Double?
-
-    private var scale: Double { draggedScale ?? controller.resolutionScale }
+    @State private var draggedIndex: Int?
 
     var body: some View {
         WithPerceptionTracking {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    Text("Resolution")
-                    Spacer()
-                    Text(resolutionScaleTitle(scale))
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                }
-                Slider(
-                    value: Binding(
-                        get: { scale },
-                        set: { value in
-                            if draggedScale != nil {
-                                draggedScale = value
-                            } else {
-                                controller.setResolutionScale(value)
-                            }
-                        }),
-                    in: VirtualDisplayMode.resolutionScaleRange,
-                    step: VirtualDisplayMode.resolutionScaleStep
-                ) {
-                    Text("Resolution")
-                } onEditingChanged: { editing in
-                    if editing {
-                        draggedScale = controller.resolutionScale
-                    } else if let draggedScale {
-                        self.draggedScale = nil
-                        controller.setResolutionScale(draggedScale)
+            if let resolutions = controller.resolutions {
+                let lastIndex = resolutions.options.count - 1
+                let index = min(draggedIndex ?? resolutions.selectedIndex, lastIndex)
+                let title = resolutions.options[index].title
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text("Resolution")
+                        Spacer()
+                        Text(verbatim: title)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
                     }
-                }
-                Text("Raising the resolution by scaling reduces sharpness and increases bandwidth use and picture latency.")
+                    Slider(
+                        value: Binding(
+                            get: { Double(index) },
+                            set: { value in
+                                if draggedIndex != nil {
+                                    draggedIndex = Int(value)
+                                } else {
+                                    controller.selectResolution(at: Int(value))
+                                }
+                            }),
+                        in: 0...Double(max(lastIndex, 1)),
+                        step: 1
+                    ) {
+                        Text("Resolution")
+                    } onEditingChanged: { editing in
+                        if editing {
+                            draggedIndex = resolutions.selectedIndex
+                        } else if let draggedIndex {
+                            self.draggedIndex = nil
+                            controller.selectResolution(at: min(draggedIndex, lastIndex))
+                        }
+                    }
+                    .labelsHidden()
+                    .accessibilityValue(Text(verbatim: title))
+                    HStack {
+                        Button("Larger Text") { controller.selectResolution(at: 0) }
+                        Spacer()
+                        Button("More Space") { controller.selectResolution(at: lastIndex) }
+                    }
+                    .buttonStyle(.plain)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                }
+                .disabled(lastIndex == 0)
+                .font(.body)
+                .padding()
+                .frame(width: 340)
             }
-            .font(.body)
-            .padding()
-            .frame(width: 340)
         }
     }
 }

@@ -303,7 +303,7 @@ final class RemoteScreenNSView: NSView, RemoteScreen {
         guard bounds.size != reportedArea || window.backingScaleFactor != reportedScale else { return }
         reportedArea = bounds.size
         reportedScale = window.backingScaleFactor
-        controller.displayAreaDidChange(bounds.size, scale: window.backingScaleFactor, screen: window.screen?.frame.size ?? bounds.size)
+        controller.displayAreaDidChange(bounds.size, scale: window.backingScaleFactor)
         if hasSizedWindow, !window.styleMask.contains(.fullScreen) {
             controller.windowSizeDidChange(bounds.size)
         }

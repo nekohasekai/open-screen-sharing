@@ -320,8 +320,9 @@ nonisolated final class LibsharingRemoteSession: RemoteSession, @unchecked Senda
         Int(session.displayWidthMultiple())
     }
 
-    func setVirtualDisplay(_ mode: VirtualDisplayMode, largestSide: Int) {
-        try? session.setVirtualDisplay(Int32(mode.width), Int32(mode.height), Double(mode.density), Int32(largestSide), Int32(largestSide))
+    func setVirtualDisplay(_ mode: VirtualDisplayMode) {
+        try? session.setVirtualDisplay(
+            Int32(mode.width), Int32(mode.height), Double(mode.density), VirtualDisplayLargestSide, VirtualDisplayLargestSide)
     }
 
     func setVisible(_ visible: Bool) {

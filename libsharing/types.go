@@ -113,6 +113,7 @@ const (
 )
 
 const AllDisplays int64 = 0
+const VirtualDisplayLargestSide = int32(rfb.VirtualDisplayLargestSide)
 
 type SessionOptions struct {
 	Protocol int32

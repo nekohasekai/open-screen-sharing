@@ -126,7 +126,7 @@ enum SessionCommand: String, CaseIterable, Identifiable {
         switch self {
         case .zoomMode, .scale, .quality, .audio, .sendAudio, .debugInfo: return true
         case .displays, .clipboard: return connected
-        case .resolution: return controller.isControlling
+        case .resolution: return controller.isControlling && (controller.resolutions?.options.count ?? 0) > 1
         case .hdr: return controller.canUseHDR
         case .observe: return controller.capabilities.contains(.control)
         case .pointerLock: return controller.canLockPointer

@@ -125,7 +125,11 @@ final class SessionController: Identifiable {
     private(set) var imageSize: CGSize = .zero
     private(set) var picture = ScreenPicture.none
     private(set) var isVideo = false
-    private(set) var resolutionScale = VirtualDisplayMode.defaultResolutionScale
+    private(set) var resolutions: VirtualDisplayResolutions?
+    @PerceptionIgnored private var preferredResolutionScale = VirtualDisplayMode.defaultResolutionScale
+    @PerceptionIgnored private var pendingResolutionScale: Double?
+    @PerceptionIgnored private var resolutionTimeout: Task<Void, Never>?
+    @PerceptionIgnored private var hevcBands: Int?
     private(set) var hdrEnabled = false
     @PerceptionIgnored private var hdrPreference = false
     var displaySupportsHDR = false
@@ -244,7 +248,6 @@ final class SessionController: Identifiable {
     @PerceptionIgnored private var displayArea = CGSize.zero
     @PerceptionIgnored private(set) var windowSize: CGSize?
     @PerceptionIgnored private var displayScale: CGFloat = 2
-    @PerceptionIgnored private var screenSize = CGSize.zero
     @PerceptionIgnored private var screenRefreshRate = 60
     private let virtualDisplayRequests = VirtualDisplayRequests()
     @PerceptionIgnored private(set) var sceneInBackground = false
@@ -447,7 +450,7 @@ final class SessionController: Identifiable {
         quality = memory.quality
         mode = memory.observes ? .observe : .control
         clipboardSharing = memory.sharesClipboard
-        resolutionScale = memory.resolutionScale
+        preferredResolutionScale = memory.resolutionScale
         chosenDisplay = memory.display
         hdrPreference = memory.usesHDR
         hdrEnabled = memory.usesHDR && DecoderCapabilities.current.supportsHDR
@@ -463,7 +466,7 @@ final class SessionController: Identifiable {
             quality: quality,
             observes: mode == .observe,
             sharesClipboard: clipboardSharing,
-            resolutionScale: resolutionScale,
+            resolutionScale: preferredResolutionScale,
             display: chosenDisplay,
             usesHDR: hdrPreference,
             receivesAudio: receivesAudio,
@@ -542,6 +545,8 @@ final class SessionController: Identifiable {
         reversesScrolling = computer?.reversesScrolling ?? false
         activeAddress = endpoint.address
         networkConfiguration = endpoint.networkConfiguration
+        hevcBands = usesHighPerformance && !networkConfiguration.usesCoreDevice && DecoderCapabilities.current.supportsHEVC
+            ? networkConfiguration.bands : nil
         hdrEnabled = hdrPreference && DecoderCapabilities.current.supportsHDR && networkSupportsHDR
         highPerformanceStartPending = usesHighPerformance
         hasPicture = false
@@ -578,11 +583,8 @@ final class SessionController: Identifiable {
         self.session = session
         self.sink = sink
         updateRemoteWakefulness()
-        virtualDisplayRequests.reset(widthMultiple: session.displayWidthMultiple, sizedByConnection: route.remoteProtocol == .rdp) {
-            [weak self, weak session] mode in
-            guard let self else { return }
-            session?.setVirtualDisplay(
-                mode, largestSide: VirtualDisplayMode.largestSide(onScreen: screenSize, screenScale: displayScale))
+        virtualDisplayRequests.reset(sizedByConnection: route.remoteProtocol == .rdp) { [weak session] mode in
+            session?.setVirtualDisplay(mode)
         }
         restoresDisplay = chosenDisplay != nil
         awaitsResolutionChange = false
@@ -659,6 +661,9 @@ final class SessionController: Identifiable {
         microphoneFormat = nil
         updateMicrophone()
         sink?.detach()
+        resolutionTimeout?.cancel()
+        resolutionTimeout = nil
+        pendingResolutionScale = nil
         awaitsResolutionChange = false
         pipeline.holdPicture()
         session?.abort()
@@ -684,6 +689,7 @@ final class SessionController: Identifiable {
     func sceneDidEnterBackground() {
         guard !sceneInBackground else { return }
         sceneInBackground = true
+        resolutionTimeout?.cancel()
         activeWhenBackgrounded = phase.isActive
         captureThumbnail()
         releaseAllKeys()
@@ -718,6 +724,7 @@ final class SessionController: Identifiable {
         let restartsHighPerformance = restartsHighPerformanceOnReturn
         restartsHighPerformanceOnReturn = false
         if phase == .connected {
+            if pendingResolutionScale != nil { waitForResolutionChange() }
             if isVideo {
                 session?.requestKeyframe()
             } else {
@@ -924,10 +931,27 @@ final class SessionController: Identifiable {
         }
     }
 
+    fileprivate func handle(videoFormat: VideoFormat) {
+        guard !networkConfiguration.usesCoreDevice else { return }
+        let bands = videoFormat.codec == .hevc ? videoFormat.bands : nil
+        guard bands != hevcBands else { return }
+        hevcBands = bands
+        requestVirtualDisplay(holdingPicture: true)
+    }
+
     private func handle(picture: ScreenPicture, width: Int, height: Int) {
         self.picture = picture
         if picture == .current {
             hasPicture = true
+            if let pendingResolutionScale, let mode = resolutions?.selected.mode,
+                mode.pixelWidth == width, mode.pixelHeight == height
+            {
+                resolutionTimeout?.cancel()
+                resolutionTimeout = nil
+                preferredResolutionScale = pendingResolutionScale
+                self.pendingResolutionScale = nil
+                rememberState()
+            }
         }
         let size = CGSize(width: width, height: height)
         guard size != imageSize else { return }
@@ -982,6 +1006,11 @@ final class SessionController: Identifiable {
             return
         }
         guard usesHighPerformance else { return }
+        if failure.kind == .silent, pendingResolutionScale != nil {
+            revertResolutionChange()
+            restartHighPerformance()
+            return
+        }
         failHighPerformance(failure)
     }
 
@@ -1457,6 +1486,10 @@ final class SessionController: Identifiable {
     }
 
     fileprivate func videoDecodingFailed(_ error: any Error, hdr: Bool) {
+        if pendingResolutionScale != nil {
+            revertResolutionChange()
+            return
+        }
         guard hdr, hdrEnabled else {
             failHighPerformance(MediaFailure(.undecodable, message: error.localizedDescription))
             return
@@ -1592,10 +1625,35 @@ final class SessionController: Identifiable {
         }
     }
 
-    func setResolutionScale(_ scale: Double) {
-        guard scale != resolutionScale else { return }
-        resolutionScale = scale
-        rememberState()
+    func selectResolution(at index: Int) {
+        guard let resolutions, resolutions.options.indices.contains(index) else { return }
+        let scale = index == 0 ? VirtualDisplayMode.defaultResolutionScale : resolutions.options[index].scale
+        guard scale != (pendingResolutionScale ?? preferredResolutionScale) else { return }
+        if usesHighPerformance, index != resolutions.selectedIndex || pendingResolutionScale != nil {
+            pendingResolutionScale = scale
+        } else {
+            pendingResolutionScale = nil
+            preferredResolutionScale = scale
+            rememberState()
+        }
+        requestVirtualDisplay(holdingPicture: true)
+    }
+
+    private func waitForResolutionChange() {
+        resolutionTimeout?.cancel()
+        resolutionTimeout = Task { [weak self] in
+            do {
+                try await Task.sleep(seconds: 5)
+            } catch { return }
+            guard let self, !Task.isCancelled, phase == .connected else { return }
+            revertResolutionChange()
+        }
+    }
+
+    private func revertResolutionChange() {
+        resolutionTimeout?.cancel()
+        resolutionTimeout = nil
+        pendingResolutionScale = nil
         requestVirtualDisplay(holdingPicture: true)
     }
 
@@ -1607,11 +1665,10 @@ final class SessionController: Identifiable {
         wantsVirtualDisplay && capabilities.contains(.virtualDisplay)
     }
 
-    func displayAreaDidChange(_ area: CGSize, scale: CGFloat, screen: CGSize) {
+    func displayAreaDidChange(_ area: CGSize, scale: CGFloat) {
         guard area.width > 0, area.height > 0 else { return }
         displayArea = area
         displayScale = scale
-        screenSize = screen
         requestVirtualDisplay(holdingPicture: true)
     }
 
@@ -1629,12 +1686,19 @@ final class SessionController: Identifiable {
 
     private func requestVirtualDisplay(holdingPicture: Bool = false) {
         guard virtualDisplayRequests.isOpening || phase == .connected && capabilities.contains(.virtualDisplay),
-            wantsVirtualDisplay,
-            let mode = VirtualDisplayMode(matching: displayArea, screenScale: displayScale, resolutionScale: resolutionScale)
+            wantsVirtualDisplay, let session,
+            let resolutions = VirtualDisplayResolutions(
+                area: displayArea, screenScale: displayScale, remoteProtocol: route.remoteProtocol,
+                widthMultiple: session.displayWidthMultiple, hevcBands: hevcBands,
+                preferredScale: pendingResolutionScale ?? preferredResolutionScale)
         else { return }
-        virtualDisplayRequests.request(mode)
+        self.resolutions = resolutions
+        virtualDisplayRequests.request(resolutions.selected.mode)
         if holdingPicture, phase == .connected, !virtualDisplayRequests.isIdle {
             awaitsResolutionChange = true
+        }
+        if pendingResolutionScale != nil, !sceneInBackground {
+            waitForResolutionChange()
         }
     }
 
@@ -2874,6 +2938,7 @@ nonisolated final class SessionEventSink: @unchecked Sendable {
     }
 
     func sessionVideoFormatChanged(_ format: VideoFormat) {
+        onMain { $0.handle(videoFormat: format) }
         decoder.setFormat(format)
         sessionVideoStarted()
     }

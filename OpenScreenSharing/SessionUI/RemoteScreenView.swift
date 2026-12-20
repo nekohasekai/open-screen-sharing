@@ -87,8 +87,8 @@ final class RemoteScreenUIView: UIView, RemoteScreen {
         accessibilityLabel = String(localized: "Screen of \(controller.title)")
         accessibilityTraits = .allowsDirectInteraction
         input = ScreenInput(view: self, controller: controller)
-        windowTracker = ScreenWindowTracker(view: self) { [weak self] area, scale, screen in
-            self?.controller.displayAreaDidChange(area, scale: scale, screen: screen)
+        windowTracker = ScreenWindowTracker(view: self) { [weak self] area, scale in
+            self?.controller.displayAreaDidChange(area, scale: scale)
         }
         accessibilityCustomActions = input.accessibilityActions()
         NotificationCenter.default.addObserver(self, selector: #selector(sceneWillDeactivate(_:)), name: UIScene.willDeactivateNotification, object: nil)

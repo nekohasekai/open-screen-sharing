@@ -1,10 +1,6 @@
 import CoreGraphics
 import Foundation
-#if os(iOS)
-import UIKit
-#else
-import AppKit
-#endif
+import Libsharing
 
 nonisolated struct VirtualDisplayMode: Hashable, Sendable {
     var width: Int
@@ -19,62 +15,7 @@ nonisolated struct VirtualDisplayMode: Hashable, Sendable {
 
     static let minimumWindowPoints = CGSize(width: minimumLongSide * 0.75, height: minimumShortSide * 0.75)
 
-    static let resolutionScaleRange: ClosedRange<Double> = 1...2
-    static let resolutionScaleStep = 0.25
-    static let resolutionScales = Array(
-        stride(from: resolutionScaleRange.lowerBound, through: resolutionScaleRange.upperBound, by: resolutionScaleStep))
     static let defaultResolutionScale: Double = 1
-
-    init(width: Int, height: Int, density: Int) {
-        self.width = width
-        self.height = height
-        self.density = density
-    }
-
-    init?(matching area: CGSize, screenScale: CGFloat, resolutionScale: CGFloat = 1) {
-        guard area.width >= 1, area.height >= 1 else { return nil }
-        // ScreenSharing's -[SSSessionView setDynamicSize:] requests two pixels per point (ScreenSharing 776.27,
-        // macOS 27.0.1 26A434, UUID EC0B2C20-F816-3FCE-822D-F9403C09EB50, -[SSSessionView setDynamicSize:]
-        // 0x1cc0a3788..0x1cc0a37f0).
-        let density = screenScale >= 2 ? 2 : 1
-        let points = CGSize(width: area.width * resolutionScale, height: area.height * resolutionScale)
-        let grow = max(
-            1, Self.minimumLongSide / max(points.width, points.height), Self.minimumShortSide / min(points.width, points.height))
-        self.init(
-            width: Int((points.width * grow + 0.001).rounded(.down)),
-            height: Int((points.height * grow + 0.001).rounded(.down)),
-            density: density
-        )
-    }
-
-    @MainActor
-    static func largestSide(onScreen screen: CGSize, screenScale: CGFloat) -> Int {
-        var displays = [(size: screen, scale: screenScale)]
-        #if os(iOS)
-        for scene in UIApplication.shared.connectedScenes {
-            if let windowScene = scene as? UIWindowScene {
-                displays.append((windowScene.screen.bounds.size, windowScene.screen.scale))
-            }
-        }
-        // CoreSimulator iPhone Duo.simdevicetype capabilities.plist displays[1]: 2007×2853 at 3x.
-        if DeviceModel.isDuo {
-            displays.append((CGSize(width: 669, height: 951), 3))
-        }
-        #else
-        for screen in NSScreen.screens {
-            displays.append((screen.frame.size, screen.backingScaleFactor))
-        }
-        #endif
-        var largest = 0
-        for display in displays {
-            if let mode = VirtualDisplayMode(
-                matching: display.size, screenScale: display.scale, resolutionScale: resolutionScaleRange.upperBound)
-            {
-                largest = max(largest, mode.pixelWidth, mode.pixelHeight)
-            }
-        }
-        return largest
-    }
 
     func aligned(toWidthMultiple multiple: Int) -> VirtualDisplayMode {
         var mode = self
@@ -83,12 +24,87 @@ nonisolated struct VirtualDisplayMode: Hashable, Sendable {
         }
         return mode
     }
+
+    // VideoProcessing's screen encoder (M2, 26C60 and M4 Pro, 26D5036g) divides the height
+    // before aligning each band to 16 pixels. A single band accepts HEVC Level 6 MaxLumaPs,
+    // while each band of a split frame accepts Level 5 MaxLumaPs.
+    func fitsHEVCEncoder(bands: Int) -> Bool {
+        let width = (pixelWidth + 15) & ~15
+        let height = (pixelHeight / bands + 15) & ~15
+        return width * height <= (bands == 1 ? 35_651_584 : 8_912_896)
+    }
+}
+
+nonisolated struct VirtualDisplayResolutions: Equatable {
+    struct Option: Equatable {
+        let mode: VirtualDisplayMode
+        let scale: Double
+        let percent: Int
+    }
+
+    let options: [Option]
+    let selectedIndex: Int
+
+    var selected: Option { options[selectedIndex] }
+
+    init?(area: CGSize, screenScale: CGFloat, remoteProtocol: RemoteProtocol, widthMultiple: Int, hevcBands: Int?, preferredScale: Double) {
+        guard area.width >= 1, area.height >= 1 else { return nil }
+        // ScreenSharing requests two pixels per point (776.27, macOS 27.0.1 26A434,
+        // UUID EC0B2C20-F816-3FCE-822D-F9403C09EB50, -[SSSessionView setDynamicSize:] 0x1cc0a3788..0x1cc0a37f0).
+        let density = screenScale >= 2 ? 2 : 1
+        let longSide = max(area.width, area.height)
+        let shortSide = min(area.width, area.height)
+        let baseline = max(1, VirtualDisplayMode.minimumLongSide / longSide, VirtualDisplayMode.minimumShortSide / shortSide)
+        func makeMode(at scale: Double) -> VirtualDisplayMode {
+            VirtualDisplayMode(
+                width: Int(area.width * scale + 0.001),
+                height: Int(area.height * scale + 0.001),
+                density: density
+            ).aligned(toWidthMultiple: widthMultiple)
+        }
+
+        var maximum: Double
+        switch remoteProtocol {
+        case .vnc:
+            maximum = Double(VirtualDisplayLargestSide) / Double(density) / longSide
+            if let hevcBands, !makeMode(at: maximum).fitsHEVCEncoder(bands: hevcBands) {
+                var lower = 0.0
+                var upper = maximum
+                while (upper - lower) * longSide > 0.001 {
+                    let scale = (lower + upper) / 2
+                    if makeMode(at: scale).fitsHEVCEncoder(bands: hevcBands) {
+                        lower = scale
+                    } else {
+                        upper = scale
+                    }
+                }
+                maximum = lower
+            }
+        case .rdp:
+            let pixelLimit = min(8192 / longSide, sqrt(33_554_432 / (longSide * shortSide)))
+            maximum = min(max(baseline, 2), pixelLimit / Double(density))
+        }
+        let minimum = min(baseline, maximum)
+        let maximumPercent = Int((maximum / minimum * 100).nextUp)
+        let step = maximumPercent < 105 ? 1 : 5
+        var options: [Option] = []
+        for percent in stride(from: 100, through: maximumPercent, by: step) {
+            let scale = minimum * Double(percent) / 100
+            let mode = makeMode(at: scale)
+            if mode != options.last?.mode {
+                options.append(Option(mode: mode, scale: scale, percent: percent))
+            }
+        }
+        self.options = options
+        selectedIndex = options.indices.min {
+            abs(options[$0].scale - preferredScale) < abs(options[$1].scale - preferredScale)
+        }!
+    }
 }
 
 @MainActor
 final class VirtualDisplayRequests {
     private var send: ((VirtualDisplayMode) -> Void)?
-    private var widthMultiple = 1
     private var sizedByConnection = false
     private var framebufferSize: CGSize?
     private var sent: VirtualDisplayMode?
@@ -98,9 +114,8 @@ final class VirtualDisplayRequests {
 
     var isIdle: Bool { !awaitsAnswer && !isOpening }
 
-    func reset(widthMultiple: Int = 1, sizedByConnection: Bool = false, sender: ((VirtualDisplayMode) -> Void)?) {
+    func reset(sizedByConnection: Bool = false, sender: ((VirtualDisplayMode) -> Void)?) {
         send = sender
-        self.widthMultiple = widthMultiple
         self.sizedByConnection = sizedByConnection
         framebufferSize = nil
         sent = nil
@@ -126,8 +141,7 @@ final class VirtualDisplayRequests {
         }
     }
 
-    func request(_ requested: VirtualDisplayMode) {
-        let mode = requested.aligned(toWidthMultiple: widthMultiple)
+    func request(_ mode: VirtualDisplayMode) {
         guard mode != sent, let send else { return }
         sent = mode
         awaitsAnswer = true
