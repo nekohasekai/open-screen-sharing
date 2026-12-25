@@ -34,12 +34,17 @@ export_ios:
 
 build_ios_ipa: lib archive_ios_ipa
 
+# Xcode writes a new timestamp and new random names into every Assets.car it compiles, so CI passes ASSETS_CAR
+# to keep shipping the same file until the assets change.
 archive_ios_ipa:
 	rm -rf build/OpenScreenSharing-Sideload.xcarchive build/Payload build/OpenScreenSharing.ipa
 	xcodebuild archive -skipMacroValidation $(XCODEBUILD_FLAGS) -scheme OpenScreenSharing -configuration Release -destination 'generic/platform=iOS' -archivePath build/OpenScreenSharing-Sideload.xcarchive \
 		CODE_SIGNING_ALLOWED=NO | xcbeautify
 	mkdir build/Payload
 	cp -R build/OpenScreenSharing-Sideload.xcarchive/Products/Applications/Screen\ Sharing.app build/Payload/
+ifdef ASSETS_CAR
+	if [ -f $(ASSETS_CAR) ]; then cp $(ASSETS_CAR) build/Payload/Screen\ Sharing.app/Assets.car; else cp build/Payload/Screen\ Sharing.app/Assets.car $(ASSETS_CAR); fi
+endif
 	cd build && zip -qry OpenScreenSharing.ipa Payload
 	rm -rf build/Payload
 
