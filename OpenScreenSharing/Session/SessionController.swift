@@ -824,7 +824,7 @@ final class SessionController: Identifiable {
                 teardown()
                 phase = .reconnecting(attempt: attempt)
                 reconnectTask?.cancel()
-                let delay = TimeInterval(min(1 << (attempt - 1), 8))
+                let delay = failure.retryAfter ?? TimeInterval(min(1 << (attempt - 1), 8))
                 reconnectTask = Task { [weak self] in
                     try? await Task.sleep(seconds: delay)
                     guard let self, !Task.isCancelled, case .reconnecting = self.phase else { return }

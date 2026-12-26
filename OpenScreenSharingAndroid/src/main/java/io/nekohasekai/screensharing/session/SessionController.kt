@@ -895,7 +895,7 @@ class SessionController(
                 teardown()
                 this.phase = SessionPhase.Reconnecting(attempt)
                 reconnectTask?.cancel()
-                val seconds = min(1 shl (attempt - 1), 8)
+                val seconds = failure.retryAfterSeconds ?: min(1 shl (attempt - 1), 8)
                 reconnectTask =
                     App.scope.launch(Dispatchers.Main) {
                         delay(seconds * 1000L)

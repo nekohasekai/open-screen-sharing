@@ -89,7 +89,13 @@ const (
 	ErrorCertificateChanged int32 = 11
 
 	ErrorTakenOver int32 = 12
+
+	ErrorSessionExpired int32 = 13
 )
+
+// After disconnecting all viewers, screensharingd rejects new connections for 480 ticks
+// at 60 Hz (macOS 27.3 26C60, DisconnectViewerCallback and the server greeting check).
+const SessionExpiredRetryDelaySeconds int32 = 9
 
 const (
 	ButtonLeft   = int32(input.ButtonLeft)

@@ -73,7 +73,7 @@ type Session struct {
 	attached        *bgra.Image
 	prompts         map[int64]chan int32
 	nextPrompt      int64
-	ending          bool
+	endCode         int32
 	disconnecting   bool
 	finished        bool
 	takenOver       bool
@@ -231,9 +231,14 @@ func (s *Session) Connect() {
 		dial = func(ctx context.Context) (remote, error) {
 			dialOptions := options
 			dialOptions.Address = net.JoinHostPort(resolveDialHost(ctx, s.options.Host), strconv.Itoa(int(s.options.Port)))
+			events := &sessionEvents{session: s}
 			dialOptions.Prepare = func(client *rfb.Client) error {
 				connected := rfbRemote{Client: client, session: s}
-				if connected.serverInfo().SupportsVirtualDisplay {
+				info := connected.serverInfo()
+				if info.Dialect == DialectApple {
+					events.liveActivityExpiresAt = time.Now().Round(0).Add(8 * time.Hour)
+				}
+				if info.SupportsVirtualDisplay {
 					err := s.waitForDisplay(ctx)
 					if err != nil {
 						return err
@@ -242,7 +247,7 @@ func (s *Session) Connect() {
 				connected.apply(s.takeSetup())
 				return nil
 			}
-			client, err := rfb.Dial(ctx, dialOptions, &sessionEvents{session: s})
+			client, err := rfb.Dial(ctx, dialOptions, events)
 			if err != nil {
 				return nil, err
 			}
@@ -411,8 +416,8 @@ func (s *Session) finish(err error) {
 	switch {
 	case takenOver:
 		code, message = ErrorTakenOver, ""
-	case s.ending && (code == ErrorNetwork || code == ErrorProtocol):
-		code, message = ErrorSessionEnded, ""
+	case s.endCode != ErrorNone && (code == ErrorNetwork || code == ErrorProtocol):
+		code, message = s.endCode, ""
 	}
 	s.handler.OnStateChanged(StateDisconnected, code, message)
 }
@@ -815,7 +820,8 @@ func (s *Session) AnswerPrompt(promptID int64, answer int32) error {
 }
 
 type sessionEvents struct {
-	session *Session
+	session               *Session
+	liveActivityExpiresAt time.Time
 }
 
 func (e *sessionEvents) StateChanged(state rfb.State) {
@@ -909,7 +915,13 @@ func (e *sessionEvents) KeyboardSourceChanged(source rfb.KeyboardSource) {
 func (e *sessionEvents) StatusReceived(status rfb.Status) {
 	switch status {
 	case rfb.StatusSessionEnding:
-		e.session.ending = true
+		// On macOS 27.3 (26C60) the first viewer starts an IP Live Activity at session
+		// selection. Eight hours later liveactivitiesd ends it and ScreenSharingLiveActivityAgent
+		// disconnects all viewers with the same status as a manual disconnect.
+		e.session.endCode = ErrorSessionEnded
+		if time.Until(e.liveActivityExpiresAt).Abs() <= 5*time.Second {
+			e.session.endCode = ErrorSessionExpired
+		}
 	case rfb.StatusControlAllowed, rfb.StatusObserveOnly, rfb.StatusPointerHidden, rfb.StatusPointerShown:
 		e.session.handler.OnStatus(int32(status))
 	}

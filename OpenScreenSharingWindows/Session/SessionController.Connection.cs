@@ -371,7 +371,7 @@ public sealed partial class SessionController
 
                 var cts = new CancellationTokenSource();
                 _reconnectCts = cts;
-                var delaySeconds = Math.Min(1 << (attempt - 1), 8);
+                var delaySeconds = failure.RetryAfterSeconds ?? Math.Min(1 << (attempt - 1), 8);
 
                 _ = ReconnectAfterDelayAsync();
 

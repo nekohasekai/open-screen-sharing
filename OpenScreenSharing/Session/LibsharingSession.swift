@@ -453,6 +453,8 @@ nonisolated private final class LibsharingHandler: SessionHandler, @unchecked Se
                 delegate.sessionPhaseChanged(.failed(SessionFailure(started ? .connectionLost : .unreachable, message: text)))
             case ErrorSessionEnded:
                 delegate.sessionPhaseChanged(.failed(SessionFailure(.closedByServer, message: text)))
+            case ErrorSessionExpired:
+                delegate.sessionPhaseChanged(.failed(SessionFailure(.connectionLost, retryAfter: TimeInterval(SessionExpiredRetryDelaySeconds))))
             case ErrorUnsupportedServer:
                 delegate.sessionPhaseChanged(.failed(SessionFailure(.unsupported, message: text)))
             case ErrorCertificateChanged:

@@ -49,7 +49,8 @@ public sealed record SessionFailure(
     string Message = "",
     string Fingerprint = "",
     MediaFailureKind MediaKind = MediaFailureKind.Other,
-    bool MediaStarted = false);
+    bool MediaStarted = false,
+    int? RetryAfterSeconds = null);
 
 public sealed record SessionChoicePrompt(
     long Id,

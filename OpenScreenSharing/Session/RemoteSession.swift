@@ -93,10 +93,12 @@ nonisolated struct SessionFailure: Error, Equatable, Sendable {
 
     var kind: Kind
     var message: String
+    var retryAfter: TimeInterval?
 
-    init(_ kind: Kind, message: String = "") {
+    init(_ kind: Kind, message: String = "", retryAfter: TimeInterval? = nil) {
         self.kind = kind
         self.message = message
+        self.retryAfter = retryAfter
     }
 }
 

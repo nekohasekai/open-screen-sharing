@@ -107,6 +107,11 @@ internal static class LibsharingValues
 
     public static SessionFailure? Failure(int errorCode, string message, string fingerprint, bool started = false)
     {
+        if (errorCode == GoLibsharing.ErrorSessionExpired)
+        {
+            return new SessionFailure(SessionFailureKind.ConnectionLost, message, fingerprint,
+                RetryAfterSeconds: GoLibsharing.SessionExpiredRetryDelaySeconds);
+        }
         SessionFailureKind? kind = errorCode switch
         {
             GoLibsharing.ErrorNone or GoLibsharing.ErrorCancelled => null,

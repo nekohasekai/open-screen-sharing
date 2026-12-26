@@ -8,6 +8,7 @@ import io.nekohasekai.libsharing.ErrorNetwork
 import io.nekohasekai.libsharing.ErrorNone
 import io.nekohasekai.libsharing.ErrorPermissionDenied
 import io.nekohasekai.libsharing.ErrorSessionEnded
+import io.nekohasekai.libsharing.ErrorSessionExpired
 import io.nekohasekai.libsharing.ErrorTakenOver
 import io.nekohasekai.libsharing.ErrorUnsupportedServer
 import io.nekohasekai.libsharing.ErrorUnverifiedServer
@@ -20,6 +21,7 @@ import io.nekohasekai.libsharing.ProtocolAutomatic
 import io.nekohasekai.libsharing.ProtocolRDP
 import io.nekohasekai.libsharing.ProtocolRFB
 import io.nekohasekai.libsharing.ServerProbe
+import io.nekohasekai.libsharing.SessionExpiredRetryDelaySeconds
 import io.nekohasekai.libsharing.SessionOptions
 import io.nekohasekai.libsharing.newSessionOptions
 import io.nekohasekai.libsharing.probeServer
@@ -77,6 +79,7 @@ internal fun libsharingFailure(code: Int, message: String, fingerprint: String, 
         ErrorHostNotFound -> SessionFailure.Kind.HostNotFound
         ErrorNetwork -> if (started) SessionFailure.Kind.ConnectionLost else SessionFailure.Kind.Unreachable
         ErrorSessionEnded -> SessionFailure.Kind.ClosedByServer
+        ErrorSessionExpired -> SessionFailure.Kind.ConnectionLost
         ErrorUnsupportedServer -> SessionFailure.Kind.Unsupported
         ErrorCertificateChanged -> SessionFailure.Kind.CertificateChanged(fingerprint)
         ErrorUnverifiedServer -> SessionFailure.Kind.UnverifiedServer
@@ -84,6 +87,7 @@ internal fun libsharingFailure(code: Int, message: String, fingerprint: String, 
         else -> if (started) SessionFailure.Kind.Ended else SessionFailure.Kind.Other
     },
     message,
+    retryAfterSeconds = if (code == ErrorSessionExpired) SessionExpiredRetryDelaySeconds else null,
 )
 
 private val ServerProbe.authentication: ServerAuthentication

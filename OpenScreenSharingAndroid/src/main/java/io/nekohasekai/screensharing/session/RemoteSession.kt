@@ -23,7 +23,7 @@ sealed interface SessionPhase {
     val isActive: Boolean get() = this is Connected || this is Reconnecting
 }
 
-data class SessionFailure(val kind: Kind, val message: String = "") {
+data class SessionFailure(val kind: Kind, val message: String = "", val retryAfterSeconds: Int? = null) {
     sealed interface Kind {
         data object AuthenticationFailed : Kind
         data object PermissionDenied : Kind
