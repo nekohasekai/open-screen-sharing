@@ -51,9 +51,6 @@
     <string name="chrome_all">Барлығы</string>
     <string name="chrome_adaptive">Бейімделгіш</string>
     <string name="chrome_full">Толық</string>
-    <string name="chrome_native">Бастапқы</string>
-    <string name="chrome_scale">%1$s×</string>
-    <string name="chrome_resolution_footer">Масштабтау арқылы ажыратымдылықты арттыру анықтықты төмендетіп, трафик пен кескін кідірісін арттырады.</string>
     <string name="chrome_reset_to_default">Әдепкі күйге қайтару</string>
     <string name="chrome_reset_toolbar_confirm">Құралдар тақтасын бастапқы күйге қайтару керек пе?</string>
     <string name="chrome_reset">Бастапқы күйге қайтару</string>
@@ -272,6 +269,7 @@
     <string name="settings_behavior">Әрекет</string>
     <string name="settings_full_screen">Толық экран</string>
     <string name="settings_dont_force_landscape">Альбомдық бағдарды мәжбүрлемеу</string>
+    <string name="settings_use_laptop_mode_in_portrait">Портреттік бағдарда ноутбук режимін пайдалану</string>
     <string name="settings_dont_force_landscape_footer">Альбомдық бағдарды мәжбүрлеудің орнына экран бағдарының құрылғыға ілесуіне мүмкіндік береді.</string>
     <string name="settings_full_screen_footer">Кескінді экранның шеттеріне дейін кеңейтеді, онда дөңгеленген бұрыштар немесе камера оның кейбір бөліктерін жасыруы мүмкін. Меңзер жасырын бөлікке жылжығанда, сол бөлік жақын жерде де көрсетіледі.</string>
     <string name="settings_customization">Реттеу</string>

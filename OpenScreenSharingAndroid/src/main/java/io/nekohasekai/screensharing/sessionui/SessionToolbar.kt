@@ -160,7 +160,7 @@ fun BoxScope.DockedToolbar(
             .size(with(density) { DpSize(area.width.toDp(), area.height.toDp()) }),
         contentAlignment = if (left) AbsoluteAlignment.CenterRight else Alignment.BottomCenter,
     ) {
-        Bar(
+        SessionCommandBar(
             controller,
             plan,
             closes,
@@ -533,7 +533,7 @@ fun FloatingToolbar(
                     enter = scaleIn(initialScale = 0.85f, transformOrigin = transformOrigin) + fadeIn(),
                     exit = scaleOut(targetScale = 0.85f, transformOrigin = transformOrigin) + fadeOut(),
                 ) {
-                    Bar(
+                    SessionCommandBar(
                         controller,
                         plan,
                         closes,
@@ -674,13 +674,13 @@ private fun AssistiveBall(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Bar(
+fun SessionCommandBar(
     controller: SessionController,
     plan: ToolbarPlan,
     closes: Boolean,
     onClose: () -> Unit,
-    vertical: Boolean,
-    tooltipPosition: TooltipAnchorPosition,
+    vertical: Boolean = false,
+    tooltipPosition: TooltipAnchorPosition = TooltipAnchorPosition.Below,
     modifier: Modifier = Modifier,
 ) {
     val more = rememberSessionMenuState(SessionMenuPage.More)

@@ -51,9 +51,6 @@
     <string name="chrome_all">Tümü</string>
     <string name="chrome_adaptive">Uyarlanabilir</string>
     <string name="chrome_full">Tam</string>
-    <string name="chrome_native">Doğal</string>
-    <string name="chrome_scale">%1$s×</string>
-    <string name="chrome_resolution_footer">Çözünürlüğü ölçekleyerek artırmak netliği azaltır, bant genişliği kullanımını ve görüntü gecikmesini artırır.</string>
     <string name="chrome_reset_to_default">Saptanmışa Sıfırla</string>
     <string name="chrome_reset_toolbar_confirm">Araç Çubuğu Sıfırlansın mı?</string>
     <string name="chrome_reset">Sıfırla</string>
@@ -272,6 +269,7 @@
     <string name="settings_behavior">Davranış</string>
     <string name="settings_full_screen">Tam Ekran</string>
     <string name="settings_dont_force_landscape">Yatay Yönü Zorlama</string>
+    <string name="settings_use_laptop_mode_in_portrait">Düşey Yönde Dizüstü Bilgisayar Modunu Kullan</string>
     <string name="settings_dont_force_landscape_footer">Yatay yönü zorlamak yerine ekran yönünün aygıtı izlemesini sağlar.</string>
     <string name="settings_full_screen_footer">Görüntüyü ekranın kenarlarına kadar genişletir; burada yuvarlatılmış köşeler veya kamera görüntünün bazı kısımlarını gizleyebilir. İmleç gizli bir kısma gittiğinde o kısım yakınında da gösterilir.</string>
     <string name="settings_customization">Özelleştirme</string>

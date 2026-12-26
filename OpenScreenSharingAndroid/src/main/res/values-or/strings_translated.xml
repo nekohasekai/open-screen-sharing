@@ -51,9 +51,6 @@
     <string name="chrome_all">ସମସ୍ତ</string>
     <string name="chrome_adaptive">ଆଡାପ୍ଟିଭ୍</string>
     <string name="chrome_full">ପୂର୍ଣ୍ଣ</string>
-    <string name="chrome_native">ନେଟିଭ୍</string>
-    <string name="chrome_scale">%1$s×</string>
-    <string name="chrome_resolution_footer">ସ୍କେଲିଂ ଦ୍ବାରା ରିଜୋଲ୍ୟୁଶନ୍ ବଢ଼ାଇଲେ ସ୍ପଷ୍ଟତା କମିଯାଏ ଏବଂ ବ୍ୟାଣ୍ଡୱିଡ୍ଥ୍ ବ୍ୟବହାର ଓ ଛବିର ବିଳମ୍ବ ବଢ଼ିଯାଏ।</string>
     <string name="chrome_reset_to_default">ଡିଫଲ୍ଟ୍‌କୁ ରିସେଟ୍ କରନ୍ତୁ</string>
     <string name="chrome_reset_toolbar_confirm">ଟୁଲ୍‌ବାର୍ ରିସେଟ୍ କରିବେ?</string>
     <string name="chrome_reset">ରିସେଟ୍ କରନ୍ତୁ</string>
@@ -272,6 +269,7 @@
     <string name="settings_behavior">ବ୍ୟବହାର</string>
     <string name="settings_full_screen">ପୂର୍ଣ୍ଣ ସ୍କ୍ରିନ୍</string>
     <string name="settings_dont_force_landscape">ଲ୍ୟାଣ୍ଡସ୍କେପ୍ ବାଧ୍ୟ କରନ୍ତୁ ନାହିଁ</string>
+    <string name="settings_use_laptop_mode_in_portrait">ପୋର୍ଟ୍ରେଟ୍‌ରେ ଲାପ୍‌ଟପ୍ ମୋଡ୍ ବ୍ୟବହାର କରନ୍ତୁ</string>
     <string name="settings_dont_force_landscape_footer">ଲ୍ୟାଣ୍ଡସ୍କେପ୍ ବାଧ୍ୟ କରିବା ପରିବର୍ତ୍ତେ ସ୍କ୍ରିନ୍ ଓରିଏଣ୍ଟେସନ୍‌କୁ ଡିଭାଇସ୍ ଅନୁସରଣ କରିବାକୁ ଦିଏ।</string>
     <string name="settings_full_screen_footer">ଛବିକୁ ସ୍କ୍ରିନର ଧାର ପର୍ଯ୍ୟନ୍ତ ବିସ୍ତାର କରେ, ଯେଉଁଠାରେ ଗୋଲାକାର କୋଣ କିମ୍ବା କ୍ୟାମେରା ଏହାର କିଛି ଅଂଶ ଲୁଚାଇପାରେ। ପଏଣ୍ଟର୍ ଏକ ଲୁଚିଥିବା ଅଂଶକୁ ଗଲେ, ସେହି ଅଂଶ ନିକଟରେ ମଧ୍ୟ ଦେଖାଯାଏ।</string>
     <string name="settings_customization">କଷ୍ଟମାଇଜେସନ୍</string>

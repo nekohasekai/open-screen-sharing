@@ -51,9 +51,6 @@
     <string name="chrome_all">Visi</string>
     <string name="chrome_adaptive">Prisitaikanti</string>
     <string name="chrome_full">Aukščiausia</string>
-    <string name="chrome_native">Originali</string>
-    <string name="chrome_scale">%1$s×</string>
-    <string name="chrome_resolution_footer">Didinant skyrą mastelio keitimu, mažėja vaizdo aštrumas, o pralaidumo naudojimas ir vaizdo delsa didėja.</string>
     <string name="chrome_reset_to_default">Atkurti numatytąją būseną</string>
     <string name="chrome_reset_toolbar_confirm">Nustatyti įrankių juostą iš naujo?</string>
     <string name="chrome_reset">Nustatyti iš naujo</string>
@@ -272,6 +269,7 @@
     <string name="settings_behavior">Elgsena</string>
     <string name="settings_full_screen">Visas ekranas</string>
     <string name="settings_dont_force_landscape">Neversti gulsčios padėties</string>
+    <string name="settings_use_laptop_mode_in_portrait">Naudoti nešiojamojo kompiuterio režimą esant stačiai padėčiai</string>
     <string name="settings_dont_force_landscape_footer">Leidžia ekrano padėčiai sekti įrenginį, užuot vertus naudoti gulsčią padėtį.</string>
     <string name="settings_full_screen_footer">Išplečia vaizdą iki ekrano kraštų, kur dalį jo gali uždengti suapvalinti kampai arba kamera. Kai žymeklis perkeliamas į uždengtą dalį, ta dalis taip pat parodoma šalia.</string>
     <string name="settings_customization">Tinkinimas</string>

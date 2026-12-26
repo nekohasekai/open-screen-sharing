@@ -16,6 +16,9 @@ import android.view.inputmethod.CursorAnchorInfo
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -38,7 +41,8 @@ class KeyInputProxy(
     private var batchDepth = 0
     private var isFirstResponder = false
     private var isImeVisible = false
-    private var isOnScreenKeyboardUp = false
+    var onScreenKeyboardHeight: Int by mutableIntStateOf(0)
+        private set
     private var monitorsCursor = false
     private var preImeEvent: KeyEvent? = null
     private var observedTree: ViewTreeObserver? = null
@@ -120,7 +124,7 @@ class KeyInputProxy(
 
     private fun resign() {
         isFirstResponder = false
-        isOnScreenKeyboardUp = false
+        onScreenKeyboardHeight = 0
         dropTypedText()
         inputMethodManager.restartInput(view)
         controller.isKeyboardVisible = false
@@ -129,19 +133,20 @@ class KeyInputProxy(
     private fun keyboardWillChangeFrame() {
         val insets = ViewCompat.getRootWindowInsets(view) ?: return
         val visible = insets.isVisible(WindowInsetsCompat.Type.ime())
-        val height = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom - insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
-        if (isFirstResponder) {
-            val isUp = visible && height > ON_SCREEN_KEYS_HEIGHT * density
-            if (isUp && !isOnScreenKeyboardUp) controller.usesHardwareKeyboard = false
-            isOnScreenKeyboardUp = isUp
+        if (visible != isImeVisible) {
+            isImeVisible = visible
+            if (visible) {
+                if (!isFirstResponder && view.isFocused && view.hasWindowFocus()) becomeFirstResponder()
+            } else if (isFirstResponder && view.hasWindowFocus()) {
+                resign()
+            }
         }
-        if (visible == isImeVisible) return
-        isImeVisible = visible
-        if (visible) {
-            if (!isFirstResponder && view.isFocused && view.hasWindowFocus()) becomeFirstResponder()
-        } else if (isFirstResponder && view.hasWindowFocus()) {
-            resign()
-        }
+        if (!isFirstResponder) return
+        val bottom = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+        val height = bottom - insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+        val isUp = visible && height > ON_SCREEN_KEYS_HEIGHT * density
+        if (isUp && onScreenKeyboardHeight == 0) controller.usesHardwareKeyboard = false
+        onScreenKeyboardHeight = if (isUp) bottom else 0
     }
 
     private val markedRange: IntRange?
@@ -245,7 +250,7 @@ class KeyInputProxy(
     }
 
     private fun updateCursorAnchorInfo() {
-        val point = view.surface.viewPoint(controller.pointerPosition)
+        val point = view.surface.viewPoint(controller.textInputPosition)
         val height = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, CARET_LINE_HEIGHT, view.resources.displayMetrics)
         view.getLocationOnScreen(screenLocation)
         val builder = CursorAnchorInfo.Builder()

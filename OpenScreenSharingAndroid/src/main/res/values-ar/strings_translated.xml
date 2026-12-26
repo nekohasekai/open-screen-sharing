@@ -51,9 +51,6 @@
     <string name="chrome_all">الكل</string>
     <string name="chrome_adaptive">موائمة</string>
     <string name="chrome_full">كاملة</string>
-    <string name="chrome_native">أصلية</string>
-    <string name="chrome_scale">%1$s×</string>
-    <string name="chrome_resolution_footer">تؤدي زيادة الدقة عبر تغيير المقياس إلى تقليل الوضوح وزيادة استخدام النطاق الترددي وتأخر الصورة.</string>
     <string name="chrome_reset_to_default">إعادة التعيين إلى الوضع الافتراضي</string>
     <string name="chrome_reset_toolbar_confirm">هل تريد إعادة تعيين شريط الأدوات؟</string>
     <string name="chrome_reset">إعادة تعيين</string>
@@ -272,6 +269,7 @@
     <string name="settings_behavior">السلوك</string>
     <string name="settings_full_screen">ملء الشاشة</string>
     <string name="settings_dont_force_landscape">عدم فرض الوضع الأفقي</string>
+    <string name="settings_use_laptop_mode_in_portrait">استخدام وضع الكمبيوتر المحمول في الوضع الرأسي</string>
     <string name="settings_dont_force_landscape_footer">يسمح لاتجاه الشاشة باتباع الجهاز بدلًا من فرض الوضع الأفقي.</string>
     <string name="settings_full_screen_footer">يمدّ الصورة حتى حواف الشاشة، حيث قد تُخفي الزوايا المستديرة أو الكاميرا أجزاءً منها. عندما ينتقل المؤشر إلى جزء مخفي، يُعرض ذلك الجزء أيضًا في مكان قريب.</string>
     <string name="settings_customization">التخصيص</string>

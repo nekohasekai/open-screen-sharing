@@ -51,9 +51,6 @@
     <string name="chrome_all">Semua</string>
     <string name="chrome_adaptive">Adaptif</string>
     <string name="chrome_full">Penuh</string>
-    <string name="chrome_native">Asli</string>
-    <string name="chrome_scale">%1$s×</string>
-    <string name="chrome_resolution_footer">Menaikkan resolusi melalui penskalaan akan mengurangkan ketajaman serta meningkatkan penggunaan lebar jalur dan kependaman gambar.</string>
     <string name="chrome_reset_to_default">Reset kepada Lalai</string>
     <string name="chrome_reset_toolbar_confirm">Reset Bar Alat?</string>
     <string name="chrome_reset">Reset</string>
@@ -272,6 +269,7 @@
     <string name="settings_behavior">Tingkah Laku</string>
     <string name="settings_full_screen">Skrin Penuh</string>
     <string name="settings_dont_force_landscape">Jangan Paksa Landskap</string>
+    <string name="settings_use_laptop_mode_in_portrait">Gunakan Mod Komputer Riba dalam Potret</string>
     <string name="settings_dont_force_landscape_footer">Membenarkan orientasi skrin mengikut peranti dan bukannya memaksa landskap.</string>
     <string name="settings_full_screen_footer">Melanjutkan gambar hingga ke tepi skrin, di mana bucu bulat atau kamera mungkin melindungi sebahagian daripadanya. Apabila penuding bergerak ke bahagian yang terlindung, bahagian itu turut dipaparkan berdekatan.</string>
     <string name="settings_customization">Penyesuaian</string>

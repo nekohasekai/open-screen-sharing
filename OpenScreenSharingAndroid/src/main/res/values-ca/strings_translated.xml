@@ -51,9 +51,6 @@
     <string name="chrome_all">Totes</string>
     <string name="chrome_adaptive">Adaptativa</string>
     <string name="chrome_full">Completa</string>
-    <string name="chrome_native">Nativa</string>
-    <string name="chrome_scale">%1$s×</string>
-    <string name="chrome_resolution_footer">Augmentar la resolució mitjançant l’escalat redueix la nitidesa i augmenta l’ús d’amplada de banda i la latència de la imatge.</string>
     <string name="chrome_reset_to_default">Restableix els valors per omissió</string>
     <string name="chrome_reset_toolbar_confirm">Vols restablir la barra d’eines?</string>
     <string name="chrome_reset">Restableix</string>
@@ -272,6 +269,7 @@
     <string name="settings_behavior">Comportament</string>
     <string name="settings_full_screen">Pantalla completa</string>
     <string name="settings_dont_force_landscape">No forçar l’orientació horitzontal</string>
+    <string name="settings_use_laptop_mode_in_portrait">Utilitza el mode portàtil en orientació vertical</string>
     <string name="settings_dont_force_landscape_footer">Permet que l’orientació de la pantalla segueixi el dispositiu en lloc de forçar l’horitzontal.</string>
     <string name="settings_full_screen_footer">Amplia la imatge fins a les vores de la pantalla, on les cantonades arrodonides o la càmera en poden amagar parts. Quan el punter es mou a una part amagada, aquesta part també es mostra a prop.</string>
     <string name="settings_customization">Personalització</string>

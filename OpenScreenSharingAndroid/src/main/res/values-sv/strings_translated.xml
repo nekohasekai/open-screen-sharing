@@ -51,9 +51,6 @@
     <string name="chrome_all">Alla</string>
     <string name="chrome_adaptive">Anpassningsbar</string>
     <string name="chrome_full">Högsta</string>
-    <string name="chrome_native">Ursprunglig</string>
-    <string name="chrome_scale">%1$s×</string>
-    <string name="chrome_resolution_footer">Om du höjer upplösningen genom skalning blir bilden mindre skarp, och både bandbreddsanvändningen och bildfördröjningen ökar.</string>
     <string name="chrome_reset_to_default">Återställ till förval</string>
     <string name="chrome_reset_toolbar_confirm">Vill du återställa verktygsfältet?</string>
     <string name="chrome_reset">Återställ</string>
@@ -272,6 +269,7 @@
     <string name="settings_behavior">Beteende</string>
     <string name="settings_full_screen">Helskärm</string>
     <string name="settings_dont_force_landscape">Tvinga inte liggande läge</string>
+    <string name="settings_use_laptop_mode_in_portrait">Använd laptopläge i stående läge</string>
     <string name="settings_dont_force_landscape_footer">Låter skärmens orientering följa enheten i stället för att tvinga liggande läge.</string>
     <string name="settings_full_screen_footer">Utökar bilden till skärmens kanter, där delar av den kan döljas av de rundade hörnen eller kameran. När pekaren flyttas in i en dold del visas den delen även i närheten.</string>
     <string name="settings_customization">Anpassning</string>

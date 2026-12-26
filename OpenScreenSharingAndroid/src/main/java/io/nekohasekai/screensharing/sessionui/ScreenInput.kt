@@ -113,6 +113,7 @@ class ScreenInput(
 
     private val locations = HashMap<Int, Offset>()
     private var velocityTracker: VelocityTracker? = null
+    private var touchingTrackpad = false
     private val fingers = HashSet<Int>()
     private var finger: Finger? = null
         set(value) {
@@ -121,6 +122,7 @@ class ScreenInput(
         }
     private var holdTask: Runnable? = null
     private val nativeTouches = HashMap<Int, Long>()
+    private var nativeTapStart: Offset? = null
     private var nextNativeTouchID = 0L
     private var twoFinger: TwoFinger? = null
     private var twoFingerUsed = false
@@ -218,7 +220,9 @@ class ScreenInput(
         }
     }
 
-    fun onTouchEvent(event: MotionEvent): Boolean {
+    fun onTouchEvent(event: MotionEvent, onTrackpad: Boolean = false): Boolean {
+        if (onTrackpad && event.isFromSource(InputDevice.SOURCE_MOUSE)) return false
+        if (velocityTracker != null && touchingTrackpad != onTrackpad) return false
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             when (event.classification) {
                 MotionEvent.CLASSIFICATION_TWO_FINGER_SWIPE -> {
@@ -234,6 +238,7 @@ class ScreenInput(
         }
         val action = event.actionMasked
         if (action == MotionEvent.ACTION_DOWN) {
+            touchingTrackpad = onTrackpad
             velocityTracker?.recycle()
             velocityTracker = VelocityTracker.obtain()
             locations.clear()
@@ -253,9 +258,12 @@ class ScreenInput(
             MotionEvent.ACTION_MOVE -> touchesMoved(event)
             MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_UP -> {
                 val cancelled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && event.flags and MotionEvent.FLAG_CANCELED != 0
-                touchesEnded(event, event.actionIndex, cancelled)
+                val index = event.actionIndex
+                val id = event.getPointerId(index)
+                touchesEnded(event, id, point(event, index), cancelled)
+                locations.remove(id)
             }
-            MotionEvent.ACTION_CANCEL -> for (index in 0 until event.pointerCount) touchesEnded(event, index, cancelled = true)
+            MotionEvent.ACTION_CANCEL -> for ((id, location) in locations) touchesEnded(event, id, location, cancelled = true)
         }
         if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
             velocityTracker?.recycle()
@@ -274,6 +282,10 @@ class ScreenInput(
         val location = point(event, index)
         val mouse = event.isFromSource(InputDevice.SOURCE_MOUSE)
         when {
+            touchingTrackpad -> {
+                if (event.actionMasked == MotionEvent.ACTION_DOWN) controller.movePointer(controller.textInputPosition)
+                fingerBegan(id, location, event)
+            }
             mouse && isPointerLocked -> Unit
             controller.isZoomModeOn -> zoomTouchBegan(id, location, event.eventTime)
             mouse && event.buttonState == 0 && event.getToolType(index) == MotionEvent.TOOL_TYPE_FINGER -> padBegan(event, index)
@@ -312,13 +324,16 @@ class ScreenInput(
         padMoved(event)
     }
 
-    private fun touchesEnded(event: MotionEvent, index: Int, cancelled: Boolean) {
-        val id = event.getPointerId(index)
-        val location = point(event, index)
+    private fun touchesEnded(event: MotionEvent, id: Int, location: Offset, cancelled: Boolean) {
         val time = event.eventTime
-        val native = nativeTouches.remove(id)
-        if (native != null) {
-            controller.sendTouches(listOf(RemoteTouch(native, if (cancelled) TouchPhase.Cancelled else TouchPhase.Ended, view.surface.imagePoint(location))))
+        if (id in nativeTouches) {
+            val touch = nativeTouch(id, if (cancelled) TouchPhase.Cancelled else TouchPhase.Ended, location)
+            nativeTouches.remove(id)
+            controller.sendTouches(listOf(touch))
+            if (!cancelled && nativeTapStart != null && time - event.downTime <= TAP_DURATION && controller.touchesNatively) {
+                controller.lastNativeTap = touch.location
+            }
+            nativeTapStart = null
             return
         }
         if (cancelled && drag.takenTouch == ScreenDrag.TouchKey(event.downTime, id)) {
@@ -346,7 +361,15 @@ class ScreenInput(
         twoFingerLifted(event, id, cancelled)
     }
 
-    private fun nativeTouch(id: Int, phase: TouchPhase, location: Offset): RemoteTouch = RemoteTouch(nativeTouches.getValue(id), phase, view.surface.imagePoint(location))
+    private fun nativeTouch(id: Int, phase: TouchPhase, location: Offset): RemoteTouch {
+        val start = nativeTapStart
+        if (phase == TouchPhase.Began) {
+            nativeTapStart = location.takeIf { nativeTouches.size == 1 }
+        } else if (start != null && (location - start).getDistance() > tapSlop) {
+            nativeTapStart = null
+        }
+        return RemoteTouch(nativeTouches.getValue(id), phase, view.surface.imagePoint(location))
+    }
 
     private fun zoomTouchBegan(id: Int, location: Offset, time: Long) {
         zoomTouches[id] = location
@@ -427,7 +450,7 @@ class ScreenInput(
             pressIndicator.dismiss()
         }
         movePointer(delta, finger.velocity(time).getDistance())
-        if (finger.phase == Phase.Dragging) drag.begin(ScreenDrag.TouchKey(event.downTime, id), location, relative = true)
+        if (finger.phase == Phase.Dragging && !touchingTrackpad) drag.begin(ScreenDrag.TouchKey(event.downTime, id), location, relative = true)
     }
 
     private fun fingerEnded(id: Int, time: Long, cancelled: Boolean) {
@@ -471,8 +494,9 @@ class ScreenInput(
     }
 
     private fun allows(gesture: TouchGesture): Boolean {
-        if (drag.isDragging || controller.isZoomModeOn) return false
-        if (controller.touchesNatively || nativeTouches.isNotEmpty()) return false
+        if (drag.isDragging) return false
+        if (touchingTrackpad) return gesture == TouchGesture.Pan || (gesture == TouchGesture.SecondaryTap && controller.isControlling)
+        if (controller.isZoomModeOn || controller.touchesNatively || nativeTouches.isNotEmpty()) return false
         val transforms = gesture == TouchGesture.Pinch || gesture == TouchGesture.Rotation
         if (transforms && !AppSettings.pinchZooms) return controller.sendsGesturesToMac
         return when (gesture) {

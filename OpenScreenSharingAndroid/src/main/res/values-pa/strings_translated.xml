@@ -51,9 +51,6 @@
     <string name="chrome_all">ਸਾਰੇ</string>
     <string name="chrome_adaptive">ਅਡੈਪਟਿਵ</string>
     <string name="chrome_full">ਪੂਰੀ</string>
-    <string name="chrome_native">ਮੂਲ</string>
-    <string name="chrome_scale">%1$s×</string>
-    <string name="chrome_resolution_footer">ਸਕੇਲਿੰਗ ਰਾਹੀਂ ਰੈਜ਼ੋਲਿਊਸ਼ਨ ਵਧਾਉਣ ਨਾਲ ਤਿੱਖਾਪਣ ਘਟਦਾ ਹੈ ਅਤੇ ਬੈਂਡਵਿਡਥ ਦੀ ਵਰਤੋਂ ਅਤੇ ਤਸਵੀਰ ਦੀ ਦੇਰੀ ਵਧਦੀ ਹੈ।</string>
     <string name="chrome_reset_to_default">ਡਿਫ਼ੌਲਟ \'ਤੇ ਰੀਸੈੱਟ ਕਰੋ</string>
     <string name="chrome_reset_toolbar_confirm">ਕੀ ਟੂਲਬਾਰ ਨੂੰ ਰੀਸੈੱਟ ਕਰਨਾ ਹੈ?</string>
     <string name="chrome_reset">ਰੀਸੈੱਟ ਕਰੋ</string>
@@ -272,6 +269,7 @@
     <string name="settings_behavior">ਵਿਹਾਰ</string>
     <string name="settings_full_screen">ਪੂਰੀ ਸਕ੍ਰੀਨ</string>
     <string name="settings_dont_force_landscape">ਲੈਂਡਸਕੇਪ ਲਈ ਮਜਬੂਰ ਨਾ ਕਰੋ</string>
+    <string name="settings_use_laptop_mode_in_portrait">ਪੋਰਟਰੇਟ ਵਿੱਚ ਲੈਪਟਾਪ ਮੋਡ ਵਰਤੋ</string>
     <string name="settings_dont_force_landscape_footer">ਲੈਂਡਸਕੇਪ ਲਈ ਮਜਬੂਰ ਕਰਨ ਦੀ ਬਜਾਏ ਸਕ੍ਰੀਨ ਓਰੀਐਂਟੇਸ਼ਨ ਨੂੰ ਡਿਵਾਈਸ ਦੇ ਅਨੁਸਾਰ ਚੱਲਣ ਦਿੰਦਾ ਹੈ।</string>
     <string name="settings_full_screen_footer">ਤਸਵੀਰ ਨੂੰ ਸਕ੍ਰੀਨ ਦੇ ਕਿਨਾਰਿਆਂ ਤੱਕ ਫੈਲਾਉਂਦਾ ਹੈ, ਜਿੱਥੇ ਗੋਲ ਕੋਨੇ ਜਾਂ ਕੈਮਰਾ ਇਸਦੇ ਕੁਝ ਹਿੱਸੇ ਲੁਕਾ ਸਕਦੇ ਹਨ। ਜਦੋਂ ਪੁਆਇੰਟਰ ਕਿਸੇ ਲੁਕੇ ਹਿੱਸੇ ਵਿੱਚ ਜਾਂਦਾ ਹੈ, ਤਾਂ ਉਹ ਹਿੱਸਾ ਨੇੜੇ ਵੀ ਦਿਖਾਇਆ ਜਾਂਦਾ ਹੈ।</string>
     <string name="settings_customization">ਵਿਉਂਤਬੰਦੀ</string>

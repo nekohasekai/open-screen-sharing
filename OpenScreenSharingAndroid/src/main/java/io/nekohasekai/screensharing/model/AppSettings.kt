@@ -18,6 +18,8 @@ object AppSettings {
 
     var followsDeviceOrientation: Boolean by Persisted("followsDeviceOrientation", serializer<Boolean>(), false)
 
+    var usesLaptopModeInPortrait: Boolean by Persisted("usesLaptopModeInPortrait", serializer<Boolean>(), false)
+
     var floatingToolbarAnchor: FloatingToolbarAnchor by Persisted("floatingToolbarAnchor", serializer<FloatingToolbarAnchor>(), FloatingToolbarAnchor())
 
     var computerLayout: ComputerLayout by Persisted("computerLayout", serializer<ComputerLayout>(), ComputerLayout.Grid)

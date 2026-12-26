@@ -51,9 +51,6 @@
     <string name="chrome_all">تمام</string>
     <string name="chrome_adaptive">ایڈاپٹیو</string>
     <string name="chrome_full">مکمل</string>
-    <string name="chrome_native">اصل</string>
-    <string name="chrome_scale">%1$s×</string>
-    <string name="chrome_resolution_footer">اسکیلنگ کے ذریعے ریزولوشن بڑھانے سے وضاحت کم ہو جاتی ہے، جبکہ بینڈوڈتھ کا استعمال اور تصویر کی تاخیر بڑھ جاتی ہے۔</string>
     <string name="chrome_reset_to_default">ڈیفالٹ پر ری سیٹ کریں</string>
     <string name="chrome_reset_toolbar_confirm">ٹول بار ری سیٹ کریں؟</string>
     <string name="chrome_reset">ری سیٹ کریں</string>
@@ -272,6 +269,7 @@
     <string name="settings_behavior">رویہ</string>
     <string name="settings_full_screen">پوری اسکرین</string>
     <string name="settings_dont_force_landscape">لینڈ اسکیپ پر مجبور نہ کریں</string>
+    <string name="settings_use_laptop_mode_in_portrait">پورٹریٹ میں لیپ ٹاپ موڈ استعمال کریں</string>
     <string name="settings_dont_force_landscape_footer">لینڈ اسکیپ پر مجبور کرنے کے بجائے اسکرین کی سمت کو ڈیوائس کے مطابق بدلنے دیتا ہے۔</string>
     <string name="settings_full_screen_footer">تصویر کو اسکرین کے کناروں تک پھیلاتا ہے، جہاں گول کونے یا کیمرا اس کے کچھ حصے چھپا سکتے ہیں۔ جب پوائنٹر کسی چھپے ہوئے حصے میں جاتا ہے، تو وہ حصہ قریب میں بھی دکھایا جاتا ہے۔</string>
     <string name="settings_customization">حسب ضرورت بنانا</string>

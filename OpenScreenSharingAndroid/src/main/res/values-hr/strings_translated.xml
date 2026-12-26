@@ -51,9 +51,6 @@
     <string name="chrome_all">Svi</string>
     <string name="chrome_adaptive">Adaptivna</string>
     <string name="chrome_full">Puna</string>
-    <string name="chrome_native">Izvorna</string>
-    <string name="chrome_scale">%1$s×</string>
-    <string name="chrome_resolution_footer">Povećanje razlučivosti skaliranjem smanjuje oštrinu i povećava potrošnju propusnosti te kašnjenje slike.</string>
     <string name="chrome_reset_to_default">Vrati na standardno</string>
     <string name="chrome_reset_toolbar_confirm">Resetirati alatnu traku?</string>
     <string name="chrome_reset">Resetiraj</string>
@@ -272,6 +269,7 @@
     <string name="settings_behavior">Ponašanje</string>
     <string name="settings_full_screen">Cijeli zaslon</string>
     <string name="settings_dont_force_landscape">Ne nameći vodoravno usmjerenje</string>
+    <string name="settings_use_laptop_mode_in_portrait">Upotrijebi način rada prijenosnog računala u okomitom usmjerenju</string>
     <string name="settings_dont_force_landscape_footer">Omogućuje da usmjerenje zaslona prati uređaj umjesto nametanja vodoravnog usmjerenja.</string>
     <string name="settings_full_screen_footer">Proširuje sliku do rubova zaslona, gdje dijelove slike mogu skrivati zaobljeni kutovi ili kamera. Kada se pokazivač pomakne u skriveni dio, taj se dio prikazuje i u blizini.</string>
     <string name="settings_customization">Prilagodba</string>

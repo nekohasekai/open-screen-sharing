@@ -51,9 +51,6 @@
     <string name="chrome_all">Wszystkie</string>
     <string name="chrome_adaptive">Dostosowywana</string>
     <string name="chrome_full">Pełna</string>
-    <string name="chrome_native">Natywna</string>
-    <string name="chrome_scale">%1$s×</string>
-    <string name="chrome_resolution_footer">Zwiększanie rozdzielczości przez skalowanie zmniejsza ostrość oraz zwiększa zużycie przepustowości i opóźnienie obrazu.</string>
     <string name="chrome_reset_to_default">Przywróć domyślne</string>
     <string name="chrome_reset_toolbar_confirm">Wyzerować pasek narzędzi?</string>
     <string name="chrome_reset">Wyzeruj</string>
@@ -272,6 +269,7 @@
     <string name="settings_behavior">Zachowanie</string>
     <string name="settings_full_screen">Pełny ekran</string>
     <string name="settings_dont_force_landscape">Nie wymuszaj orientacji poziomej</string>
+    <string name="settings_use_laptop_mode_in_portrait">Używaj trybu laptopa w orientacji pionowej</string>
     <string name="settings_dont_force_landscape_footer">Pozwala, aby orientacja ekranu podążała za urządzeniem zamiast wymuszania orientacji poziomej.</string>
     <string name="settings_full_screen_footer">Rozszerza obraz do krawędzi ekranu, gdzie zaokrąglone narożniki lub aparat mogą zasłaniać jego części. Gdy wskaźnik przesunie się do zasłoniętej części, jest ona pokazywana również obok.</string>
     <string name="settings_customization">Dostosowywanie</string>

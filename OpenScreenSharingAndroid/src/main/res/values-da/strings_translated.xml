@@ -51,9 +51,6 @@
     <string name="chrome_all">Alle</string>
     <string name="chrome_adaptive">Tilpasset</string>
     <string name="chrome_full">Fuld</string>
-    <string name="chrome_native">Oprindelig</string>
-    <string name="chrome_scale">%1$s×</string>
-    <string name="chrome_resolution_footer">Skalering til en højere opløsning gør billedet mindre skarpt og øger båndbreddeforbruget og billedforsinkelsen.</string>
     <string name="chrome_reset_to_default">Nulstil til standard</string>
     <string name="chrome_reset_toolbar_confirm">Vil du nulstille værktøjslinjen?</string>
     <string name="chrome_reset">Nulstil</string>
@@ -272,6 +269,7 @@
     <string name="settings_behavior">Adfærd</string>
     <string name="settings_full_screen">Fuld skærm</string>
     <string name="settings_dont_force_landscape">Tving ikke liggende retning</string>
+    <string name="settings_use_laptop_mode_in_portrait">Brug bærbar-tilstand i stående retning</string>
     <string name="settings_dont_force_landscape_footer">Lader skærmretningen følge enheden i stedet for at tvinge liggende retning.</string>
     <string name="settings_full_screen_footer">Udvider billedet til skærmens kanter, hvor dele af det kan være skjult af de afrundede hjørner eller kameraet. Når markøren flyttes ind i en skjult del, vises den del også i nærheden.</string>
     <string name="settings_customization">Tilpasning</string>

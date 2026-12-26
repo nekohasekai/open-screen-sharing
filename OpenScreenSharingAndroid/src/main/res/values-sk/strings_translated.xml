@@ -51,9 +51,6 @@
     <string name="chrome_all">Všetky</string>
     <string name="chrome_adaptive">Adaptívna</string>
     <string name="chrome_full">Plná</string>
-    <string name="chrome_native">Natívne</string>
-    <string name="chrome_scale">%1$s×</string>
-    <string name="chrome_resolution_footer">Zvýšenie rozlíšenia škálovaním znižuje ostrosť a zvyšuje využitie prenosového pásma aj oneskorenie obrazu.</string>
     <string name="chrome_reset_to_default">Obnoviť predvolené</string>
     <string name="chrome_reset_toolbar_confirm">Resetovať panel s nástrojmi?</string>
     <string name="chrome_reset">Resetovať</string>
@@ -272,6 +269,7 @@
     <string name="settings_behavior">Správanie</string>
     <string name="settings_full_screen">Celá obrazovka</string>
     <string name="settings_dont_force_landscape">Nevynucovať orientáciu na šírku</string>
+    <string name="settings_use_laptop_mode_in_portrait">Použiť režim notebooku pri orientácii na výšku</string>
     <string name="settings_dont_force_landscape_footer">Umožní orientácii obrazovky riadiť sa zariadením namiesto vynútenia orientácie na šírku.</string>
     <string name="settings_full_screen_footer">Rozšíri obraz až k okrajom obrazovky, kde môžu byť jeho časti skryté zaoblenými rohmi alebo kamerou. Keď sa kurzor presunie do skrytej časti, táto časť sa zobrazí aj neďaleko.</string>
     <string name="settings_customization">Prispôsobenie</string>

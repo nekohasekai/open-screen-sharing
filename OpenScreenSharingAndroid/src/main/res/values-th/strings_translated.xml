@@ -51,9 +51,6 @@
     <string name="chrome_all">ทั้งหมด</string>
     <string name="chrome_adaptive">ปรับได้</string>
     <string name="chrome_full">เต็ม</string>
-    <string name="chrome_native">ดั้งเดิม</string>
-    <string name="chrome_scale">%1$s×</string>
-    <string name="chrome_resolution_footer">การเพิ่มความละเอียดด้วยการปรับมาตราส่วนจะลดความคมชัด และเพิ่มการใช้แบนด์วิดท์และความหน่วงของภาพ</string>
     <string name="chrome_reset_to_default">รีเซ็ตเป็นค่าเริ่มต้น</string>
     <string name="chrome_reset_toolbar_confirm">รีเซ็ตแถบเครื่องมือหรือไม่</string>
     <string name="chrome_reset">รีเซ็ต</string>
@@ -272,6 +269,7 @@
     <string name="settings_behavior">การทำงาน</string>
     <string name="settings_full_screen">เต็มจอ</string>
     <string name="settings_dont_force_landscape">ไม่บังคับแนวนอน</string>
+    <string name="settings_use_laptop_mode_in_portrait">ใช้โหมดแล็ปท็อปในแนวตั้ง</string>
     <string name="settings_dont_force_landscape_footer">ให้การวางแนวหน้าจอเปลี่ยนตามอุปกรณ์แทนการบังคับเป็นแนวนอน</string>
     <string name="settings_full_screen_footer">ขยายภาพไปจนถึงขอบหน้าจอ ซึ่งมุมโค้งหรือกล้องอาจบังบางส่วนของภาพ เมื่อตัวชี้เลื่อนไปยังส่วนที่ถูกบัง ส่วนนั้นจะแสดงในบริเวณใกล้เคียงด้วย</string>
     <string name="settings_customization">การกำหนดเอง</string>

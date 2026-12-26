@@ -9,7 +9,7 @@ struct SettingsView: View {
 
     private var offersPictureSettings: Bool {
         #if os(iOS)
-        AppSettings.offersFullScreen || SessionTabs.isOffered
+        true
         #else
         AppSettings.offersFullScreen
         #endif
@@ -129,14 +129,26 @@ private struct PictureSettingsView: View {
                     }
                 }
                 #if os(iOS)
+                Section {
+                    Toggle(isOn: Binding(get: { settings.followsDeviceOrientation }, set: { settings.followsDeviceOrientation = $0 })) {
+                        Label("Don’t Force Landscape", systemImage: "lock.rotation.open")
+                    }
+                    if settings.followsDeviceOrientation {
+                        Toggle(isOn: Binding(get: { settings.usesLaptopModeInPortrait }, set: { settings.usesLaptopModeInPortrait = $0 })) {
+                            Label("Use Laptop Mode in Portrait", systemImage: "laptopcomputer")
+                        }
+                    }
+                } header: {
+                    if !AppSettings.offersFullScreen {
+                        Text("Behavior")
+                    }
+                } footer: {
+                    Text("Lets the screen orientation follow the device instead of forcing landscape.")
+                }
                 if SessionTabs.isOffered {
                     Section {
                         Toggle(isOn: Binding(get: { settings.usesTabBar }, set: { settings.usesTabBar = $0 })) {
                             Label("Tab Bar", systemImage: "rectangle.topthird.inset.filled")
-                        }
-                    } header: {
-                        if !AppSettings.offersFullScreen {
-                            Text("Behavior")
                         }
                     } footer: {
                         Text("Keeps several connections open as tabs in a bar at the top of the screen, which also holds the toolbar.")

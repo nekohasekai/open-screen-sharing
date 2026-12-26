@@ -51,9 +51,6 @@
     <string name="chrome_all">Всички</string>
     <string name="chrome_adaptive">Адаптивно</string>
     <string name="chrome_full">Пълно</string>
-    <string name="chrome_native">Оригинален</string>
-    <string name="chrome_scale">%1$s×</string>
-    <string name="chrome_resolution_footer">Увеличаването на разделителната способност чрез мащабиране намалява рязкостта и увеличава използваната честотна лента и забавянето на картината.</string>
     <string name="chrome_reset_to_default">Върни към стандартното</string>
     <string name="chrome_reset_toolbar_confirm">Да се нулира ли лентата с инструменти?</string>
     <string name="chrome_reset">Нулирай</string>
@@ -272,6 +269,7 @@
     <string name="settings_behavior">Поведение</string>
     <string name="settings_full_screen">Цял екран</string>
     <string name="settings_dont_force_landscape">Без принудителна хоризонтална ориентация</string>
+    <string name="settings_use_laptop_mode_in_portrait">Използване на режим „Лаптоп“ при вертикална ориентация</string>
     <string name="settings_dont_force_landscape_footer">Позволява ориентацията на екрана да следва устройството вместо принудителна хоризонтална ориентация.</string>
     <string name="settings_full_screen_footer">Разширява картината до краищата на екрана, където части от нея може да са скрити от заоблените ъгли или камерата. Когато показалецът отиде в скрита част, тя се показва и наблизо.</string>
     <string name="settings_customization">Персонализиране</string>

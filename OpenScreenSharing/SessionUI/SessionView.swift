@@ -149,6 +149,9 @@ struct SessionView: View {
                         return geometry
                     } action: { controller.sessionGeometry = $0 }
                     .ignoresSafeArea()
+                if #available(iOS 26, *), DeviceModel.isDuo {
+                    SessionOrientationLock()
+                }
             }
     }
 

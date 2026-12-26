@@ -74,45 +74,54 @@ fun KeyboardAccessoryBar(
 ) {
     val software = !controller.usesHardwareKeyboard
     Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainer) {
-        Row(
-            Modifier
-                .height(KEYBOARD_ACCESSORY_HEIGHT)
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            KeyGroup {
-                TextKey(stringResource(R.string.model_escape), "esc") { controller.typeKey(MacKey.escape) }
-                if (software) {
-                    IconKey(stringResource(R.string.model_tab), Icons.AutoMirrored.Outlined.KeyboardTab) { controller.typeKey(MacKey.tab) }
-                }
-                for (modifierKey in if (controller.info.platform == RemotePlatform.Pc) ModifierKey.pcOrder else ModifierKey.entries) {
-                    key(modifierKey) { ModifierKeyButton(controller, modifierKey) }
-                }
-            }
-            if (software) {
+        Row(Modifier.height(KEYBOARD_ACCESSORY_HEIGHT), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier
+                    .weight(1f)
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 KeyGroup {
-                    IconKey(stringResource(R.string.model_left_arrow), Icons.Outlined.KeyboardArrowUp, rotation = -90f) { controller.typeKey(MacKey.left) }
-                    IconKey(stringResource(R.string.model_up_arrow), Icons.Outlined.KeyboardArrowUp) { controller.typeKey(MacKey.up) }
-                    IconKey(stringResource(R.string.model_down_arrow), Icons.Outlined.KeyboardArrowDown) { controller.typeKey(MacKey.down) }
-                    IconKey(stringResource(R.string.model_right_arrow), Icons.Outlined.KeyboardArrowUp, rotation = 90f) { controller.typeKey(MacKey.right) }
+                    TextKey(stringResource(R.string.model_escape), "esc") { controller.typeKey(MacKey.escape) }
+                    if (software) {
+                        IconKey(stringResource(R.string.model_tab), Icons.AutoMirrored.Outlined.KeyboardTab) { controller.typeKey(MacKey.tab) }
+                    }
+                    for (modifierKey in if (controller.info.platform == RemotePlatform.Pc) ModifierKey.pcOrder else ModifierKey.entries) {
+                        key(modifierKey) { ModifierKeyButton(controller, modifierKey) }
+                    }
+                }
+                if (software) {
+                    KeyGroup {
+                        IconKey(stringResource(R.string.model_left_arrow), Icons.Outlined.KeyboardArrowUp, rotation = -90f) { controller.typeKey(MacKey.left) }
+                        IconKey(stringResource(R.string.model_up_arrow), Icons.Outlined.KeyboardArrowUp) { controller.typeKey(MacKey.up) }
+                        IconKey(stringResource(R.string.model_down_arrow), Icons.Outlined.KeyboardArrowDown) { controller.typeKey(MacKey.down) }
+                        IconKey(stringResource(R.string.model_right_arrow), Icons.Outlined.KeyboardArrowUp, rotation = 90f) { controller.typeKey(MacKey.right) }
+                    }
+                }
+                KeyGroup {
+                    val functionKeys = rememberSessionMenuState(SessionMenuPage.FunctionKeys)
+                    Box {
+                        TextKey(stringResource(R.string.model_function_keys), "fn") { functionKeys.open() }
+                        SessionMenu(controller, functionKeys, AccessoryMenuProperties)
+                    }
+                    val quickInput = rememberSessionMenuState(SessionMenuPage.Command(SessionCommand.QuickInput))
+                    Box {
+                        IconKey(stringResource(SessionCommand.QuickInput.title), SessionCommand.QuickInput.systemImage) { quickInput.open() }
+                        SessionMenu(controller, quickInput, AccessoryMenuProperties)
+                    }
+                }
+                if (!controller.hasInputArea) {
+                    KeyGroup {
+                        IconKey(stringResource(R.string.chrome_hide_keyboard), Icons.Outlined.KeyboardHide) { controller.screen?.setKeyboardVisible(false) }
+                    }
                 }
             }
-            KeyGroup {
-                val functionKeys = rememberSessionMenuState(SessionMenuPage.FunctionKeys)
-                Box {
-                    TextKey(stringResource(R.string.model_function_keys), "fn") { functionKeys.open() }
-                    SessionMenu(controller, functionKeys, AccessoryMenuProperties)
+            if (controller.hasInputArea) {
+                Box(Modifier.padding(end = 8.dp)) {
+                    SessionCommandBarItem(SessionCommand.Keyboard, controller)
                 }
-                val quickInput = rememberSessionMenuState(SessionMenuPage.Command(SessionCommand.QuickInput))
-                Box {
-                    IconKey(stringResource(SessionCommand.QuickInput.title), SessionCommand.QuickInput.systemImage) { quickInput.open() }
-                    SessionMenu(controller, quickInput, AccessoryMenuProperties)
-                }
-            }
-            KeyGroup {
-                IconKey(stringResource(R.string.chrome_hide_keyboard), Icons.Outlined.KeyboardHide) { controller.screen?.setKeyboardVisible(false) }
             }
         }
     }

@@ -51,9 +51,6 @@
     <string name="chrome_all">Összes</string>
     <string name="chrome_adaptive">Adaptív</string>
     <string name="chrome_full">Teljes</string>
-    <string name="chrome_native">Natív</string>
-    <string name="chrome_scale">%1$s×</string>
-    <string name="chrome_resolution_footer">Ha méretezéssel növeli a felbontást, csökken az élesség, és nő a sávszélesség-használat és a kép késleltetése.</string>
     <string name="chrome_reset_to_default">Visszaállítás alapértelmezettre</string>
     <string name="chrome_reset_toolbar_confirm">Visszaállítja az eszközsort?</string>
     <string name="chrome_reset">Visszaállítás</string>
@@ -272,6 +269,7 @@
     <string name="settings_behavior">Viselkedés</string>
     <string name="settings_full_screen">Teljes képernyő</string>
     <string name="settings_dont_force_landscape">Ne kényszerítse a fekvő tájolást</string>
+    <string name="settings_use_laptop_mode_in_portrait">Laptop mód használata álló tájolásban</string>
     <string name="settings_dont_force_landscape_footer">Lehetővé teszi, hogy a képernyő tájolása kövesse az eszközt a fekvő tájolás kényszerítése helyett.</string>
     <string name="settings_full_screen_footer">A képet a képernyő széléig kiterjeszti, ahol a lekerekített sarkok vagy a kamera eltakarhatják egyes részeit. Ha a mutató egy takart részre kerül, az a rész a közelben is megjelenik.</string>
     <string name="settings_customization">Testreszabás</string>

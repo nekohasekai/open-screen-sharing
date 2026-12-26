@@ -189,7 +189,7 @@ enum class SessionCommand(
                 offers(SessionCapabilities.Control)
             }
             NativeTouch -> {
-                SessionCapabilities.Touch in capabilities
+                !controller.hasInputArea && SessionCapabilities.Touch in capabilities
             }
             PointerLock -> {
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && offers(SessionCapabilities.Control) && InputDevices.hasMouse

@@ -220,6 +220,7 @@ class SessionController(
             if (value) pointerLockHasLocked = true
         }
     var isSystemPointerOverPicture: Boolean by mutableStateOf(false)
+    var hasInputArea: Boolean by mutableStateOf(false)
     var isKeyboardVisible: Boolean by mutableStateOf(false)
     var usesHardwareKeyboard: Boolean by mutableStateOf(false)
     var stickyModifiers: Set<ModifierKey> by mutableStateOf(emptySet())
@@ -298,6 +299,8 @@ class SessionController(
     private var keyboardType = MacKeyboardType.Ansi
     var pointerPosition: Offset = Offset.Zero
         private set
+    var lastNativeTap: Offset? = null
+    val textInputPosition: Offset get() = lastNativeTap ?: pointerPosition
     var pointerButtons: PointerButtons = PointerButtons.None
         private set
     private var clickCount = 0
@@ -763,6 +766,7 @@ class SessionController(
         pointerButtons = PointerButtons.None
         pointerModifiers = emptySet()
         nativeTouchIDs.clear()
+        lastNativeTap = null
         remotePointerVisible = true
         pipeline.setCursorPosition(pointerPosition, true)
         dragID = null
@@ -1054,6 +1058,7 @@ class SessionController(
         val size = Size(width.toFloat(), height.toFloat())
         if (size == imageSize) return
         imageSize = size
+        lastNativeTap = null
         if (pointerPosition == Offset.Zero || pointerPosition.x >= size.width || pointerPosition.y >= size.height) {
             pointerPosition = Offset(size.width / 2, size.height / 2)
             pipeline.setCursorPosition(pointerPosition, remotePointerVisible)
@@ -1940,15 +1945,15 @@ class SessionController(
     fun setNativeTouch(on: Boolean) {
         if (on == isNativeTouchOn) return
         isNativeTouchOn = on
-        if (on) {
-            if (touchesNatively && !isSystemPointerOverPicture && !isPointerLocked) {
-                hidePointerForTouch()
-            }
-        } else if (isControlling && !remotePointerVisible) {
-            remotePointerVisible = true
-            pipeline.setCursorPosition(pointerPosition, true)
-        }
         rememberState()
+    }
+
+    fun updatePointerForTouchMode() {
+        if (touchesNatively) {
+            if (!isSystemPointerOverPicture && !isPointerLocked) hidePointerForTouch()
+        } else if (isControlling) {
+            updateLocalPointer(textInputPosition)
+        }
     }
 
     val pointerLockCanResume: Boolean
@@ -1959,12 +1964,17 @@ class SessionController(
             return listOf(toolbarHandleFrame, toolbarBarFrame).any { it?.inflate(margin)?.contains(location) == true }
         }
 
-    fun movePointer(point: Offset) {
+    private fun updateLocalPointer(point: Offset) {
+        lastNativeTap = null
         val clamped = clampToImage(point)
         pointerPosition = clamped
         lastPointerMoveTime = System.nanoTime()
         remotePointerVisible = true
         pipeline.setCursorPosition(clamped, true)
+    }
+
+    fun movePointer(point: Offset) {
+        updateLocalPointer(point)
         if (!isControlling) {
             updateAssistCursor()
             return
@@ -1972,7 +1982,7 @@ class SessionController(
         sendPointer(pointerButtons)
     }
 
-    val touchesNatively: Boolean get() = isNativeTouchOn && SessionCapabilities.Touch in capabilities && isControlling
+    val touchesNatively: Boolean get() = (hasInputArea || isNativeTouchOn) && SessionCapabilities.Touch in capabilities && isControlling
 
     fun hidePointerForTouch() {
         if (!remotePointerVisible) return

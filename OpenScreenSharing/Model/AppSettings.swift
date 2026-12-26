@@ -15,6 +15,8 @@ final class AppSettings {
         static let cursorStyle = "cursorStyle"
         static let pinchZooms = "pinchZooms"
         static let pictureFillsScreen = "pictureFillsScreen"
+        static let followsDeviceOrientation = "followsDeviceOrientation"
+        static let usesLaptopModeInPortrait = "usesLaptopModeInPortrait"
         static let usesTabBar = "usesTabBar"
         static let floatingToolbarAnchor = "floatingToolbarAnchor"
         static let computerLayout = "computerLayout"
@@ -44,6 +46,14 @@ final class AppSettings {
     #if os(iOS)
     var pinchZooms: Bool {
         didSet { store.set(pinchZooms, for: Key.pinchZooms) }
+    }
+
+    var followsDeviceOrientation: Bool {
+        didSet { store.set(followsDeviceOrientation, for: Key.followsDeviceOrientation) }
+    }
+
+    var usesLaptopModeInPortrait: Bool {
+        didSet { store.set(usesLaptopModeInPortrait, for: Key.usesLaptopModeInPortrait) }
     }
 
     var usesTabBar: Bool {
@@ -93,6 +103,8 @@ final class AppSettings {
         pictureFillsScreen = store.value(Bool.self, for: Key.pictureFillsScreen) ?? true
         #if os(iOS)
         pinchZooms = store.value(Bool.self, for: Key.pinchZooms) ?? (UIDevice.current.userInterfaceIdiom == .phone && !DeviceModel.isDuo)
+        followsDeviceOrientation = store.value(Bool.self, for: Key.followsDeviceOrientation) ?? false
+        usesLaptopModeInPortrait = store.value(Bool.self, for: Key.usesLaptopModeInPortrait) ?? false
         usesTabBar = store.value(Bool.self, for: Key.usesTabBar) ?? false
         #else
         hasCameraHousing = FullScreenCameraHousing.isAvailable

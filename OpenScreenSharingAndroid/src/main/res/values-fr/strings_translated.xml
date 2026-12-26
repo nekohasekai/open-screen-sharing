@@ -51,9 +51,6 @@
     <string name="chrome_all">Tous</string>
     <string name="chrome_adaptive">Adaptative</string>
     <string name="chrome_full">Maximale</string>
-    <string name="chrome_native">Native</string>
-    <string name="chrome_scale">%1$s×</string>
-    <string name="chrome_resolution_footer">Augmenter la résolution par mise à l’échelle réduit la netteté et augmente l’utilisation de la bande passante et la latence de l’image.</string>
     <string name="chrome_reset_to_default">Rétablir la disposition par défaut</string>
     <string name="chrome_reset_toolbar_confirm">Réinitialiser la barre d’outils ?</string>
     <string name="chrome_reset">Réinitialiser</string>
@@ -272,6 +269,7 @@
     <string name="settings_behavior">Comportement</string>
     <string name="settings_full_screen">Plein écran</string>
     <string name="settings_dont_force_landscape">Ne pas forcer le mode paysage</string>
+    <string name="settings_use_laptop_mode_in_portrait">Utiliser le mode ordinateur portable en mode portrait</string>
     <string name="settings_dont_force_landscape_footer">Permet à l’orientation de l’écran de suivre l’appareil au lieu de forcer le mode paysage.</string>
     <string name="settings_full_screen_footer">Étend l’image jusqu’aux bords de l’écran, où les coins arrondis ou la caméra peuvent en masquer certaines parties. Lorsque le pointeur se déplace dans une partie masquée, celle-ci est également affichée à proximité.</string>
     <string name="settings_customization">Personnalisation</string>

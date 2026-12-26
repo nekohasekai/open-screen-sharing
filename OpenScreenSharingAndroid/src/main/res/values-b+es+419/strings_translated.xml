@@ -51,9 +51,6 @@
     <string name="chrome_all">Todas</string>
     <string name="chrome_adaptive">Adaptable</string>
     <string name="chrome_full">Máxima</string>
-    <string name="chrome_native">Nativa</string>
-    <string name="chrome_scale">x%1$s</string>
-    <string name="chrome_resolution_footer">Aumentar la resolución mediante el escalado reduce la nitidez y aumenta el uso de ancho de banda y la latencia de la imagen.</string>
     <string name="chrome_reset_to_default">Restablecer valores predeterminados</string>
     <string name="chrome_reset_toolbar_confirm">¿Restablecer la barra de herramientas?</string>
     <string name="chrome_reset">Restablecer</string>
@@ -272,6 +269,7 @@
     <string name="settings_behavior">Comportamiento</string>
     <string name="settings_full_screen">Pantalla completa</string>
     <string name="settings_dont_force_landscape">No forzar la orientación horizontal</string>
+    <string name="settings_use_laptop_mode_in_portrait">Usar el modo laptop en orientación vertical</string>
     <string name="settings_dont_force_landscape_footer">Permite que la orientación de la pantalla siga al dispositivo en lugar de forzar la horizontal.</string>
     <string name="settings_full_screen_footer">Extiende la imagen hasta los bordes de la pantalla, donde las esquinas redondeadas o la cámara pueden ocultar partes de ella. Cuando el puntero se mueve a una parte oculta, esa parte también se muestra cerca.</string>
     <string name="settings_customization">Personalización</string>

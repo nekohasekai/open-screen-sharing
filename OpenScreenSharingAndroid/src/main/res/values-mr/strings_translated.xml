@@ -51,9 +51,6 @@
     <string name="chrome_all">सर्व</string>
     <string name="chrome_adaptive">ॲडॅप्टिव्ह</string>
     <string name="chrome_full">पूर्ण</string>
-    <string name="chrome_native">मूळ</string>
-    <string name="chrome_scale">%1$s×</string>
-    <string name="chrome_resolution_footer">स्केलिंग करून रिझोल्यूशन वाढवल्यास स्पष्टता कमी होते आणि बँडविड्थचा वापर व चित्राचा विलंब वाढतो.</string>
     <string name="chrome_reset_to_default">डीफॉल्टवर रीसेट करा</string>
     <string name="chrome_reset_toolbar_confirm">टूलबार रीसेट करायचा?</string>
     <string name="chrome_reset">रीसेट करा</string>
@@ -272,6 +269,7 @@
     <string name="settings_behavior">वर्तन</string>
     <string name="settings_full_screen">पूर्ण स्क्रीन</string>
     <string name="settings_dont_force_landscape">लँडस्केप सक्तीचे करू नका</string>
+    <string name="settings_use_laptop_mode_in_portrait">पोर्ट्रेटमध्ये लॅपटॉप मोड वापरा</string>
     <string name="settings_dont_force_landscape_footer">लँडस्केप सक्तीचे करण्याऐवजी स्क्रीनचे ओरिएंटेशन डिव्हाइसनुसार बदलू देते.</string>
     <string name="settings_full_screen_footer">चित्र स्क्रीनच्या कडांपर्यंत विस्तारते, जिथे गोलाकार कोपरे किंवा कॅमेरा त्याचे काही भाग लपवू शकतात. पॉइंटर लपलेल्या भागात गेल्यावर तो भाग जवळच्या ठिकाणीही दाखवला जातो.</string>
     <string name="settings_customization">कस्टमायझेशन</string>

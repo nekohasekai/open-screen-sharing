@@ -51,9 +51,6 @@
     <string name="chrome_all">Todas</string>
     <string name="chrome_adaptive">Adaptável</string>
     <string name="chrome_full">Total</string>
-    <string name="chrome_native">Nativa</string>
-    <string name="chrome_scale">%1$s×</string>
-    <string name="chrome_resolution_footer">Aumentar a resolução por redimensionamento reduz a nitidez e aumenta o uso de banda e a latência da imagem.</string>
     <string name="chrome_reset_to_default">Redefinir para o Padrão</string>
     <string name="chrome_reset_toolbar_confirm">Redefinir a barra de ferramentas?</string>
     <string name="chrome_reset">Redefinir</string>
@@ -272,6 +269,7 @@
     <string name="settings_behavior">Comportamento</string>
     <string name="settings_full_screen">Tela Cheia</string>
     <string name="settings_dont_force_landscape">Não Forçar Orientação Horizontal</string>
+    <string name="settings_use_laptop_mode_in_portrait">Usar Modo Laptop na Orientação Vertical</string>
     <string name="settings_dont_force_landscape_footer">Permite que a orientação da tela acompanhe o dispositivo em vez de forçar a horizontal.</string>
     <string name="settings_full_screen_footer">Estende a imagem até as bordas da tela, onde os cantos arredondados ou a câmera podem ocultar partes dela. Quando o cursor se move para uma parte oculta, essa parte também é mostrada por perto.</string>
     <string name="settings_customization">Personalização</string>

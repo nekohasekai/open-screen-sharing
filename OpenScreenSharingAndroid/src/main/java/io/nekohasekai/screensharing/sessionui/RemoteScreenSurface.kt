@@ -242,7 +242,7 @@ class RemoteScreenSurface(private val view: RemoteScreenView) :
         }
         val margin = KEYBOARD_MARGIN * density
         val unlifted = imageRect.translate(0f, keyboardLift)
-        val pointerY = unlifted.top + controller.pointerPosition.y * displayScale
+        val pointerY = unlifted.top + controller.textInputPosition.y * displayScale
         val highest = max(0f, unlifted.bottom - keyboardTop)
         var lift = keyboardLift
         if (pointerY - lift > keyboardTop - margin) {

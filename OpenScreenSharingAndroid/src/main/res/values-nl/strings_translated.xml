@@ -51,9 +51,6 @@
     <string name="chrome_all">Alle</string>
     <string name="chrome_adaptive">Adaptief</string>
     <string name="chrome_full">Volledig</string>
-    <string name="chrome_native">Oorspronkelijk</string>
-    <string name="chrome_scale">%1$s×</string>
-    <string name="chrome_resolution_footer">Een hogere resolutie via schalen vermindert de scherpte en verhoogt het bandbreedtegebruik en de beeldvertraging.</string>
     <string name="chrome_reset_to_default">Herstel standaardindeling</string>
     <string name="chrome_reset_toolbar_confirm">Knoppenbalk herstellen?</string>
     <string name="chrome_reset">Herstel</string>
@@ -272,6 +269,7 @@
     <string name="settings_behavior">Gedrag</string>
     <string name="settings_full_screen">Volledig scherm</string>
     <string name="settings_dont_force_landscape">Liggende stand niet afdwingen</string>
+    <string name="settings_use_laptop_mode_in_portrait">Laptopmodus gebruiken in staande stand</string>
     <string name="settings_dont_force_landscape_footer">Laat de schermstand het apparaat volgen in plaats van de liggende stand af te dwingen.</string>
     <string name="settings_full_screen_footer">Breidt het beeld uit tot de randen van het scherm, waar delen ervan verborgen kunnen zijn door de afgeronde hoeken of de camera. Wanneer de aanwijzer naar een verborgen deel gaat, wordt dat deel ook in de buurt getoond.</string>
     <string name="settings_customization">Aanpassing</string>

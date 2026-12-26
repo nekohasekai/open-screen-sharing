@@ -155,8 +155,8 @@ class ScreenWindowTracker(
     private fun updateOrientation(activity: Activity) {
         val honored = !activity.isInMultiWindowMode && !(Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA && !isPhone)
         val orientation = when {
-            !honored -> null
-            isPhone -> preferredOrientation.takeUnless { followsDeviceOrientation }
+            !honored || followsDeviceOrientation -> null
+            isPhone -> preferredOrientation
             else -> if (windowCoversScreen(activity)) ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE else null
         }
         val requested = SessionOrientation.update(activity, orientation)

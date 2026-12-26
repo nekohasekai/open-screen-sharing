@@ -87,7 +87,10 @@ class ToolbarLayout private constructor(
         controller: SessionController,
         slots: Int?,
     ): ToolbarPlan {
-        val offered = bar.filter { it.isOffered(controller) && it.isEnabled(controller) }
+        val offered = bar.filter {
+            val inInputBar = controller.hasInputArea && (it == SessionCommand.Keyboard || it == SessionCommand.QuickInput)
+            !inInputBar && it.isOffered(controller) && it.isEnabled(controller)
+        }
         val count = min(max(slots ?: offered.size, 0), offered.size)
         return ToolbarPlan(inBar = offered.take(count), overflow = offered.drop(count))
     }

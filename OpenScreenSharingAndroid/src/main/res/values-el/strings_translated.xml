@@ -51,9 +51,6 @@
     <string name="chrome_all">Όλες</string>
     <string name="chrome_adaptive">Προσαρμοστική</string>
     <string name="chrome_full">Πλήρης</string>
-    <string name="chrome_native">Εγγενής</string>
-    <string name="chrome_scale">%1$s×</string>
-    <string name="chrome_resolution_footer">Η αύξηση της ανάλυσης μέσω κλιμάκωσης μειώνει την ευκρίνεια και αυξάνει τη χρήση εύρους ζώνης και την καθυστέρηση της εικόνας.</string>
     <string name="chrome_reset_to_default">Επαναφορά στην προεπιλογή</string>
     <string name="chrome_reset_toolbar_confirm">Επαναφορά γραμμής εργαλείων;</string>
     <string name="chrome_reset">Επαναφορά</string>
@@ -272,6 +269,7 @@
     <string name="settings_behavior">Συμπεριφορά</string>
     <string name="settings_full_screen">Πλήρης οθόνη</string>
     <string name="settings_dont_force_landscape">Χωρίς υποχρεωτικό οριζόντιο προσανατολισμό</string>
+    <string name="settings_use_laptop_mode_in_portrait">Χρήση λειτουργίας φορητού υπολογιστή σε κατακόρυφο προσανατολισμό</string>
     <string name="settings_dont_force_landscape_footer">Επιτρέπει στον προσανατολισμό της οθόνης να ακολουθεί τη συσκευή αντί να επιβάλλεται ο οριζόντιος προσανατολισμός.</string>
     <string name="settings_full_screen_footer">Επεκτείνει την εικόνα έως τις άκρες της οθόνης, όπου τμήματά της μπορεί να κρύβονται από τις στρογγυλεμένες γωνίες ή την κάμερα. Όταν ο δείκτης μετακινείται σε κρυφό τμήμα, το τμήμα αυτό εμφανίζεται και κοντά.</string>
     <string name="settings_customization">Προσαρμογή</string>

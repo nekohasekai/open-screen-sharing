@@ -157,9 +157,18 @@ final class SessionController: Identifiable {
     #if os(iOS)
     var sessionGeometry = SessionGeometry()
 
+    var preferredOrientation: UIInterfaceOrientationMask? {
+        guard credentials != nil, credentialPrompt == nil else { return nil }
+        return !offersResolution && imageSize.height > imageSize.width ? .portrait : .landscape
+    }
+
     var hasInputArea: Bool {
+        let settings = AppSettings.shared
+        guard settings.followsDeviceOrientation, settings.usesLaptopModeInPortrait,
+            sessionGeometry.size.height > sessionGeometry.size.width
+        else { return false }
         if sessionGeometry.division != nil { return sessionGeometry.horizontalFold != nil }
-        return mode.controls && sessionGeometry.size.height > sessionGeometry.size.width
+        return mode.controls
     }
 
     var inputBarCommands: Set<SessionCommand> { hasInputArea ? [.keyboard, .quickInput] : [] }

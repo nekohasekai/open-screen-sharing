@@ -51,9 +51,6 @@
     <string name="chrome_all">모두</string>
     <string name="chrome_adaptive">적당한 품질</string>
     <string name="chrome_full">최고 품질</string>
-    <string name="chrome_native">기본</string>
-    <string name="chrome_scale">%1$s×</string>
-    <string name="chrome_resolution_footer">크기 조절로 해상도를 높이면 선명도가 낮아지고 대역폭 사용량과 화면 지연 시간이 늘어납니다.</string>
     <string name="chrome_reset_to_default">기본값으로 재설정</string>
     <string name="chrome_reset_toolbar_confirm">도구 막대를 재설정하겠습니까?</string>
     <string name="chrome_reset">재설정</string>
@@ -272,6 +269,7 @@
     <string name="settings_behavior">동작</string>
     <string name="settings_full_screen">전체 화면</string>
     <string name="settings_dont_force_landscape">가로 모드 강제 안 함</string>
+    <string name="settings_use_laptop_mode_in_portrait">세로 모드에서 노트북 모드 사용</string>
     <string name="settings_dont_force_landscape_footer">가로 모드를 강제하지 않고 화면 방향이 기기를 따르도록 합니다.</string>
     <string name="settings_full_screen_footer">화면을 디스플레이 가장자리까지 확장합니다. 둥근 모서리나 카메라에 일부가 가려질 수 있으며, 포인터가 가려진 부분으로 이동하면 해당 부분을 근처에도 표시합니다.</string>
     <string name="settings_customization">사용자화</string>

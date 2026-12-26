@@ -51,9 +51,6 @@
     <string name="chrome_all">Tất cả</string>
     <string name="chrome_adaptive">Thích ứng</string>
     <string name="chrome_full">Đầy đủ</string>
-    <string name="chrome_native">Gốc</string>
-    <string name="chrome_scale">%1$s×</string>
-    <string name="chrome_resolution_footer">Tăng độ phân giải bằng cách định tỷ lệ sẽ làm giảm độ sắc nét, đồng thời tăng mức sử dụng băng thông và độ trễ hình ảnh.</string>
     <string name="chrome_reset_to_default">Đặt lại về mặc định</string>
     <string name="chrome_reset_toolbar_confirm">Đặt lại thanh công cụ?</string>
     <string name="chrome_reset">Đặt lại</string>
@@ -272,6 +269,7 @@
     <string name="settings_behavior">Hành vi</string>
     <string name="settings_full_screen">Toàn màn hình</string>
     <string name="settings_dont_force_landscape">Không bắt buộc hướng ngang</string>
+    <string name="settings_use_laptop_mode_in_portrait">Dùng chế độ máy tính xách tay ở hướng dọc</string>
     <string name="settings_dont_force_landscape_footer">Cho phép hướng màn hình thay đổi theo thiết bị thay vì bắt buộc hướng ngang.</string>
     <string name="settings_full_screen_footer">Mở rộng hình ảnh đến các cạnh màn hình, nơi các góc bo tròn hoặc camera có thể che một số phần. Khi con trỏ di chuyển vào phần bị che, phần đó cũng được hiển thị ở gần đó.</string>
     <string name="settings_customization">Tùy chỉnh</string>

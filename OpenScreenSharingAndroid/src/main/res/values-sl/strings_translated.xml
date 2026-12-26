@@ -51,9 +51,6 @@
     <string name="chrome_all">Vsi</string>
     <string name="chrome_adaptive">Prilagodljiva</string>
     <string name="chrome_full">Polna</string>
-    <string name="chrome_native">Izvorna</string>
-    <string name="chrome_scale">%1$s×</string>
-    <string name="chrome_resolution_footer">Povečanje ločljivosti s prilagajanjem velikosti zmanjša ostrino ter poveča porabo pasovne širine in zakasnitev slike.</string>
     <string name="chrome_reset_to_default">Ponastavi na privzeto</string>
     <string name="chrome_reset_toolbar_confirm">Želite ponastaviti orodno vrstico?</string>
     <string name="chrome_reset">Ponastavi</string>
@@ -272,6 +269,7 @@
     <string name="settings_behavior">Vedenje</string>
     <string name="settings_full_screen">Celozaslonski prikaz</string>
     <string name="settings_dont_force_landscape">Ne vsiljuj ležeče usmerjenosti</string>
+    <string name="settings_use_laptop_mode_in_portrait">Uporabi način prenosnega računalnika v pokončni usmerjenosti</string>
     <string name="settings_dont_force_landscape_footer">Omogoči, da usmerjenost zaslona sledi napravi, namesto da bi vsilil ležečo usmerjenost.</string>
     <string name="settings_full_screen_footer">Razširi sliko do robov zaslona, kjer lahko zaobljeni koti ali kamera zakrijejo dele slike. Ko se kazalnik premakne v zakrit del, je ta del prikazan tudi v bližini.</string>
     <string name="settings_customization">Prilagajanje</string>

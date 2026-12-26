@@ -51,9 +51,6 @@
     <string name="chrome_all">Все</string>
     <string name="chrome_adaptive">Адаптивное</string>
     <string name="chrome_full">Полное</string>
-    <string name="chrome_native">Исходное</string>
-    <string name="chrome_scale">%1$s×</string>
-    <string name="chrome_resolution_footer">Повышение разрешения за счет масштабирования снижает четкость, увеличивает нагрузку на сеть и задержку изображения.</string>
     <string name="chrome_reset_to_default">Сбросить настройки</string>
     <string name="chrome_reset_toolbar_confirm">Сбросить панель инструментов?</string>
     <string name="chrome_reset">Сбросить</string>
@@ -272,6 +269,7 @@
     <string name="settings_behavior">Поведение</string>
     <string name="settings_full_screen">Во весь экран</string>
     <string name="settings_dont_force_landscape">Не фиксировать альбомную ориентацию</string>
+    <string name="settings_use_laptop_mode_in_portrait">Использовать режим ноутбука в книжной ориентации</string>
     <string name="settings_dont_force_landscape_footer">Позволяет ориентации экрана следовать за устройством вместо фиксированной альбомной ориентации.</string>
     <string name="settings_full_screen_footer">Расширяет изображение до краёв экрана, где скруглённые углы или камера могут скрывать его части. Когда указатель попадает в скрытую часть, она также показывается рядом.</string>
     <string name="settings_customization">Настройка</string>

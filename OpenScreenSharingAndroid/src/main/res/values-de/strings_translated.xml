@@ -51,9 +51,6 @@
     <string name="chrome_all">Alle</string>
     <string name="chrome_adaptive">Angepasst</string>
     <string name="chrome_full">Hoch</string>
-    <string name="chrome_native">Nativ</string>
-    <string name="chrome_scale">%1$s×</string>
-    <string name="chrome_resolution_footer">Eine durch Skalierung erhöhte Auflösung verringert die Schärfe und erhöht Bandbreitenbedarf und Bildlatenz.</string>
     <string name="chrome_reset_to_default">Auf Standard zurücksetzen</string>
     <string name="chrome_reset_toolbar_confirm">Symbolleiste zurücksetzen?</string>
     <string name="chrome_reset">Zurücksetzen</string>
@@ -272,6 +269,7 @@
     <string name="settings_behavior">Verhalten</string>
     <string name="settings_full_screen">Vollbild</string>
     <string name="settings_dont_force_landscape">Querformat nicht erzwingen</string>
+    <string name="settings_use_laptop_mode_in_portrait">Laptop-Modus im Hochformat verwenden</string>
     <string name="settings_dont_force_landscape_footer">Lässt die Bildschirmausrichtung dem Gerät folgen, statt das Querformat zu erzwingen.</string>
     <string name="settings_full_screen_footer">Erweitert das Bild bis an die Bildschirmränder, wo Teile davon durch die abgerundeten Ecken oder die Kamera verdeckt sein können. Bewegt sich der Zeiger in einen verdeckten Teil, wird dieser zusätzlich daneben angezeigt.</string>
     <string name="settings_customization">Anpassung</string>

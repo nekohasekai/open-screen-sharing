@@ -51,9 +51,6 @@
     <string name="chrome_all">הכול</string>
     <string name="chrome_adaptive">משתנה</string>
     <string name="chrome_full">מרבית</string>
-    <string name="chrome_native">מקורית</string>
-    <string name="chrome_scale">%1$s×</string>
-    <string name="chrome_resolution_footer">הגדלת הרזולוציה באמצעות שינוי קנה מידה פוגעת בחדות ומגדילה את צריכת רוחב הפס ואת השהיית התמונה.</string>
     <string name="chrome_reset_to_default">איפוס לברירת המחדל</string>
     <string name="chrome_reset_toolbar_confirm">לאפס את סרגל הכלים?</string>
     <string name="chrome_reset">איפוס</string>
@@ -272,6 +269,7 @@
     <string name="settings_behavior">התנהגות</string>
     <string name="settings_full_screen">מסך מלא</string>
     <string name="settings_dont_force_landscape">לא לכפות מצב לרוחב</string>
+    <string name="settings_use_laptop_mode_in_portrait">שימוש במצב מחשב נייד במצב לאורך</string>
     <string name="settings_dont_force_landscape_footer">מאפשר לכיוון המסך לעקוב אחר המכשיר במקום לכפות מצב לרוחב.</string>
     <string name="settings_full_screen_footer">מרחיב את התמונה עד קצוות המסך, שם הפינות המעוגלות או המצלמה עלולות להסתיר חלקים ממנה. כשהמצביע עובר לחלק מוסתר, החלק הזה מוצג גם בסמוך.</string>
     <string name="settings_customization">התאמה אישית</string>

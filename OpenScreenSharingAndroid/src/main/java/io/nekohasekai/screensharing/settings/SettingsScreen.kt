@@ -17,6 +17,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Laptop
 import androidx.compose.material.icons.outlined.Lightbulb
 import androidx.compose.material.icons.outlined.Mouse
 import androidx.compose.material.icons.outlined.ScreenRotation
@@ -36,7 +37,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -68,7 +68,6 @@ import io.nekohasekai.screensharing.model.MappingTarget
 import io.nekohasekai.screensharing.model.QuickInput
 import io.nekohasekai.screensharing.model.QuickInputs
 import io.nekohasekai.screensharing.model.ShortcutGroup
-import io.nekohasekai.screensharing.model.isTablet
 import io.nekohasekai.screensharing.session.CursorThemeStore
 import io.nekohasekai.screensharing.sessionui.SessionTutorial
 import io.nekohasekai.screensharing.sessionui.SessionTutorialView
@@ -225,18 +224,24 @@ private fun PictureSettingsView(navigationIcon: @Composable () -> Unit) {
             )
         }
         SectionFooter(stringResource(R.string.settings_full_screen_footer))
-        if (!LocalConfiguration.current.isTablet) {
-            Spacer(Modifier.height(8.dp))
-            ListGroup {
+        Spacer(Modifier.height(8.dp))
+        ListGroup {
+            SwitchRow(
+                stringResource(R.string.settings_dont_force_landscape),
+                AppSettings.followsDeviceOrientation,
+                onCheckedChange = { AppSettings.followsDeviceOrientation = it },
+                icon = Icons.Outlined.ScreenRotation,
+            )
+            if (AppSettings.followsDeviceOrientation) {
                 SwitchRow(
-                    stringResource(R.string.settings_dont_force_landscape),
-                    AppSettings.followsDeviceOrientation,
-                    onCheckedChange = { AppSettings.followsDeviceOrientation = it },
-                    icon = Icons.Outlined.ScreenRotation,
+                    stringResource(R.string.settings_use_laptop_mode_in_portrait),
+                    AppSettings.usesLaptopModeInPortrait,
+                    onCheckedChange = { AppSettings.usesLaptopModeInPortrait = it },
+                    icon = Icons.Outlined.Laptop,
                 )
             }
-            SectionFooter(stringResource(R.string.settings_dont_force_landscape_footer))
         }
+        SectionFooter(stringResource(R.string.settings_dont_force_landscape_footer))
     }
 }
 

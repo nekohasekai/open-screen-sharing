@@ -51,9 +51,6 @@
     <string name="chrome_all">அனைத்தும்</string>
     <string name="chrome_adaptive">தகவமைவு</string>
     <string name="chrome_full">முழு</string>
-    <string name="chrome_native">அசல்</string>
-    <string name="chrome_scale">%1$s×</string>
-    <string name="chrome_resolution_footer">அளவிடுதல் மூலம் தெளிவுத்திறனை அதிகரிப்பது கூர்மையைக் குறைக்கும். பேண்ட்வித் பயன்பாட்டையும் படத் தாமதத்தையும் அதிகரிக்கும்.</string>
     <string name="chrome_reset_to_default">இயல்புநிலைக்கு மீட்டமை</string>
     <string name="chrome_reset_toolbar_confirm">கருவிப்பட்டியை மீட்டமைக்கவா?</string>
     <string name="chrome_reset">மீட்டமை</string>
@@ -272,6 +269,7 @@
     <string name="settings_behavior">நடத்தை</string>
     <string name="settings_full_screen">முழுத்திரை</string>
     <string name="settings_dont_force_landscape">லேண்ட்ஸ்கேப்பைக் கட்டாயப்படுத்த வேண்டாம்</string>
+    <string name="settings_use_laptop_mode_in_portrait">போர்ட்ரெய்ட்டில் லேப்டாப் பயன்முறையைப் பயன்படுத்து</string>
     <string name="settings_dont_force_landscape_footer">லேண்ட்ஸ்கேப்பைக் கட்டாயப்படுத்துவதற்குப் பதிலாக, திரையின் திசையமைப்பைச் சாதனத்தைப் பின்பற்ற அனுமதிக்கிறது.</string>
     <string name="settings_full_screen_footer">படத்தைத் திரையின் விளிம்புகள் வரை விரிவாக்குகிறது, அங்கு வட்டமான மூலைகள் அல்லது கேமரா அதன் சில பகுதிகளை மறைக்கலாம். பாயிண்டர் மறைந்த பகுதிக்கு நகரும்போது, அந்தப் பகுதி அருகிலும் காட்டப்படும்.</string>
     <string name="settings_customization">பிரத்தியேகமாக்குதல்</string>

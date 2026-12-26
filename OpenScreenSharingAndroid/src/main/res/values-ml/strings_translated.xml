@@ -51,9 +51,6 @@
     <string name="chrome_all">എല്ലാം</string>
     <string name="chrome_adaptive">അഡാപ്റ്റീവ്</string>
     <string name="chrome_full">പൂർണ്ണം</string>
-    <string name="chrome_native">നേറ്റീവ്</string>
-    <string name="chrome_scale">%1$s×</string>
-    <string name="chrome_resolution_footer">സ്കെയിലിങ് വഴി റെസല്യൂഷൻ കൂട്ടുന്നത് വ്യക്തത കുറയ്ക്കുകയും ബാൻഡ്‌വിഡ്ത്ത് ഉപയോഗവും ചിത്രത്തിന്റെ ലേറ്റൻസിയും കൂട്ടുകയും ചെയ്യും.</string>
     <string name="chrome_reset_to_default">ഡിഫോൾട്ടിലേക്ക് റീസെറ്റ് ചെയ്യൂ</string>
     <string name="chrome_reset_toolbar_confirm">ടൂൾബാർ റീസെറ്റ് ചെയ്യണോ?</string>
     <string name="chrome_reset">റീസെറ്റ് ചെയ്യൂ</string>
@@ -272,6 +269,7 @@
     <string name="settings_behavior">പെരുമാറ്റം</string>
     <string name="settings_full_screen">പൂർണ്ണ സ്‌ക്രീൻ</string>
     <string name="settings_dont_force_landscape">ലാൻഡ്‌സ്‌കേപ്പ് നിർബന്ധമാക്കരുത്</string>
+    <string name="settings_use_laptop_mode_in_portrait">പോർട്രെയ്റ്റിൽ ലാപ്ടോപ്പ് മോഡ് ഉപയോഗിക്കുക</string>
     <string name="settings_dont_force_landscape_footer">ലാൻഡ്‌സ്‌കേപ്പ് നിർബന്ധമാക്കുന്നതിനു പകരം സ്ക്രീൻ ഓറിയന്റേഷൻ ഉപകരണത്തെ പിന്തുടരാൻ അനുവദിക്കുന്നു.</string>
     <string name="settings_full_screen_footer">ചിത്രം സ്ക്രീനിന്റെ അരികുകൾ വരെ വ്യാപിപ്പിക്കുന്നു, അവിടെ വൃത്താകൃതിയിലുള്ള കോണുകളോ ക്യാമറയോ അതിന്റെ ചില ഭാഗങ്ങൾ മറച്ചേക്കാം. പോയിന്റർ മറഞ്ഞ ഭാഗത്തേക്ക് നീങ്ങുമ്പോൾ, ആ ഭാഗം സമീപത്തും കാണിക്കുന്നു.</string>
     <string name="settings_customization">ഇഷ്‌ടാനുസൃതമാക്കൽ</string>

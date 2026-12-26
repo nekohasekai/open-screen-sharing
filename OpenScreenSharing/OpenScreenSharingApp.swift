@@ -91,11 +91,7 @@ struct MultiWindowApp: App {
 
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
-        // On iOS 27.1–27.3, -[UIApplication _supportedInterfaceOrientationsForWindow:] strips upside-down
-        // from .all on iPhone. With no app mask, -[UIViewController __supportedInterfaceOrientations] uses
-        // the hosting controller's own four orientations on the Duo inner display.
-        if #unavailable(iOS 27.4), window?.windowScene?.isDuoInnerDisplay == true { return [] }
-        return .all
+        SessionOrientation.supportedOrientations(for: window?.windowScene)
     }
 }
 

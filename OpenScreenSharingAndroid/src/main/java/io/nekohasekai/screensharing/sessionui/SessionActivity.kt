@@ -46,6 +46,7 @@ import io.nekohasekai.screensharing.session.SessionController
 import io.nekohasekai.screensharing.session.SessionPhase
 import io.nekohasekai.screensharing.session.SessionRoute
 import io.nekohasekai.screensharing.session.WindowCredentials
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 class SessionActivity : ComponentActivity() {
@@ -136,6 +137,9 @@ class SessionActivity : ComponentActivity() {
     }
 
     private fun observe(controller: SessionController) {
+        lifecycleScope.launch {
+            snapshotFlow { controller.touchesNatively }.drop(1).collect { controller.updatePointerForTouchMode() }
+        }
         lifecycleScope.launch {
             snapshotFlow { controller.phase.isActive }.collect { active ->
                 if (active) {

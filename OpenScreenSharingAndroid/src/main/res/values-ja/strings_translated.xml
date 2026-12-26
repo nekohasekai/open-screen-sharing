@@ -51,9 +51,6 @@
     <string name="chrome_all">すべて</string>
     <string name="chrome_adaptive">適応</string>
     <string name="chrome_full">最高</string>
-    <string name="chrome_native">ネイティブ</string>
-    <string name="chrome_scale">%1$s×</string>
-    <string name="chrome_resolution_footer">倍率を上げて解像度を高くすると、鮮明さが低下し、帯域幅の使用量と画面の遅延が増加します。</string>
     <string name="chrome_reset_to_default">デフォルトにリセット</string>
     <string name="chrome_reset_toolbar_confirm">ツールバーをリセットしますか?</string>
     <string name="chrome_reset">リセット</string>
@@ -272,6 +269,7 @@
     <string name="settings_behavior">動作</string>
     <string name="settings_full_screen">フルスクリーン</string>
     <string name="settings_dont_force_landscape">横向きを強制しない</string>
+    <string name="settings_use_laptop_mode_in_portrait">縦向きでノートパソコンモードを使用</string>
     <string name="settings_dont_force_landscape_footer">横向きを強制せず、画面の向きをデバイスの向きに合わせます。</string>
     <string name="settings_full_screen_footer">映像を画面の端まで広げます。角の丸みやカメラで一部が隠れることがあり、ポインタが隠れた部分に移動すると、その部分を近くにも表示します。</string>
     <string name="settings_customization">カスタマイズ</string>

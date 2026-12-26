@@ -51,9 +51,6 @@
     <string name="chrome_all">అన్నీ</string>
     <string name="chrome_adaptive">అడాప్టివ్</string>
     <string name="chrome_full">పూర్తి</string>
-    <string name="chrome_native">నేటివ్</string>
-    <string name="chrome_scale">%1$s×</string>
-    <string name="chrome_resolution_footer">స్కేలింగ్ ద్వారా రిజల్యూషన్‌ను పెంచితే షార్ప్‌నెస్ తగ్గుతుంది, అలాగే బ్యాండ్‌విడ్త్ వినియోగం, చిత్రం ఆలస్యం పెరుగుతాయి.</string>
     <string name="chrome_reset_to_default">డిఫాల్ట్‌కు రీసెట్ చేయండి</string>
     <string name="chrome_reset_toolbar_confirm">టూల్‌బార్‌ను రీసెట్ చేయాలా?</string>
     <string name="chrome_reset">రీసెట్ చేయండి</string>
@@ -272,6 +269,7 @@
     <string name="settings_behavior">ప్రవర్తన</string>
     <string name="settings_full_screen">పూర్తి స్క్రీన్</string>
     <string name="settings_dont_force_landscape">ల్యాండ్‌స్కేప్‌ను బలవంతం చేయవద్దు</string>
+    <string name="settings_use_laptop_mode_in_portrait">పోర్ట్రెయిట్‌లో ల్యాప్‌టాప్ మోడ్‌ను ఉపయోగించండి</string>
     <string name="settings_dont_force_landscape_footer">ల్యాండ్‌స్కేప్‌ను బలవంతం చేయడానికి బదులుగా స్క్రీన్ ఓరియంటేషన్ పరికరాన్ని అనుసరించేలా చేస్తుంది.</string>
     <string name="settings_full_screen_footer">చిత్రాన్ని స్క్రీన్ అంచుల వరకు విస్తరిస్తుంది, అక్కడ గుండ్రని మూలలు లేదా కెమెరా దానిలోని కొన్ని భాగాలను దాచవచ్చు. పాయింటర్ దాగి ఉన్న భాగంలోకి కదిలినప్పుడు, ఆ భాగం సమీపంలో కూడా చూపబడుతుంది.</string>
     <string name="settings_customization">కస్టమైజేషన్</string>

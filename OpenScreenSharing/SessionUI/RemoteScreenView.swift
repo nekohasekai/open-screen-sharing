@@ -6,6 +6,8 @@ struct RemoteScreenView: UIViewRepresentable {
     let controller: SessionController
     let hasInputArea: Bool
     let matchesWindow: Bool
+    let followsDeviceOrientation: Bool
+    let preferredOrientation: UIInterfaceOrientationMask?
     let fillsScreen: Bool
     let mode: SessionMode
 
@@ -13,6 +15,8 @@ struct RemoteScreenView: UIViewRepresentable {
         self.controller = controller
         hasInputArea = controller.hasInputArea
         matchesWindow = controller.wantsVirtualDisplay
+        followsDeviceOrientation = AppSettings.shared.followsDeviceOrientation
+        preferredOrientation = controller.preferredOrientation
         fillsScreen = AppSettings.shared.pictureFillsScreen
         mode = controller.mode
     }
@@ -23,9 +27,42 @@ struct RemoteScreenView: UIViewRepresentable {
 
     func updateUIView(_ view: RemoteScreenUIView, context: Context) {
         view.hasInputArea = hasInputArea
-        view.windowTracker.setMatchesWindow(matchesWindow)
+        view.windowTracker.configure(
+            matchesWindow: matchesWindow, followsDeviceOrientation: followsDeviceOrientation, preferredOrientation: preferredOrientation)
         view.windowTracker.setFillsScreen(fillsScreen)
         view.accessibilityValue = String(localized: mode == .control ? "Controlling" : "Observing")
+    }
+}
+
+// UIHostingController takes its interface orientation lock preference from its last child view controller
+// (SwiftUI's override of childViewControllerForInterfaceOrientationLock).
+@available(iOS 26, *)
+struct SessionOrientationLock: UIViewControllerRepresentable {
+    func makeUIViewController(context: Context) -> Controller {
+        Controller()
+    }
+
+    func updateUIViewController(_ controller: Controller, context: Context) {}
+
+    final class Controller: UIViewController {
+        private var isTransitioning = false
+
+        override var prefersInterfaceOrientationLocked: Bool {
+            !isTransitioning && SessionOrientation.prefersLock(in: viewIfLoaded?.window?.windowScene)
+        }
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            setNeedsUpdateOfPrefersInterfaceOrientationLocked()
+        }
+
+        override func viewWillTransition(to size: CGSize, with coordinator: UIViewControllerTransitionCoordinator) {
+            super.viewWillTransition(to: size, with: coordinator)
+            isTransitioning = coordinator.animate(alongsideTransition: nil) { [weak self] _ in
+                self?.isTransitioning = false
+                self?.setNeedsUpdateOfPrefersInterfaceOrientationLocked()
+            }
+        }
     }
 }
 

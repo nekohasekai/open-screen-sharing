@@ -51,9 +51,6 @@
     <string name="chrome_all">Kaikki</string>
     <string name="chrome_adaptive">Sopeutuva</string>
     <string name="chrome_full">Paras</string>
-    <string name="chrome_native">Alkuperäinen</string>
-    <string name="chrome_scale">%1$s×</string>
-    <string name="chrome_resolution_footer">Tarkkuuden nostaminen skaalaamalla heikentää terävyyttä sekä lisää kaistanleveyden käyttöä ja kuvan viivettä.</string>
     <string name="chrome_reset_to_default">Palauta oletus</string>
     <string name="chrome_reset_toolbar_confirm">Nollataanko työkalupalkki?</string>
     <string name="chrome_reset">Nollaa</string>
@@ -272,6 +269,7 @@
     <string name="settings_behavior">Toiminta</string>
     <string name="settings_full_screen">Koko näyttö</string>
     <string name="settings_dont_force_landscape">Älä pakota vaakasuuntaa</string>
+    <string name="settings_use_laptop_mode_in_portrait">Käytä kannettavan tilaa pystysuunnassa</string>
     <string name="settings_dont_force_landscape_footer">Antaa näytön suunnan seurata laitetta vaakasuunnan pakottamisen sijaan.</string>
     <string name="settings_full_screen_footer">Laajentaa kuvan näytön reunoihin asti, jolloin pyöristetyt kulmat tai kamera voivat peittää osia siitä. Kun osoitin siirtyy piilossa olevaan osaan, se osa näytetään myös lähellä.</string>
     <string name="settings_customization">Muokkaus</string>
